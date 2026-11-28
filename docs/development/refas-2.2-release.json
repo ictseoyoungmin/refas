@@ -1,0 +1,157 @@
+{
+  "version": "2.2.0",
+  "sourceCommit": "0577b8304fb12c11d6cf092b668d7acb836f92c1",
+  "tag": "v2.2.0",
+  "release": {
+    "id": 461706453,
+    "url": "https://github.com/ictseoyoungmin/refas/releases/tag/v2.2.0",
+    "publishedAt": "2026-11-28T16:48:50Z",
+    "draft": false,
+    "prerelease": false
+  },
+  "publisher": {
+    "id": 46167119367,
+    "url": "https://github.com/ictseoyoungmin/refas/actions/runs/46167119367",
+    "event": "workflow_dispatch",
+    "conclusion": "success"
+  },
+  "fullQa": {
+    "sourceCommit": "0577b8304fb12c11d6cf092b668d7acb836f92c1",
+    "runId": 46166563661,
+    "url": "https://github.com/ictseoyoungmin/refas/actions/runs/46166563661",
+    "event": "push",
+    "branch": "main",
+    "nodeJobs": [
+      {
+        "name": "Node 22",
+        "conclusion": "success"
+      },
+      {
+        "name": "Node 24",
+        "conclusion": "success"
+      }
+    ],
+    "requiredSteps": [
+      {
+        "name": "First neutral-clay multiview operational baseline",
+        "conclusion": "success"
+      },
+      {
+        "name": "External construction fresh-worker dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Subdivision cage organic dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Bilateral pair fresh-worker dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Structural plausibility fresh-worker dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Competing blockout fresh-worker dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Prior quarantine fresh-worker dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Discovery closure verifier",
+        "conclusion": "success"
+      },
+      {
+        "name": "VC00 volume-closure regression fixtures",
+        "conclusion": "success"
+      },
+      {
+        "name": "Joint parameter-fit dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Independent PBR material dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Textured material dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Hard-surface topology dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Modular assembly contact dogfood",
+        "conclusion": "success"
+      },
+      {
+        "name": "Release audit",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify actual npm package installation",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify saved v1.2.1 project upgrade",
+        "conclusion": "success"
+      }
+    ],
+    "production": {
+      "runId": 46166563718,
+      "url": "https://github.com/ictseoyoungmin/refas/actions/runs/46166563718",
+      "event": "push",
+      "head_sha": "0577b8304fb12c11d6cf092b668d7acb836f92c1",
+      "conclusion": "success"
+    }
+  },
+  "assets": [
+    {
+      "id": 805272061,
+      "name": "refas-2.2.0.tgz",
+      "url": "https://github.com/ictseoyoungmin/refas/releases/download/v2.2.0/refas-2.2.0.tgz",
+      "size": 155132,
+      "sha256": "1aac8e53f74d27213da558a5ba0f300f0b30f1671e6dd83f0211c4694f71eff8",
+      "publicBytesMatchPrepared": true
+    },
+    {
+      "id": 805272088,
+      "name": "refas-2.2.0.tgz.sha256",
+      "url": "https://github.com/ictseoyoungmin/refas/releases/download/v2.2.0/refas-2.2.0.tgz.sha256",
+      "size": 82,
+      "sha256": "52338fd8434b0c8ade4d847f68a62ff60b5cf470e694ae6d237e53efa1306567",
+      "publicBytesMatchPrepared": true
+    }
+  ],
+  "installation": {
+    "status": "PASS",
+    "version": "2.2.0",
+    "skillFiles": 28,
+    "packagedFiles": 32,
+    "unpackedBytes": 532657,
+    "skillBytes": 502532,
+    "tarball": "refas-2.2.0.tgz",
+    "installedCli": true,
+    "sourceFilesIdentical": true,
+    "exitStatuses": [
+      0,
+      1,
+      2,
+      127
+    ],
+    "plainSkillWithoutNodeOrSitePackages": true
+  },
+  "verifiedAt": "2026-11-28T16:50:02.045Z",
+  "scope": "GitHub Release TGZ and SHA256 publication and unauthenticated downloaded-package installation; does not accept final-art fidelity or close unresolved native-crash/E2 findings.",
+  "acceptanceBoundary": {
+    "sectionAuthoring": "Demonstrated through actual copied-skill construction, saved-native editing and scoped delivery.",
+    "originalReferenceFidelity": "Unapproved; #456 remains open under 2.2.1.",
+    "nativeCrashInvestigation": "#448 remains open under 2.2.1.",
+    "matchedTimeAndBilling": "#436 remains separate under 2.0.1.",
+    "distribution": "GitHub Release TGZ/checksum only; no npm registry publication."
+  }
+}

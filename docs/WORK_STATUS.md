@@ -2,14 +2,32 @@
 
 ## Current resumption point
 
-Status: **2026-11-29 — 2.2.0 corresponding-section source validation; publication pending**.
-The additive operation is tracked in [#474](https://github.com/ictseoyoungmin/refas/issues/474);
-[release #475](https://github.com/ictseoyoungmin/refas/issues/475) owns exact-main
+Status: **2026-11-29 — v2.2.0 published; public download and installation verified**.
+The additive corresponding-section operation [#474](https://github.com/ictseoyoungmin/refas/issues/474)
+merged through [#476](https://github.com/ictseoyoungmin/refas/pull/476).
+[Release #475](https://github.com/ictseoyoungmin/refas/issues/475) records exact-main
 CI, publication and downloaded-archive verification under
 [2.2.0](https://github.com/ictseoyoungmin/refas/milestone/8).
-Source/package identity is **2.2.0**. The previous published stable package is
-**2.1.0**, with its unchanged receipt below. Local tests or packing do not
-establish a new public release.
+Source/package and published stable identities are **2.2.0**. The immutable
+release source is [`0577b8304fb12c11d6cf092b668d7acb836f92c1`](https://github.com/ictseoyoungmin/refas/commit/0577b8304fb12c11d6cf092b668d7acb836f92c1);
+later receipt documentation does not move its tag or replace its assets.
+
+Release **461706453** was published at **2026-11-28T16:48:50Z
+(2026-11-29 01:48:50 KST)** by
+[manual publisher 46167119367](https://github.com/ictseoyoungmin/refas/actions/runs/46167119367).
+Exact-main [full CI 46166563661](https://github.com/ictseoyoungmin/refas/actions/runs/46166563661)
+passed both Node 22/24 and all 17 publisher-named full-QA steps;
+[production 46166563718](https://github.com/ictseoyoungmin/refas/actions/runs/46166563718)
+also passed. The [public TGZ](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.0/refas-2.2.0.tgz)
+is **155,132 bytes**, SHA-256
+`1aac8e53f74d27213da558a5ba0f300f0b30f1671e6dd83f0211c4694f71eff8`.
+Both unauthenticated public downloads match prepared bytes and GitHub digests,
+including the exact 82-byte checksum. Downloaded installation passes isolated
+npm CLI and plain copied Python without Node/site packages; all **32 package
+files / 532,657 unpacked bytes** equal the tagged source. The
+[canonical receipt](development/refas-2.2-release.json) fixes the actual observed
+identities. This is the GitHub Release package channel, with no npm registry
+publication claim. The 2.1.0 historical receipt remains unchanged below.
 
 `build_sections` replaces repeated longitudinal interpolation and feature-column
 indexing with explicit corresponding LINEAR/BEZIER profiles. Authored station
@@ -47,8 +65,13 @@ and reimported bounds and the three declared surface samples matched. Raw GLB
 split-index connectivity is retained separately from a temporary exact-coordinate
 weld observation; the exported file was not silently repaired.
 
-Actual source/form review and artifact links are recorded in
-[PR #476](https://github.com/ictseoyoungmin/refas/pull/476). Common observer renders
+Actual source/form review is recorded in
+[PR #476](https://github.com/ictseoyoungmin/refas/pull/476), with the
+[common-observer comparison](https://chatgpt.com/library?file_id=libfile_3c2d9fcc96388191a0ee4fd5910f52a6&account_id=personal)
+and [recoverable modeling evidence](https://chatgpt.com/library?file_id=libfile_46bb26ba8dfc8191bbb62f5098983c9f&account_id=personal).
+The 175-file evidence ZIP is 43,806,689 bytes, SHA-256
+`52d15cdfbfde0ee004bb5345535813681a36520af1912723174841149d352d8e`;
+both saved projects verified after extraction to a different directory. Common observer renders
 hold camera, lighting, resolution and sample count fixed across the original
 Hyper GT, prior correction study and new construction; they do not calibrate the
 reference cameras. Construction received iterative reviewer feedback,

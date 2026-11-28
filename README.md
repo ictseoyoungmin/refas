@@ -20,6 +20,16 @@ It replaces repeated interpolation and grid indexing in author scripts; it does
 not infer shape from an image. See [#474](https://github.com/ictseoyoungmin/refas/issues/474)
 and the [section example](skills/refas/references/production-assemblies.md#interpolate-corresponding-sections).
 
+**[v2.2.0 is published](https://github.com/ictseoyoungmin/refas/releases/tag/v2.2.0)**
+from [`0577b830`](https://github.com/ictseoyoungmin/refas/commit/0577b8304fb12c11d6cf092b668d7acb836f92c1)
+on **2026-11-29 KST**. The [public-download receipt](docs/development/refas-2.2-release.json)
+records the successful exact-main publisher, both public asset downloads and
+isolated installation. The 155,132-byte TGZ contains 32 files identical to the
+tagged source, including 28 skill files. [#475](https://github.com/ictseoyoungmin/refas/issues/475)
+records publication separately from the bounded authoring and visual findings
+in [#476](https://github.com/ictseoyoungmin/refas/pull/476). Original-reference
+fidelity remains unapproved.
+
 The previous **[v2.1.0 release](https://github.com/ictseoyoungmin/refas/releases/tag/v2.1.0)** added native form authoring to the existing
 editing tools. Actual copied-skill tests and fresh reference-based car/garment
 authoring demonstrate native revision and delivery; source likeness remains
