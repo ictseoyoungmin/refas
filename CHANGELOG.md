@@ -2,6 +2,15 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
+## 2.2.1 — 2026-11-29
+
+### Curved section authoring guidance
+
+- Replace the all-LINEAR corresponding-section example with mixed Bezier and linear spans showing broad curved shoulders, a narrow crest and an intentional return ([#478](https://github.com/ictseoyoungmin/refas/issues/478)). Explain transverse handle intent separately from interpolation through stations and retain ordinary mesh editing through native selections.
+- Connect the form guide to the corrected construction example. Existing `build_sections`, sculpt, Boolean and native editing APIs remain unchanged; no new helper, required stage, installed file or project migration is introduced.
+- Align package, Python and plugin identities at **2.2.1**, retaining **28 installed skill files / 32 package files**. Publication and public-download installation are verified separately from source preparation.
+- Keep original-reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), intermittent native-render crashes [#448](https://github.com/ictseoyoungmin/refas/issues/448) and matched timing/billing [#436](https://github.com/ictseoyoungmin/refas/issues/436) open. Guidance and a bounded modeling improvement do not establish general likeness, speed, cost or target-engine readiness.
+
 ## 2.2.0 — 2026-11-29
 
 Release record: [#475](https://github.com/ictseoyoungmin/refas/issues/475).

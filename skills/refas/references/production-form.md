@@ -16,6 +16,12 @@ volume and its feature rails; use `sample_profile` and `build_surface` for a
 shared boundary network. See the examples in `production-assemblies.md`. Ordinary mesh
 modeling, sculpt, curves and lattice can be combined with those surfaces.
 
+Shape both the feature and the surrounding face. For a narrow ridge between
+broad curved shoulders, author the shoulders with Bezier handles and reserve
+straight spans for the intended facets or return. `build_sections` interpolates
+between those profiles; more station samples or smooth shading do not curve a
+straight transverse span. The assembly example shows these choices together.
+
 Inspect a neutral material to judge the whole volume. If proportions are wrong,
 change that volume even when small parts have already been made. Build separate
 parts when a real seam, removable component, joint or different material makes

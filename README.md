@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.2.0.** The package, Python entry and plugin metadata share
+**Package version: 2.2.1.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -13,32 +13,25 @@ published versions and their verified installation archives. Follow the
 [2.0 evidence ledger](docs/development/refas-2-progress.md) and
 [work status](docs/WORK_STATUS.md) for the demonstrated scope.
 
-The 2.2.0 source adds `surface_patch.build_sections`: interpolate corresponding
+`surface_patch.build_sections` interpolates corresponding
 line/Bezier sections through explicit stations, retain ridge/channel junctions,
 and continue editing the ordinary mesh through native section/feature selections.
 It replaces repeated interpolation and grid indexing in author scripts; it does
-not infer shape from an image. See [#474](https://github.com/ictseoyoungmin/refas/issues/474)
+not infer shape from an image. The 2.2.1 guide correction demonstrates curved
+shoulders around a narrow crest with explicit Bezier handles and a deliberate
+linear return. Longitudinal interpolation and transverse profile design remain
+separate choices. See [#478](https://github.com/ictseoyoungmin/refas/issues/478)
 and the [section example](skills/refas/references/production-assemblies.md#interpolate-corresponding-sections).
 
-**[v2.2.0 is published](https://github.com/ictseoyoungmin/refas/releases/tag/v2.2.0)**
-from [`0577b830`](https://github.com/ictseoyoungmin/refas/commit/0577b8304fb12c11d6cf092b668d7acb836f92c1)
-on **2026-11-29 KST**. The [public-download receipt](docs/development/refas-2.2-release.json)
-records the successful exact-main publisher, both public asset downloads and
-isolated installation. The 155,132-byte TGZ contains 32 files identical to the
-tagged source, including 28 skill files. [#475](https://github.com/ictseoyoungmin/refas/issues/475)
-records publication separately from the bounded authoring and visual findings
-in [#476](https://github.com/ictseoyoungmin/refas/pull/476). Original-reference
-fidelity remains unapproved.
-
-The previous **[v2.1.0 release](https://github.com/ictseoyoungmin/refas/releases/tag/v2.1.0)** added native form authoring to the existing
-editing tools. Actual copied-skill tests and fresh reference-based car/garment
-authoring demonstrate native revision and delivery; source likeness remains
-unapproved. The release was published on **2026-11-28** from
-[`37564be1`](https://github.com/ictseoyoungmin/refas/commit/37564be1bb58c2462020b5dfcc5fe97b627e66e1),
-after main integration [#469](https://github.com/ictseoyoungmin/refas/pull/469).
-The [verified public receipt](docs/development/refas-2.1-release.json) records
-the actual downloaded `refas-2.1.0.tgz` and `refas-2.1.0.tgz.sha256`, source
-equality and successful isolated installation under [#470](https://github.com/ictseoyoungmin/refas/issues/470).
+**2.2.1 source is prepared; publication is pending.** The previous
+[v2.2.0 release](https://github.com/ictseoyoungmin/refas/releases/tag/v2.2.0)
+and its [public-download receipt](docs/development/refas-2.2-release.json)
+remain immutable. The patch retains 28 installed skill files / 32 package files,
+the existing runtime API and project format. Original-reference fidelity
+[#456](https://github.com/ictseoyoungmin/refas/issues/456) and the intermittent
+native-crash investigation [#448](https://github.com/ictseoyoungmin/refas/issues/448)
+remain open. Earlier release evidence is retained in the
+[changelog](CHANGELOG.md) and [work status](docs/WORK_STATUS.md).
 
 ## Build, inspect, improve
 
@@ -88,18 +81,19 @@ skin-weight preservation path before delivery. A different Blender exporter's
 unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
-Download [refas-2.2.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.0/refas-2.2.0.tgz)
-and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.0/refas-2.2.0.tgz.sha256)
-from the matching GitHub Release. Verify the archive before installing it:
+After the matching GitHub Release is published, download
+[refas-2.2.1.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.1/refas-2.2.1.tgz)
+and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.1/refas-2.2.1.tgz.sha256).
+Verify the archive before installing it:
 
 ```bash
-sha256sum --check refas-2.2.0.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.2.0.tgz
+sha256sum --check refas-2.2.1.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.2.1.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
 
-These are GitHub Release assets, not an assertion that version 2.2.0 is present
+These are GitHub Release assets, not an assertion that version 2.2.1 is present
 in the npm registry. The archive contains the production launcher and skill;
 user models, renders, recovery archives and the retained 1.x runtime are excluded.
 
@@ -120,7 +114,7 @@ To build the same installation format from a source checkout:
 
 ```bash
 npm pack
-npm install --prefix /absolute/new/refas-install ./refas-2.2.0.tgz
+npm install --prefix /absolute/new/refas-install ./refas-2.2.1.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```

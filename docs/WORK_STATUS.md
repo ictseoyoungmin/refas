@@ -2,6 +2,21 @@
 
 ## Current resumption point
 
+Status: **2026-11-29 — 2.2.1 curved-section guidance correction in progress**.
+[Documentation #478](https://github.com/ictseoyoungmin/refas/issues/478) owns the
+installed-authoring-guide correction at repository scope. The baseline is
+`2bf4028a3cf166d1eec8eb35685e352b860ebfc1`; published 2.2.0 and native car
+revision `e0031cafe0c34326ae84463cbef62c4d` remain recoverable.
+
+Replace the all-LINEAR synthetic section example with curved shoulders around
+a narrow crest and an explicit return, using the existing LINEAR/BEZIER API.
+Connect transverse handle intent with the form guide without adding a helper,
+CLI, schema or mandatory workflow. Actual example execution, independent use,
+source-based native corrections and release gates are pending. Original source
+fidelity #456 and intermittent native crash #448 remain separate open findings.
+
+## Published 2.2.0 checkpoint — 2026-11-29
+
 Status: **2026-11-29 — v2.2.0 published; public download and installation verified**.
 The additive corresponding-section operation [#474](https://github.com/ictseoyoungmin/refas/issues/474)
 merged through [#476](https://github.com/ictseoyoungmin/refas/pull/476).
