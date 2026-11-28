@@ -13,9 +13,9 @@ published versions and their verified installation archives. Follow the
 [2.0 evidence ledger](docs/development/refas-2-progress.md) and
 [work status](docs/WORK_STATUS.md) for the demonstrated scope.
 
-`surface_patch.build_sections` interpolates corresponding
-line/Bezier sections through explicit stations, retain ridge/channel junctions,
-and continue editing the ordinary mesh through native section/feature selections.
+`surface_patch.build_sections` interpolates corresponding line/Bezier sections
+through explicit stations and retains ridge/channel junctions. Its ordinary
+mesh remains editable through native section/feature selections.
 It replaces repeated interpolation and grid indexing in author scripts; it does
 not infer shape from an image. The 2.2.1 guide correction demonstrates curved
 shoulders around a narrow crest with explicit Bezier handles and a deliberate

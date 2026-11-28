@@ -4,6 +4,9 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## 2.2.1 — 2026-11-29
 
+Release record: [#480](https://github.com/ictseoyoungmin/refas/issues/480).
+Source, observed modeling results and public-package verification are separate.
+
 ### Curved section authoring guidance
 
 - Replace the all-LINEAR corresponding-section example with mixed Bezier and linear spans showing broad curved shoulders, a narrow crest and an intentional return ([#478](https://github.com/ictseoyoungmin/refas/issues/478)). Explain transverse handle intent separately from interpolation through stations and retain ordinary mesh editing through native selections.
