@@ -2,6 +2,69 @@
 
 ## Current resumption point
 
+Status: **2026-11-29 — 2.2.1 guidance correction under review; publication pending**.
+[Documentation #478](https://github.com/ictseoyoungmin/refas/issues/478) owns the
+installed-authoring-guide correction at repository scope through
+[PR #479](https://github.com/ictseoyoungmin/refas/pull/479).
+[Release #480](https://github.com/ictseoyoungmin/refas/issues/480) owns exact-main
+publication and public-download verification. The baseline is
+`2bf4028a3cf166d1eec8eb35685e352b860ebfc1`; published 2.2.0 and native car
+revision `e0031cafe0c34326ae84463cbef62c4d` remain recoverable.
+
+The corresponding-section example now authors curved Bezier shoulders around
+a narrow crest, with short linear crest flanks and a deliberate one-span return.
+The form guide separates transverse handle intent from longitudinal station
+interpolation. Runtime algorithms, commands, project schema and the 90-line
+skill entry remain unchanged. File counts stay at 28 installed skill / 32
+package files; no new helper or mandatory modeling sequence is introduced.
+
+The exact installed guide block ran through public `init` / `run`, then public
+`verify` passed. Its 220 vertices and 190 quads retained three authored section
+groups and six feature groups. A separate Blender process with no importable
+`surface_patch` reopened the native, moved all 11 return-edge vertices, preserved
+the other 209 coordinate triples exactly, saved and reopened again. The source
+native remained byte-identical. Actual complementary renders expose both broad
+curved shoulders, the narrow crest and the return. Render-only normals, material,
+lights and cameras did not change the hashed geometry or either saved native.
+The example is an open sampled surface, without thickness or end caps.
+
+Source-based continuation selected native revision
+`99e217f93f9244a8b6660da118bd6ee0`: curved hood shoulders, the cowl connection,
+longer diagonal front returns, removal of overlapping old front faces and a
+more continuous door hollow. The 316-object set and whole bounds remain equal
+to the baseline; 299 object fingerprints are identical. Evaluated triangle count
+changes from 52,164 to 56,194. Matched camera/light specifications are identical.
+The hood's central shape and the source's rising side flow still differ; this is
+a bounded improvement, not acceptance of the original reconstruction.
+
+A version-blind image reviewer preferred the selected correction over the
+baseline with moderate confidence, citing the curved front returns, longer door
+hollow and less abrupt hood transition. Overall silhouette, wheels and cabin
+were broadly equal. Both candidates still lacked the original's hood layering
+and balance across fender, door and lower body. The supplied views were not
+registered to reference cameras; no precise dimensional or method-performance
+claim follows.
+
+A separate fresh user of the copied skill built a connected hood/fender surface
+and revised its too-narrow crests after actual inspection. The selected ordinary
+native retains a 570-vertex, 522-quad half cage with Mirror, Subdivision and
+Solidify. Front and oblique observations show connected broad surfaces, but
+source transitions remain too soft/simple and lamp/bumper/cowl integration is
+unfinished. Its material changed during the second pass; the supplemental low
+view also changes camera. These are bounded authoring observations, not a
+controlled guidance-effect, likeness, speed or cost comparison.
+
+Required local repository gates pass: 967 JavaScript tests with zero skips,
+Python syntax, repository checks, complete dogfood and release audit. The skill
+validator and exact guide-byte check also pass. Final candidate installation and
+delivery evidence are recorded in PR #479. The release remains unpublished until
+exact-main full QA, production CI, the authorized publisher and actual
+downloaded-package installation all succeed. Original fidelity #456 and intermittent native crash
+#448 remain open under [2.2.2](https://github.com/ictseoyoungmin/refas/milestone/10);
+matched timing/billing #436 remains under 2.0.1.
+
+## Published 2.2.0 checkpoint — 2026-11-29
+
 Status: **2026-11-29 — v2.2.0 published; public download and installation verified**.
 The additive corresponding-section operation [#474](https://github.com/ictseoyoungmin/refas/issues/474)
 merged through [#476](https://github.com/ictseoyoungmin/refas/pull/476).

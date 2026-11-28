@@ -89,32 +89,50 @@ without arc-length resampling or a separate grid/indexing implementation.
 ```python
 from surface_patch import build_sections
 
-# Synthetic open panel: center, crest, channel, outer edge. Choose these
-# controls from the actual source when constructing an asset.
-def profile(y, crest_x, crest_z, channel_z):
-    points = [(0, y, .20), (crest_x, y, crest_z),
-              (.40, y, channel_z), (.60, y, .24)]
-    return [('LINEAR', (a, b)) for a, b in zip(points, points[1:])]
+# Synthetic open panel: curved shoulders, a narrow crest and an inward return.
+# Choose all positions and handle directions from the source for a real asset.
+def profile(y, crest_x, crest_z, rim_z):
+    inner = (0, y, .20)
+    left = (crest_x-.03, y, crest_z-.03)
+    crest = (crest_x, y, crest_z)
+    right = (crest_x+.03, y, crest_z-.03)
+    rim, edge = (.60, y, rim_z), (.55, y, rim_z-.10)
+    return [
+        ('BEZIER', (inner, (.08, y, .20),
+                    (left[0]-.08, y, left[2]-.08), left)),
+        ('LINEAR', (left, crest)),
+        ('LINEAR', (crest, right)),
+        ('BEZIER', (right, (right[0]+.08, y, right[2]-.08),
+                    (.54, y, rim_z), rim)),
+        ('LINEAR', (rim, edge)),
+    ]
 
 panel = build_sections('Shaped panel',
-    sections=[profile(0, .18, .30, .18),
-              profile(.35, .24, .38, .16),
-              profile(1, .28, .28, .20)],
-    parameters=[0, .35, 1], profile_divisions=[3, 2, 3],
+    sections=[profile(0, .23, .34, .20),
+              profile(.35, .28, .39, .18),
+              profile(1, .31, .33, .22)],
+    parameters=[0, .35, 1], profile_divisions=[8, 1, 1, 8, 1],
     section_divisions=[4, 6],
-    feature_names=['center', 'crest', 'channel', 'edge'])
+    feature_names=['inner', 'crest-in', 'crest', 'crest-out', 'rim', 'edge'])
 
-# Continue editing the saved ordinary mesh; no generator rebuild is needed.
-crest = panel.vertex_groups['feature:crest'].index
+# The same ordinary group edit works after saving and reopening the mesh.
+# Deepen the return without changing the shoulder/crest junctions.
+edge = panel.vertex_groups['feature:edge'].index
 for vertex in panel.data.vertices:
-    if any(g.group == crest for g in vertex.groups):
-        vertex.co.z += .015
+    if any(g.group == edge for g in vertex.groups):
+        vertex.co.z -= .015
 panel.data.update()
 ```
 
+The two broad shoulders use `BEZIER`; only the narrow crest flanks and inward
+return are straight. The handles beside `crest-in` and `crest-out` align with
+the adjoining flank directions. The crest and rim deliberately change direction.
+
 The default `CUBIC` uses cubic Hermite interpolation with one shared derivative
 per station along each sampled rail: centered spanning secants inside, one-sided
-secants at the ends. The mathematical rails have continuous first derivatives;
+secants at the ends. It interpolates already sampled profile columns between
+stations; transverse curvature still comes from the authored endpoints and
+handles. The mathematical rails have continuous first derivatives;
 the output is their sampled mesh, not an exact continuous CAD surface. CUBIC
 can overshoot and does not guarantee smoothness across profile junctions or
 prevent intersections. Use `interpolation='LINEAR'` for deliberate straight
