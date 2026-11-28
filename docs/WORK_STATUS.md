@@ -2,14 +2,34 @@
 
 ## Current resumption point
 
-Status: **2026-11-29 — 2.2.1 guidance correction under review; publication pending**.
-[Documentation #478](https://github.com/ictseoyoungmin/refas/issues/478) owns the
-installed-authoring-guide correction at repository scope through
+Status: **2026-11-29 — v2.2.1 published; public download and installation verified**.
+[Documentation #478](https://github.com/ictseoyoungmin/refas/issues/478) delivered
+the installed-authoring-guide correction at repository scope through merged
 [PR #479](https://github.com/ictseoyoungmin/refas/pull/479).
 [Release #480](https://github.com/ictseoyoungmin/refas/issues/480) owns exact-main
-publication and public-download verification. The baseline is
+publication and public-download verification. The release/tag source is
+[`bec514e4fc3fb3ac8e4b8707cfc0930bdfd4d38d`](https://github.com/ictseoyoungmin/refas/commit/bec514e4fc3fb3ac8e4b8707cfc0930bdfd4d38d);
+this receipt documentation does not move the tag or replace published assets.
+The source rollback baseline is
 `2bf4028a3cf166d1eec8eb35685e352b860ebfc1`; published 2.2.0 and native car
 revision `e0031cafe0c34326ae84463cbef62c4d` remain recoverable.
+
+Release **461830319** was published at **2026-11-28T20:13:07Z
+(2026-11-29 05:13:07 KST)** by
+[manual publisher 46185191208](https://github.com/ictseoyoungmin/refas/actions/runs/46185191208).
+Exact-main [full CI 46184004212](https://github.com/ictseoyoungmin/refas/actions/runs/46184004212)
+passed Node 22/24 and all 17 publisher-named full-QA steps;
+[production 46184004157](https://github.com/ictseoyoungmin/refas/actions/runs/46184004157)
+also passed. The [public TGZ](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.1/refas-2.2.1.tgz)
+is **155,496 bytes**, SHA-256
+`6833b72522bf7b15d4642ffe46f9bf00396b632a340791c0248a8d13a4021afc`.
+Both unauthenticated downloads match prepared bytes and GitHub digests,
+including the exact 82-byte checksum. Installation of the downloaded archive
+passes isolated npm CLI and copied Python without Node/site packages; all
+**32 package files / 533,956 unpacked bytes** equal the tagged source.
+The [canonical receipt](development/refas-2.2.1-release.json) records these
+observations. Distribution is through GitHub Release assets; no npm registry
+publication is claimed.
 
 The corresponding-section example now authors curved Bezier shoulders around
 a narrow crest, with short linear crest flanks and a deliberate one-span return.
@@ -57,9 +77,9 @@ controlled guidance-effect, likeness, speed or cost comparison.
 Required local repository gates pass: 967 JavaScript tests with zero skips,
 Python syntax, repository checks, complete dogfood and release audit. The skill
 validator and exact guide-byte check also pass. Final candidate installation and
-delivery evidence are recorded in PR #479. The release remains unpublished until
-exact-main full QA, production CI, the authorized publisher and actual
-downloaded-package installation all succeed. Original fidelity #456 and intermittent native crash
+delivery evidence are recorded in PR #479. Exact-main full QA, production CI,
+the authorized publisher and actual downloaded-package installation all pass.
+Original fidelity #456 and intermittent native crash
 #448 remain open under [2.2.2](https://github.com/ictseoyoungmin/refas/milestone/10);
 matched timing/billing #436 remains under 2.0.1.
 

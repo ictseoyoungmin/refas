@@ -23,10 +23,12 @@ linear return. Longitudinal interpolation and transverse profile design remain
 separate choices. See [#478](https://github.com/ictseoyoungmin/refas/issues/478)
 and the [section example](skills/refas/references/production-assemblies.md#interpolate-corresponding-sections).
 
-**2.2.1 source is prepared; publication is pending.** The previous
-[v2.2.0 release](https://github.com/ictseoyoungmin/refas/releases/tag/v2.2.0)
-and its [public-download receipt](docs/development/refas-2.2-release.json)
-remain immutable. The patch retains 28 installed skill files / 32 package files,
+**[v2.2.1 is published](https://github.com/ictseoyoungmin/refas/releases/tag/v2.2.1).**
+The [public-download receipt](docs/development/refas-2.2.1-release.json) records
+the exact release source, successful CI, public asset hashes and installation
+of the downloaded archive. The previous v2.2.0 tag, assets and
+[receipt](docs/development/refas-2.2-release.json) remain unchanged.
+The patch retains 28 installed skill files / 32 package files,
 the existing runtime API and project format. Original-reference fidelity
 [#456](https://github.com/ictseoyoungmin/refas/issues/456) and the intermittent
 native-crash investigation [#448](https://github.com/ictseoyoungmin/refas/issues/448)
@@ -81,7 +83,7 @@ skin-weight preservation path before delivery. A different Blender exporter's
 unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
-After the matching GitHub Release is published, download
+Download the verified GitHub Release archive
 [refas-2.2.1.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.1/refas-2.2.1.tgz)
 and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.2.1/refas-2.2.1.tgz.sha256).
 Verify the archive before installing it:
