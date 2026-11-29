@@ -40,9 +40,12 @@ remain open. Earlier release evidence is retained in the
 The agent reads the original reference, establishes the whole silhouette,
 proportions and main volumes, then refines the necessary openings, edges and
 details. Inspect real output from useful angles and return to the main forms
-whenever they need correction. Native meshes, sculpting, curves, modifiers and
-shared-boundary surfaces can be combined according to the shape; no single
-modeling method or mandatory tool sequence is required.
+whenever they need correction. For identity-defining forms and sensitive
+curvature, prefer direct agent-controlled native mesh/cage modeling, sculpting,
+curves and modifiers. Optional generated sections and shared-boundary surfaces
+are useful when they fit the geometry or improve quality or effort. Switch to
+direct control or another method if generated geometry folds or distorts the
+form; no helper or fixed modeling sequence is mandatory.
 
 The native form operations provide spatial cage brushes, editable
 mesh difference/union/intersection, and path-based engraving. They complement

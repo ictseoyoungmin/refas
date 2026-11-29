@@ -8,13 +8,19 @@ the source view and a useful side or rear view before investing in decoration.
 
 ## Choose the construction that expresses the shape
 
-Start with a blockout whose topology allows the intended next edit. An outline
-and section cage may describe a vehicle or folded shell better than assembled
-primitives; an evenly sampled volume may suit broad sculpting. Use
-`surface_patch.build_sections` when corresponding cross-sections define the
-volume and its feature rails; use `sample_profile` and `build_surface` for a
-shared boundary network. See the examples in `production-assemblies.md`. Ordinary mesh
-modeling, sculpt, curves and lattice can be combined with those surfaces.
+Start with a blockout whose topology allows the intended next edit. For a
+vehicle skin or another shape with sensitive curvature and feature lines,
+prefer a directly authored sparse cage with deliberate edge flow and native
+Subdivision or other edits as appropriate. Place its controls to match the
+whole volume and evaluate the resulting surface; preserve required boundaries
+and sharp features. An evenly sampled volume may instead suit broad sculpting.
+
+If corresponding cross-sections genuinely control the intended form,
+`surface_patch.build_sections` can remove repetitive interpolation work;
+`sample_profile` and `build_surface` can help with explicit shared boundaries.
+See `production-assemblies.md` for their optional examples. If a generated
+surface folds, distorts a feature or introduces uneven reflections, return to
+direct cage edits or a different construction rather than increasing density.
 
 Shape both the feature and the surrounding face. For a narrow ridge between
 broad curved shoulders, author the shoulders with Bezier handles and reserve
