@@ -47,6 +47,13 @@ are useful when they fit the geometry or improve quality or effort. Switch to
 direct control or another method if generated geometry folds or distorts the
 form; no helper or fixed modeling sequence is mandatory.
 
+For a folded housing, shape the rib or recess in the host faces so that the
+surrounding skin shares its rim. A removable cover uses the same mating
+profile and a moving link keeps its own pivot and clearance. A rigid planar
+field can stay one quad wherever its perimeter and surface data allow it.
+The installed catalogue routes these edits and the assembly guide shows the
+native region operation.
+
 The native form operations provide spatial cage brushes, editable
 mesh difference/union/intersection, and path-based engraving. They complement
 the existing recess, mounting, boundary, projection and local-edit tools.

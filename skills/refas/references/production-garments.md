@@ -16,8 +16,7 @@ and wrist openings. Match its negative spaces as well as its outer silhouette.
 Keep intentional openings open. Treat the unseen body or lining as an inferred
 fit aid, not additional reference evidence.
 
-For initial cloth surfaces, `sample_profile` and `build_surface` from
-`surface_patch.py` turn explicit outline/section curves into an ordinary mesh.
+Author a sparse cloth cage around the observed sections and folds. When explicit outline/section curves already describe the garment, `sample_profile` and `build_surface` from `surface_patch.py` can interpolate them.
 Define the torso support, collar root, fold and free edge as related boundaries;
 share a named boundary when panels form one shell. See the assembly guide's
 complete rolled-section example. Use extra patches only where a meaningful

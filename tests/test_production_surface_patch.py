@@ -28,6 +28,18 @@ class ProductionProfileSamplesTests(unittest.TestCase):
         self.assertEqual(samples[-1], (2, 0, 0))
         self.assertEqual(source[1][1][1], (1, 1, 0))
 
+    def test_polygonal_default_preserves_breaks_and_requires_explicit_curve_density(self):
+        a, b, c = (0, 0, 0), (1, 0, 0), (1, 1, .5)
+        spans = [('LINEAR', (a, b)), ('LINEAR', (b, c))]
+        self.assertEqual(MODULE.sample_profile(iter(spans)), (a, b, c))
+        self.assertEqual(len(MODULE.sample_profile(spans, divisions=(3, 2))), 6)
+        curved = spans[:1] + [('BEZIER', (b, (2, 0, 0), (2, 1, 0), c))]
+        with self.assertRaisesRegex(ValueError, 'explicit divisions'):
+            MODULE.sample_profile(curved)
+        self.assertEqual(len(MODULE.sample_profile(curved, divisions=(1, 4))), 6)
+        with self.assertRaises(ValueError):
+            MODULE.sample_profile([('LINEAR', (a, b)), ('LINEAR', (c, a))])
+
     def test_malformed_or_disconnected_profiles_reject(self):
         line = [('LINEAR', ((0, 0, 0), (1, 0, 0)))]
         cases = [(line, (0,)), (line, (True,)), (line, (2.5,)), (line, ()),
@@ -214,6 +226,67 @@ assert len(separate.data.vertices)==18 and len(separate.data.polygons)==8
 assert not set(group(separate,'patch:first')) & set(group(separate,'patch:second'))
 assert context()==before
 ''')
+
+    def guide_recipe(self, heading):
+        text = (self.skill / 'references/production-assemblies.md').read_text()
+        section = text.split('## ' + heading + '\n', 1)[1].split('\n## ', 1)[0]
+        return section.split('```python\n', 1)[1].split('\n```', 1)[0] + '\n'
+
+    def test_rolled_panel_keeps_flat_leaf_sparse_and_shares_the_turn(self):
+        recipe = self.guide_recipe('Create surfaces from outlines and sections')
+        self.probe(recipe + """
+surface.data.calc_loop_triangles()
+patches = surface.data.attributes['refas_patch'].data
+leaf = [t for t in surface.data.loop_triangles if patches[t.polygon_index].value == 1]
+assert len(leaf) == 2 and len(surface.data.polygons) == 5
+turn = set(group(surface, 'boundary:turn'))
+assert len(turn) == 2
+assert set(group(surface, 'patch:roll')) & set(group(surface, 'patch:leaf')) == turn
+""")
+
+    def test_native_relief_crosses_fold_and_preserves_outer_faces_and_adjacent_joint(self):
+        setup = """
+# Two sloping planes. The interior pair belongs to one recessed region.
+xs, ys = (-2, -1, 0, 1, 2), (-2, -1, 1, 2)
+verts = [(x, y, -.32 * abs(x)) for y in ys for x in xs]
+faces = [(i, i+1, i+6, i+5) for y in range(3) for i in range(5*y, 5*y+4)]
+mesh = bpy.data.meshes.new('Skin'); mesh.from_pydata(verts, [], faces); mesh.update()
+host = bpy.data.objects.new('Housing', mesh); bpy.context.collection.objects.link(host)
+pivot = bpy.data.objects.new('Hinge', None); bpy.context.collection.objects.link(pivot)
+bpy.ops.mesh.primitive_cube_add(size=.25, location=(2.5, 0, 0))
+cover = bpy.context.object; cover.parent = pivot
+host.parent = pivot
+face_indices, land_width, relief_depth = [5, 6], .18, -.16
+def points(face):
+    return tuple(tuple(mesh.vertices[i].co) for i in face.vertices)
+outer = {points(f) for f in mesh.polygons if f.index not in face_indices}
+rim = {tuple(mesh.vertices[i].co) for k in face_indices for i in mesh.polygons[k].vertices}
+cover_data = [tuple(v.co) for v in cover.data.vertices]
+"""
+        verify = """
+coords = [tuple(v.co) for v in mesh.vertices]
+assert outer <= {points(f) for f in mesh.polygons}
+assert len(mesh.polygons) == 18 and len(coords) == len(set(coords)) == 26
+bm = bmesh.new(); bm.from_mesh(mesh)
+rim_edges = [e for e in bm.edges if all(tuple(v.co) in rim for v in e.verts)]
+# The original edge through the footprint is gone at the old elevation.
+assert len(rim_edges) == 6 and all(e.is_manifold and e.is_contiguous for e in rim_edges)
+assert all(e.is_boundary or (e.is_manifold and e.is_contiguous) for e in bm.edges)
+assert all(f.calc_area() > 0 and f.normal.z > 0 for f in bm.faces)
+bm.free()
+# A vertical ray through each half reaches the recessed host, including near the bend.
+bpy.context.view_layer.update()
+for x in (-.55, .02, .55):
+    ok, point, _, _ = host.ray_cast((x, 0, 1), (0, 0, -1))
+    assert ok and point.z < -.32*abs(x) - .14
+assert host.parent == pivot and cover.parent == pivot and cover.data != mesh
+assert cover_data == [tuple(v.co) for v in cover.data.vertices]
+for angle in (0, .35, .7):
+    pivot.rotation_euler.z = angle
+    bpy.context.view_layer.update()
+    assert (cover.matrix_world.translation - host.matrix_world.translation).length > 2.49
+"""
+        self.probe(setup + self.guide_recipe('Shape a feature in the host faces') + verify)
 
     def test_curved_boundaries_native_edit_modifier_and_reopen(self):
         self.probe('''

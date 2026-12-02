@@ -141,6 +141,12 @@ loss or replacement and test the resulting use; do not describe newly generated
 UVs as preservation. Inspect wireframe and the actual deformed surface before
 calling the topology suitable.
 
+## Spend edges where the surface changes
+
+Start a rigid uninterrupted rectangular field with four corners and one quad (two delivery triangles). Put the next edge at a change of section, a crease, a rim or a support needed by the evaluated surface. Carry each shared boundary into its neighbour. A flat region with a hole, nonconvex border, UV/material seam, changing vertex data or bending weights can require additional edges. A bevel needs segments across its turn, usually few along a straight rail.
+
+When revising a dense flat field, isolate it in the editable cage. Compare its boundary, normals, UVs, material slots and deformation before simplifying its interior. Rebuild the patch on the preserved border or dissolve redundant interior edges locally. Recheck the evaluated modifier result and the exported triangles at the actual viewing distance. A global decimation ratio can damage an adjacent opening or change a motion silhouette.
+
 ## Optimize against a declared budget
 
 Choose the target consumer, intended viewing distance and task-specific limits

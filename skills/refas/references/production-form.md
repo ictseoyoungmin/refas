@@ -22,6 +22,8 @@ See `production-assemblies.md` for their optional examples. If a generated
 surface folds, distorts a feature or introduces uneven reflections, return to
 direct cage edits or a different construction rather than increasing density.
 
+Read the primary load path or main volume, the secondary planes that turn or cut it, and the tertiary edge treatment in that order. Locate a crease by its start, bend and termination on the surrounding faces. Check the direction of their normals under oblique light. Use a faceted transition where a panel is pressed, a fuller blend where a casting thickens into a mounting boss, or a flat land and cutter radius where a pocket is machined, when the visible evidence supports that interpretation. A line that changes with the light may be a reflection. A painted boundary can use a material assignment on continuous geometry.
+
 Shape both the feature and the surrounding face. For a narrow ridge between
 broad curved shoulders, author the shoulders with Bezier handles and reserve
 straight spans for the intended facets or return. `build_sections` interpolates
@@ -39,7 +41,8 @@ construction nor part-first assembly is compulsory.
 | Whole silhouette or broad proportion | Cage edit, `sculpt_brush` GRAB, native lattice | Combined silhouette and depth |
 | Rounded transition, raised mass or flattened area | SMOOTH, DRAW, INFLATE, FLATTEN | Evaluated curvature and nearby surfaces |
 | Corresponding sections and moving ridges/channels | `build_sections`, then native feature-group edits | Section shape, rail curvature and overshoot |
-| Explicit outline or shared boundary network | `build_surface` boundaries | Continuity, corners and thickness |
+| Integral fold, rib or recess across a bent skin | Cut the host cage along the boundary and edit the connected faces as a region (assembly guide) | Shared rim, interior return, side section |
+| Explicit outline or shared boundary network | Shared cage vertices or `build_surface` boundaries | Continuity, corners and thickness |
 | Through-opening or arbitrary prepared cut | `boolean_form` DIFFERENCE | Actual walls, openings and manifoldness |
 | Union of intersecting volumes | `boolean_form` UNION | Combined volume, seams and remeshing needs |
 | Incised line or pattern | `engrave_path` | Groove depth, intersection and remaining wall |

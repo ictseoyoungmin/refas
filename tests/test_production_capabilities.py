@@ -67,7 +67,7 @@ class CapabilityTests(unittest.TestCase):
     def test_whole_form_tasks_expose_preparation_and_native_limits(self):
         for query in ("car body", "차체 윤곽"):
             self.assertEqual({row["id"] for row in search(query=query)["matches"]},
-                             {"surface-patch", "section-surface", "sculpt-brush"})
+                             {"direct-cage", "surface-patch", "section-surface", "sculpt-brush"})
         self.assertEqual({row["id"] for row in search(query="단면")["matches"]},
                          {"surface-patch", "section-surface"})
         sections = search(query="feature rails")["matches"][0]
@@ -75,10 +75,16 @@ class CapabilityTests(unittest.TestCase):
         self.assertIn("parameters", sections["callables"][0]["signature"])
         self.assertIn("feature_names", sections["callables"][0]["signature"])
         self.assertIn("overshoot", sections["limitations"])
-        for query, expected in (("blockout", "sculpt-brush"), ("음각", "engrave-path"),
-                                ("union", "boolean-form"), ("메시 통합", "boolean-form"),
+        for query, expected in (("union", "boolean-form"), ("메시 통합", "boolean-form"),
                                 ("곡면에 배지를 붙이기", "surface-mount")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
+        for query in ("car body", "blockout", "기계 팔", "특징선"):
+            self.assertEqual(search(query=query)["matches"][0]["id"], "direct-cage")
+        self.assertEqual([r["id"] for r in search(query="음각")["matches"]],
+                         ["host-face-relief", "engrave-path"])
+        for query, key in (("folded host", "host-face-relief"), ("공유 경계", "host-face-relief"),
+                           ("flat face", "planar-cage"), ("삼각형", "planar-cage")):
+            self.assertEqual([r["id"] for r in search(query=query)["matches"]], [key])
         sculpt = search(route_id="sculpt-brush")["matches"][0]
         self.assertIn("world-space", sculpt["prerequisites"])
         self.assertIn("not evaluated", sculpt["limitations"])

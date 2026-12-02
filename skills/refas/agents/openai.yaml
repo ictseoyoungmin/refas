@@ -2,7 +2,7 @@ interface:
   display_name: RefAs
   short_description: Build editable Blender assets from references
   default_prompt: Use $refas to construct a complete, editable 3D asset from this reference.
-    Build coherent volume and repeated structures, then review and refine multiview renders.
+    Read internal feature lines and contacts, shape the editable surfaces directly, and inspect the whole and the affected detail in multiview renders.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

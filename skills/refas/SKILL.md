@@ -11,13 +11,15 @@ Create an editable 3D asset that answers the user's visual and practical require
 
 Inspect the complete original reference before modeling. Establish the intended use and any required movement from the user's request. Use existing decisions; ask only for missing information that would materially change the asset. Separate source-visible shape from inferred depth and engineered choices. Generated views and model renders are working aids, not new observations of the original.
 
+Read internal lines as carefully as the outline. Follow a highlight across a turn, a T-junction where one part hides another, or a revealing change of section. Decide which marks describe continuous skin, a crease, a real gap or only lighting/material. Keep ambiguous depth provisional.
+
 Translate visible features into geometry you can actually edit: primary landmark positions, changes of section, opening boundaries and relations between parts. Use a common scene frame. Put those choices into the points, profiles or cage vertices that control the form, then render the combined result. Correct a visible discrepancy through its responsible controls; let that need determine the technique. This does not require a separate landmark report or parameter framework.
 
 Resolve primary volume, proportions and negative spaces before small decoration. Inspect a neutral material from source-relevant angles. A smooth envelope needs additional sections or a different cage when it cannot express a defining ridge, hollow or return; more polygons or smoothing cannot supply that missing design. Keep defining surface transitions visible in the geometry. Return to broad proportions whenever the assembled result loses the reference's shape or appeal.
 
 **Direct modeling first.** For identity-defining volumes, controlled curvature and intentional surface transitions, prefer a directly authored, suitably sparse editable cage or mesh. Set its topology, feature positions and form yourself with ordinary `bpy`/`bmesh`, native sculpting, curves, lattice and modifiers as appropriate. Direct modeling means agent-controlled geometry, not a human operator. Use generated sections, patches or other helpers only when their construction fits the intended shape or offers a demonstrated quality or effort advantage.
 
-Construct adjoining surfaces from shared design boundaries and inspect their evaluated connection. Preserve intentional seams, creases and exact boundary requirements. Separate parts when motion, a real seam or construction requires it; inspect their combined form throughout. If generated surfaces fold, distort the silhouette or produce unstable reflection flow, return to direct control or change the topology or method rather than increasing samples, smoothing or repeatedly repairing a poor base. No technique or helper-call sequence is compulsory.
+Give each part a role and a section. For a mechanism, place the axis, the bearing/support and the moving link before shaping its outer cover. Carry an integral ridge, recess or return through the host faces with shared vertices and edges. Fit a removable part to the same mating profile. Give a moving part its own pivot and swept clearance. Spend edges where a section, highlight, opening, UV boundary or required deformation changes. An uninterrupted rigid planar rectangle can remain one quad. If generated surfaces fold, distort the silhouette or produce unstable reflection flow, return to direct control or change the topology or method rather than increasing samples, smoothing or repeatedly repairing a poor base. No technique or helper-call sequence is compulsory.
 
 For clothing or articulated subjects, use the actual target character or mechanism when available. Build wearing and movement into the construction when required, and preserve source-visible asymmetry. A static figure is an intermediate result unless it is the requested deliverable.
 
@@ -49,7 +51,7 @@ To start from an existing asset, use `--input-blend EXISTING.blend` or `--input-
 ## Revise from visible differences
 
 1. **Construct the whole.** Resolve silhouette, proportions, thickness, negative space, and component relationships. For a character, establish face and body identity before clothing detail or accessories.
-2. **Inspect real output.** Open the rendered images and compare them with the original reference. Choose views for the current question and inspect the affected detail in its whole-object context.
+2. **Inspect real output.** Compare a neutral whole view with the original for identity and proportion. Enlarge a defining interior feature under grazing light, then inspect the seam from an oblique angle and in wireframe. Check the resulting depth, curvature, continuity, fit and visual appeal while they can still be changed. For moving parts, also inspect an intermediate pose.
 3. **Make a focused correction.** State the visible problem and the parts to preserve. Change the responsible objects or parameters, then compare the new render with both the source and the prior revision.
 4. **Keep or restore.** A successful command records an output revision; it does not decide whether the shape is better. Restore the earlier revision if the change damages accepted work or fails to improve the target defect.
 5. **Reconsider an unproductive approach.** If repeated edits do not improve the visible difference, change the controls, camera or construction method. Fix unresolved major shape defects before polish; more reports are not a modeling correction.
@@ -73,7 +75,7 @@ Read the matching section, not every guide. Ordinary `bpy` remains a first-class
 | Current need | Guide |
 | --- | --- |
 | Whole volume, sculpting, cuts, grooves and unions | `references/production-form.md` |
-| Corresponding sections, shared boundaries, attachment, curves, lattice or rigid joints | `references/production-assemblies.md` |
+| Integral folds and recesses, mating profiles, joints, corresponding sections and attachments | `references/production-assemblies.md` |
 | Cloth transitions, folds and garment construction | `references/production-garments.md` |
 | Fixed comparison views and source-view interpretation | `references/production-review.md` |
 | Mesh defects, retopology, optimization and output compatibility | `references/production-topology.md` |
