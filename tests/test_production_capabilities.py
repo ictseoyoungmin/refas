@@ -29,6 +29,9 @@ class CapabilityTests(unittest.TestCase):
                                 ("wheel arch", "boundary-bridge")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
         self.assertEqual(search(query="unknown modeling tool")["matches"], [])
+        hatch = search(query="seated cover")["matches"][0]
+        self.assertEqual(hatch["id"], "seated-cover")
+        self.assertIn("pocket_depth", hatch["callables"][0]["signature"])
         rows = search()["matches"]
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         self.assertTrue(all((SKILL / row["guide"]).is_file() for row in rows))

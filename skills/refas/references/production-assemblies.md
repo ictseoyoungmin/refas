@@ -3,7 +3,7 @@
 Use this guide for segmented mechanisms, armor and manufactured parts with
 visible joints. Begin with the reference's complete assembly and proportions.
 
-Sections: scale and hierarchy; paired overlapping shells; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
+Sections: scale and hierarchy; seated access covers; paired overlapping shells; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
 motion hierarchy; surface attachments; useful poses; delivered animation;
 local component revisions.
 
@@ -50,6 +50,24 @@ vary by station. The native meshes are independent after creation. Select
 on the seat to revise the interface. Keep the supporting member and any
 moving pivot on their own rigid links. Inspect the whole limb and an oblique
 close-up in motion before carrying the design to a repeated part.
+
+## Cut a seated cover from the housing
+
+Read the original plate edge against the casing in the front and three-quarter views. A fold in a continuous outer wall carries the highlight around the corner. Give that turn to the housing cage. A cut line around a removable hatch belongs to a pocket or opening in that housing. Trace the boundary through changes of slope before choosing its width. Reserve stand-offs for the supported gaps visible in the source. Use an actual opening and shaped louvres where the source reveals a vent.
+
+For a flush hatch over a blind service well, cut its outline into the receiving cage. Select the connected faces inside the outline, surrounded by retained exterior faces. `cut_seated_cover` replaces the original skin there with an integral jamb, bearing land and deeper floor. The new independent lid inherits the original folded face patch, materials, top UVs, deform groups and object transform. Straight panel fields can stay sparse. The example uses mesh-local lengths and an authored opening direction.
+
+```python
+from seated_cover import cut_seated_cover
+
+lid = cut_seated_cover(housing, 'Service lid', faces=footprint_faces,
+    axis=(0, 0, 1), seam=.002, thickness=.008, land=.012,
+    pocket_depth=.040, clearance=.0005)
+```
+
+`seam` insets the lid along the skin. `land` is the receiving width beneath its rim. `thickness` and `clearance` locate the bearing along `axis`, and `pocket_depth` extends past it to the floor. Use a single disk facing the opening direction with room inside the body. This operation works on the original cage before custom split normals or shape keys. Inspect new return-wall UVs, inside clearance and bevel widths after finishing. For a real open cavity or a cover supported only on bosses, directly model that section into the host.
+
+Compare the whole casing and the same grazing crop in solid color and geometric normals. At both ends and a middle station, inspect which face is nearest and follow the mounting face of each visible fastener. Retain a narrow reveal where a lid separates. A contrasting background should appear only along intentional apertures or stand-offs. Sample a moving pose when the housing is rigged.
 
 ## Establish scale and hierarchy before detail
 
@@ -278,7 +296,7 @@ when the rigid detail must follow later host edits.
 | --- | --- | --- |
 | Continuous skin, crease or pressed rib | Split the host along the feature rails. Move the shared crest or valley vertices and design both side slopes. | A section through the fold shows the intended turn. Every interior rim edge has two incident faces. |
 | Integral raised land or recessed pocket | Select the host faces across the fold and inset the region together. Shape the return and floor inside that perimeter. | Inspect depth, wall angle and remaining material. The old spanning face would close the cavity and must be absent. |
-| Removable cover on a bent seat | Derive the two mating perimeters from one authored profile. Build the lip and cover as independent solids with the intended gap. | Inspect multiple sections and the removal direction. |
+| Removable cover on a bent seat | Cut the receiving skin and derive the cover and its bearing from that footprint. See the seated cover section above. | Compare the seam, backed land and return at both ends and midspan. |
 | Moving link, cover or hinge | Keep the joint axis, pivot hierarchy and moving shell independent of the seat. | Inspect the gap and occlusion through the requested motion. |
 | Applied graphic or contacting hardware | Use a material/decal, or mount the separate foot to the actual seat. | Look behind the foot and along the surface from an oblique view. |
 
