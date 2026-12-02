@@ -69,6 +69,25 @@ lid = cut_seated_cover(housing, 'Service lid', faces=footprint_faces,
 
 Compare the whole casing and the same grazing crop in solid color and geometric normals. At both ends and a middle station, inspect which face is nearest and follow the mounting face of each visible fastener. Retain a narrow reveal where a lid separates. A contrasting background should appear only along intentional apertures or stand-offs. Sample a moving pose when the housing is rigged.
 
+## Seat the pads of an independently shaped shell
+
+Trace at least the defining cross-sections of a raised shroud and the line of its free edge in the reference. Carry the crown into a returned wall. Place short stand-offs on its inner surface where support is visible or needed for the intended motion. An apparent dark line can be the wall turning away, a shadow gap that reappears after a pad, or the mouth of an actual opening. An edge-on view and a section through the support resolve different questions.
+
+To seat existing stand-offs, select each terminal cap on the shell and its corresponding planar land on the carrier. In this example the cage has two independently placed pads facing local down. Polygon numbers come from the author's cages. Rotate the approach vector into world coordinates when the object is rotated.
+
+```python
+from mathutils import Vector
+from support_fit import seat_support_faces
+
+# Each pair is (pad cap on the shell, receiving land on the carrier).
+seat_support_faces(shroud, carrier, face_pairs=[(cap_front, land_front),
+                                                (cap_rear, land_rear)],
+                   direction=shroud.matrix_world.to_3x3() @ Vector((0, 0, -1)),
+                   max_travel=0.15)
+```
+
+The operation extends or trims the existing wall ends to place the complete convex cap inside its chosen convex planar land. Each cap can meet a different slope. Its shoulder must stay upstream throughout the adjustment. The other vertices, painted UVs and indices stay in place. Supply an editable single-user base cage before deformation or finishing modifiers. A support crossing a fold needs an authored split or a different seat. After changing the carrier, run the fit again within the new bound. Inspect surrounding clearance, the free edge and a moving pose on the finished assembly.
+
 ## Establish scale and hierarchy before detail
 
 Choose world units and a repeatable front/up convention. Resolve overall

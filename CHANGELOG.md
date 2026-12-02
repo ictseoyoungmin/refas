@@ -4,6 +4,8 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Seat individual stand-offs of a raised shell on separately selected lands while retaining the authored crown, returns and UVs. The entry guides distinguish flush hatches, proud shells and flexible markings, and describe when to reopen the primary form ([#494](https://github.com/ictseoyoungmin/refas/issues/494)).
+
 - Paint UV-bound coating wear and roughness directly into an editable Blender image. Keep deep geometry and moving parts in their authored cages ([#490](https://github.com/ictseoyoungmin/refas/issues/490)).
 
 - Build an occluding cover and a receiving panel from the same visible lip. Use open rails for a plate or a cyclic perimeter for a recessed mouth. Both panels retain editable cross-sections, return thickness and a separate underlap. The initial articulated workflow shapes adjacent parts together before repeating detail ([#488](https://github.com/ictseoyoungmin/refas/issues/488)).
