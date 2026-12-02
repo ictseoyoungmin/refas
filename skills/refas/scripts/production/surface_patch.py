@@ -48,18 +48,22 @@ def _blend(a, b, t):
     return tuple(math.fsum(((1-t)*x, t*y)) for x, y in zip(a, b))
 
 
-def sample_profile(segments, *, divisions):
+def sample_profile(segments, *, divisions=None):
     """Return immutable samples of an explicitly piecewise LINEAR/BEZIER profile.
 
     Each segment is ``('LINEAR', (start, end))`` or
     ``('BEZIER', (start, handle1, handle2, end))``. ``divisions`` supplies one
-    positive integer interval count per segment. Consecutive segment endpoints
+    positive integer interval count per segment. Omit it for a polygonal profile
+    to keep only its authored corners. Curved profiles require explicit counts
+    so that adjacent surfaces can share samples. Consecutive segment endpoints
     must match exactly; reuse the same authored point rather than snapping gaps.
     Every segment endpoint appears exactly once at a join. No smoothing or
     automatic resampling changes straight sections or the authored breakpoints.
     """
     try:
-        segments, divisions = tuple(segments), tuple(divisions)
+        segments = tuple(segments)
+        explicit = divisions is not None
+        divisions = tuple(divisions) if explicit else (1,) * len(segments)
     except TypeError as exc:
         raise ValueError('segments and divisions must be sequences') from exc
     if not segments or len(segments) != len(divisions):
@@ -75,6 +79,8 @@ def sample_profile(segments, *, divisions):
             raise ValueError('each segment needs its kind and control points') from exc
         if kind not in ('LINEAR', 'BEZIER') or len(controls) != (2 if kind == 'LINEAR' else 4):
             raise ValueError('LINEAR requires two points; BEZIER requires four')
+        if kind == 'BEZIER' and not explicit:
+            raise ValueError('curved profiles require explicit divisions for each segment')
         if result and result[-1] != controls[0]:
             raise ValueError('consecutive profile endpoints must match exactly')
         if not result:

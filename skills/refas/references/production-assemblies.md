@@ -20,6 +20,8 @@ and joint centers before screws, cables or labels. Use a few purposeful panel
 profiles with thickness and bevels rather than a stack of boxes that only
 matches one silhouette. Follow the reference's asymmetry where visible.
 
+For a rotating joint, lay out the pivot axis in both adjoining links. Give the fixed link a seat or fork and the moving link a mating hub. Shape the outer cover around that assembly and its sweep. Distinguish a cover's removal direction and flange from a continuous rib that stiffens the housing. For a slider, the corresponding relation is a rail, carriage and travel envelope. Test the neutral pose, an intermediate pose and the requested limit with both sides visible. Keep unseen bearings or fasteners as inferences and model them only when the visible form or intended motion needs them.
+
 Vary a shell's section width, depth, center and tilt along its length. Shape
 the broad face, returning side wall and free edge together, then inspect the
 gap to the next layer from a side or grazing view. A seam line on a broad flat
@@ -157,8 +159,7 @@ adequately defines the intended shape. Directly author the cage and edge flow
 instead if controlling the interior curvature is more important than generated
 interpolation. `sample_profile` samples explicit `LINEAR`
 segments (two control points) or cubic `BEZIER` segments (four control points).
-Give one positive division count per segment; each junction and endpoint is
-retained. Choose the controls from the reference before sampling: smooth
+For straight spans, omitting `divisions` retains only the authored corners. Supply one positive count per segment for curved profiles or for an exact match to a neighbouring boundary. Choose the controls from the reference before sampling: smooth
 interpolation cannot supply a missing fold, panel break or proportion.
 
 `build_surface` creates ordinary mesh patches from named boundaries. Each
@@ -177,19 +178,19 @@ This complete example starts a rolled section and its adjoining leaf together:
 import bpy
 from surface_patch import sample_profile, build_surface
 
-def line(a, b, divisions):
-    return sample_profile([('LINEAR', (a, b))], divisions=[divisions])
+def line(a, b):
+    return sample_profile([('LINEAR', (a, b))])
 
 a, b = (-.12, 0, 0), (.12, 0, 0)
 c, d = (-.14, .04, .03), (.14, .04, .03)
 e, f = (-.18, .10, .018), (.18, .10, .018)
 edges = {
-    'root': line(a, b, 6), 'turn': line(c, d, 6), 'free': line(e, f, 6),
+    'root': line(a, b), 'turn': line(c, d), 'free': line(e, f),
     'roll-left': sample_profile([
         ('BEZIER', (a, (-.12, .02, 0), (-.14, .02, .03), c))], divisions=[4]),
     'roll-right': sample_profile([
         ('BEZIER', (b, (.12, .02, 0), (.14, .02, .03), d))], divisions=[4]),
-    'leaf-left': line(c, e, 2), 'leaf-right': line(d, f, 2),
+    'leaf-left': line(c, e), 'leaf-right': line(d, f),
 }
 surface = build_surface('Turned panel', boundaries=edges, patches={
     'roll': (('root', False), ('roll-right', False),
@@ -200,6 +201,8 @@ surface = build_surface('Turned panel', boundaries=edges, patches={
 shell = surface.modifiers.new('Thickness', 'SOLIDIFY')
 shell.thickness, shell.offset = .002, -1
 ```
+
+The planar leaf is one quad. The adjoining roll has four quads along its curved section and shares the two turn vertices. Add samples along a straight boundary when an adjacent feature, deformation or mapping needs corresponding vertices.
 
 The four boundaries determine the interior with Coons interpolation; their
 samples are not resampled, apart from Blender's native float32 mesh storage.
@@ -224,6 +227,40 @@ their motion. Use linear boundaries for planar features instead of smoothing
 every edge. Add hardware in its local mounting frame and use the evaluated
 host with `place_on_surface` below at initial placement, or `bind_on_surface`
 when the rigid detail must follow later host edits.
+
+## Shape a feature in the host faces
+
+| Observed relationship | Native construction | Check during shaping |
+| --- | --- | --- |
+| Continuous skin, crease or pressed rib | Split the host along the feature rails. Move the shared crest or valley vertices and design both side slopes. | A section through the fold shows the intended turn. Every interior rim edge has two incident faces. |
+| Integral raised land or recessed pocket | Select the host faces across the fold and inset the region together. Shape the return and floor inside that perimeter. | Inspect depth, wall angle and remaining material. The old spanning face would close the cavity and must be absent. |
+| Removable cover on a bent seat | Derive the two mating perimeters from one authored profile. Build the lip and cover as independent solids with the intended gap. | Inspect multiple sections and the removal direction. |
+| Moving link, cover or hinge | Keep the joint axis, pivot hierarchy and moving shell independent of the seat. | Inspect the gap and occlusion through the requested motion. |
+| Applied graphic or contacting hardware | Use a material/decal, or mount the separate foot to the actual seat. | Look behind the foot and along the surface from an oblique view. |
+
+The following native edit operates on an ordinary, single-user hard-surface cage in Object Mode before rigging or custom normals. First cut the footprint into the host, including the edge where the receiving surface changes direction. Supply the connected face indices inside that footprint, surrounded by retained host faces. Set `land_width` and signed `relief_depth` in mesh-local units. Use a positive width, negative depth for a depression, and a width and depth that fit the local section and remaining wall.
+
+```python
+import bmesh
+
+bm = bmesh.new()
+try:
+    bm.from_mesh(host.data)
+    bm.faces.ensure_lookup_table()
+    footprint = [bm.faces[i] for i in face_indices]
+    bm.normal_update()
+    bmesh.ops.inset_region(
+        bm, faces=footprint, use_boundary=True, use_even_offset=True,
+        use_interpolate=True, thickness=land_width, depth=relief_depth,
+    )
+    bm.normal_update()
+    bm.to_mesh(host.data)
+    host.data.update()
+finally:
+    bm.free()
+```
+
+This edits one region across its internal edges. Follow the rim around the bend in wireframe and inspect the floor and outside skin in section. If a varying slope or asymmetric return defines the design, position the inner rail and floor vertices directly. For a sharp continuous fold, moving the existing rail can already supply the required shape. Joining objects, welding nearby vertices or projecting an overlay cannot remove the buried faces of a stacked construction. Preserve UV splits and material assignments at the perimeter, and inspect new rim UVs if they will carry a texture.
 
 ## Join existing cage boundaries
 

@@ -108,6 +108,8 @@ whole silhouette and proportions, then defining parts, connections and finish.
 Record visible mismatches and uncertainty in the source camera. Unregistered
 image crops or a similarity score alone cannot establish accurate 3D shape.
 
+Use the neutral whole view to judge identity, proportions and the balance of large and small shapes without paint. Enlarge the few features that carry that identity. Check the width, direction and end of a highlight across a shoulder, the dark return inside a recess, and which surface occludes the next at a joint. A contact sheet of matching outlines can hide a flat face where the source turns. If the close-up reads as generic blocks, change the cage or attachment and reopen the whole view before polishing.
+
 Use additional diagnostic views for mesh openings, winding, intersections and
 floating attachments: inside/back faces, side/grazing views, wireframe and
 motion frames as needed. Start with `inspect` for a temporary object/frame
