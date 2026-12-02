@@ -4,6 +4,7 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Native save/reopen and protected-object checks now recognize exact reordering of uniquely identifiable Fast/Float Boolean evaluated surfaces. Raw indexed observations are retained. Actual geometry and corner attributes still participate in verification ([#485](https://github.com/ictseoyoungmin/refas/issues/485)).
 - Prioritize directly authored cages in shape discovery. For integral features the installed guide shapes an existing folded region. Separate covers share a mating profile and articulated parts keep their pivot and clearance. Polygonal profiles can now omit division counts to retain only the authored breakpoints. Curved profiles and deliberately subdivided straight spans retain explicit density control ([#484](https://github.com/ictseoyoungmin/refas/issues/484)).
 
 ## 2.2.1 — 2026-11-29

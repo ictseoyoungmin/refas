@@ -117,6 +117,8 @@ Use exact existing object names with repeated `--protect-object` flags to reject
 
 To edit an existing asset, select either `--input-glb ASSET.glb` for a self-contained GLB or `--input-blend ASSET.blend` for a separately saved native. Each flag chooses the complete starting scene; it does not append objects to the current revision. The input-selection and preservation sections above describe this workflow. Omit both flags on later edits to continue the saved native. Use Blender's Save As for manual edits; files returned by `status` are immutable revision files. The worker provides `bpy` and the absolute `REFAS_OUTPUT_DIR` to scripts; the production runner manages the native scene, selected outputs and revision metadata. Use `--expected-revision REVISION_ID --expected-sequence SEQUENCE` to require the revision and reference state you inspected.
 
+For a native Fast/Float Boolean, Blender can enumerate evaluated mesh elements differently each time it evaluates the same edit. The worker keeps the raw indexed observations. When evaluated vertex positions give an exact one-to-one match, the fingerprint uses oriented faces and triangles, edges, material assignments and UV/color values attached to their original vertices or corners. Coincident positions retain the stricter indexed check. Bind features that require persistent vertex or face indices to a stable cage or an explicitly baked mesh. Authored cages and the order and settings of modifiers keep their normal protection. A failed round trip names the affected object and record. Existing saved revisions keep their original fingerprints.
+
 ## Native observations
 
 Use a temporary native observation to answer a specific geometry question without making another revision or render:
