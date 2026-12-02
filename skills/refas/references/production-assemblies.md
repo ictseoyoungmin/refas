@@ -40,7 +40,11 @@ cover, seat = build_lapped_shells(
 Order rails across the width from the cover toward the seat. Choose the number
 of stations from changes in the visible edge. Each seat underlap follows the
 adjacent cover span, and its upper land sits below the cover underside by the
-given directional clearance. Thickness, overlap, clearance and outward can
+given directional clearance. For a closed bezel, set `cyclic=True` and trace
+the perimeter once, omitting the duplicate endpoint. Place the exposed seat
+rails down the return wall toward the aperture. Leave room behind the mouth
+for the separately shaped inset face. Compare the visible rim width and
+center depth in clay before tuning emission or coating. Thickness, overlap, clearance and outward can
 vary by station. The native meshes are independent after creation. Select
 `interface:lip` on the cover and `interface:underlip` or `interface:underlap`
 on the seat to revise the interface. Keep the supporting member and any

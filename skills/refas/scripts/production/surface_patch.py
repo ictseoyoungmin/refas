@@ -459,7 +459,7 @@ def _outward_winding(points, face, directions, width):
     return signs.pop()
 
 
-def _closed_strip(rails, directions, thickness, selections):
+def _closed_strip(rails, directions, thickness, selections, cyclic):
     """Build a closed sparse ribbon. The same cross-section belongs to both skins."""
     count, width = len(directions), len(rails)
     skin = [rail[i] for i in range(count) for rail in rails]
@@ -470,10 +470,11 @@ def _closed_strip(rails, directions, thickness, selections):
     inside = points[size:]
     faces = []
     orientation = None
-    for s in range(count-1):
+    for s in range(count if cyclic else count-1):
+        next_row = ((s+1) % count)*width
         for r in range(width-1):
             i = s*width+r
-            face = (i, i+1, i+width+1, i+width)
+            face = (i, i+1, next_row+r+1, next_row+r)
             outside_winding = _outward_winding(points, face, directions, width)
             if orientation is None:
                 orientation = outside_winding
@@ -481,9 +482,14 @@ def _closed_strip(rails, directions, thickness, selections):
                 raise ValueError('shell rails or inner skin reverse the outward direction')
             faces.append(face)
     faces += [tuple(i+size for i in reversed(face)) for face in faces]
-    rim = [*range(width), *range(2*width-1, size, width),
-           *range(size-2, size-width-1, -1), *range(size-2*width, 0, -width)]
-    faces.extend((b, a, a+size, b+size) for a, b in zip(rim, rim[1:]+rim[:1]))
+    if cyclic:
+        # A ring has two boundary loops. Joining them would cap its aperture.
+        rims = [list(range(size-width, -1, -width)), list(range(width-1, size, width))]
+    else:
+        rims = [[*range(width), *range(2*width-1, size, width),
+                 *range(size-2, size-width-1, -1), *range(size-2*width, 0, -width)]]
+    for rim in rims:
+        faces.extend((b, a, a+size, b+size) for a, b in zip(rim, rim[1:]+rim[:1]))
     if not orientation:
         faces = [face[::-1] for face in faces]
     for face in faces:
@@ -496,10 +502,12 @@ def _closed_strip(rails, directions, thickness, selections):
 
 
 def build_lapped_shells(cover_name, seat_name, *, lip, cover_rails, seat_rails,
-                        outward, cover_thickness, seat_thickness, overlap, clearance):
+                        outward, cover_thickness, seat_thickness, overlap, clearance, cyclic=False):
     """Build two closed editable panels from one measured free edge and its receiving land.
 
-    Each rail is an open 3D polyline with one point at each longitudinal station.
+    Each rail has one point at each longitudinal station. For a closed lip set
+    cyclic=True and provide at least three stations without repeating the first.
+    Both panels then wrap continuously around the opening.
     Supply cover rails from the far edge toward the lip, and exposed seat rails
     from the lip toward the other far edge. Author extra rails only at visible
     folds or crowns. Outward is a direction or one direction per station.
@@ -515,6 +523,8 @@ def build_lapped_shells(cover_name, seat_name, *, lip, cover_rails, seat_rails,
     _label(seat_name)
     if cover_name == seat_name:
         raise ValueError('give the cover and seat different names')
+    if not isinstance(cyclic, bool):
+        raise ValueError('cyclic must be a boolean')
     try:
         edge = tuple(_point(p) for p in lip)
         count = len(edge)
@@ -522,6 +532,8 @@ def build_lapped_shells(cover_name, seat_name, *, lip, cover_rails, seat_rails,
                        for part in (cover_rails, seat_rails))
         if count < 2 or not cover or not seat or any(len(r) != count for r in (*cover, *seat)):
             raise ValueError('each panel needs at least one rail matching two or more lip stations')
+        if cyclic and (count < 3 or edge[0] == edge[-1]):
+            raise ValueError('a closed lip needs at least three stations without a duplicate endpoint')
         vectors = tuple(outward)
         if len(vectors) == 3 and all(isinstance(v, Real) for v in vectors):
             vectors = (vectors,) * count
@@ -552,9 +564,9 @@ def build_lapped_shells(cover_name, seat_name, *, lip, cover_rails, seat_rails,
             under_lip.append(base)
             land.append(tuple(b+(y-x)*(laps[i]/length) for b, x, y in zip(base, p, q)))
         a = _closed_strip((*cover, edge), directions, top,
-                          [('interface:lip', len(cover), False), ('interface:underside', len(cover), True)])
+                          [('interface:lip', len(cover), False), ('interface:underside', len(cover), True)], cyclic)
         b = _closed_strip((land, under_lip, *seat), directions, bottom,
-                          [('interface:underlap', 0, False), ('interface:underlip', 1, False)])
+                          [('interface:underlap', 0, False), ('interface:underlip', 1, False)], cyclic)
     except (TypeError, OverflowError) as exc:
         raise ValueError('shell sections require finite coordinates and matching station lengths') from exc
     first = _create_mesh(cover_name, *a)

@@ -37,7 +37,7 @@ ROUTES = (
      "Explicit corresponding LINEAR/BEZIER spans; CUBIC rail interpolation can overshoot. No reference inference, caps, automatic crease weights or live rebuild; the saved mesh remains directly editable.",
      "interpolate-corresponding-sections",
      "At least two ordered section profiles with the same span count, increasing station parameters, shared per-span divisions and per-interval divisions; optional feature names identify corresponding span junctions."),
-    ("lapped-shells", "Shape an overlapping cover and its receiving panel from one lip.",
+    ("lapped-shells", "Shape an overlapping cover and its receiving panel from one open or closed lip.",
      "underlap reveal overlap coupled cover seat occlusion joint armor edge return 겹침 겹판 가림 장갑 받침 자유단",
      "Blender Python", "production-assemblies.md", ("surface_patch.build_lapped_shells",),
      "Dimensions apply along the authored directions at the stations. Inspect bends, self-intersections and moving poses separately.",
