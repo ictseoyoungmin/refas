@@ -19,7 +19,11 @@ Resolve primary volume, proportions and negative spaces before small decoration.
 
 **Direct modeling first.** For identity-defining volumes, controlled curvature and intentional surface transitions, prefer a directly authored, suitably sparse editable cage or mesh. Set its topology, feature positions and form yourself with ordinary `bpy`/`bmesh`, native sculpting, curves, lattice and modifiers as appropriate. Direct modeling means agent-controlled geometry, not a human operator. Use generated sections, patches or other helpers only when their construction fits the intended shape or offers a demonstrated quality or effort advantage.
 
-Give each part a role and a section. For a mechanism, place the axis, the bearing/support and the moving link before shaping its outer cover. Carry an integral ridge, recess or return through the host faces with shared vertices and edges. Fit a removable part to the same mating profile. Give a moving part its own pivot and swept clearance. Spend edges where a section, highlight, opening, UV boundary or required deformation changes. An uninterrupted rigid planar rectangle can remain one quad. If generated surfaces fold, distort the silhouette or produce unstable reflection flow, return to direct control or change the topology or method rather than increasing samples, smoothing or repeatedly repairing a poor base. No technique or helper-call sequence is compulsory.
+For a jointed or layered asset, start its primary cage with the whole load-bearing outline. Read front widths and profile depths at the same landmarks. Carry the bends in the line from body to foot or tip, the mass on either side, and the empty spaces between links into the geometry. Use the detailed views to resolve which surface passes in front. If views disagree, keep their projections separate and state the chosen interpretation.
+
+Construct one defining junction at the intended viewing distance before repeating it across the asset. Shape the two adjoining sections and their visible support together. Trace the near free edge, how far it hides the far part, and where the far contour reappears. Put the lip, receiving surface and revealed strip into that cross-section. Check its neutral clay image beside the source crop, then turn or bend it to inspect depth. If the axis lines up but the assembly looks skinny or disconnected, reshape those sections together. Apply the improved construction to other junctions according to their own reference.
+
+Carry a continuous fold through shared host vertices. For two overlapping shells use direct mesh editing or the optional paired constructor in the assembly guide. Keep moving links independent around their observed pivot. Spend edges on changes of section, highlight, opening, UV boundary or deformation. A rigid planar rectangle can remain one quad.
 
 For clothing or articulated subjects, use the actual target character or mechanism when available. Build wearing and movement into the construction when required, and preserve source-visible asymmetry. A static figure is an intermediate result unless it is the requested deliverable.
 
@@ -75,7 +79,7 @@ Read the matching section, not every guide. Ordinary `bpy` remains a first-class
 | Current need | Guide |
 | --- | --- |
 | Whole volume, sculpting, cuts, grooves and unions | `references/production-form.md` |
-| Integral folds and recesses, mating profiles, joints, corresponding sections and attachments | `references/production-assemblies.md` |
+| Overlapping shells from one lip, integral folds, joint supports, corresponding sections and attachments | `references/production-assemblies.md` |
 | Cloth transitions, folds and garment construction | `references/production-garments.md` |
 | Fixed comparison views and source-view interpretation | `references/production-review.md` |
 | Mesh defects, retopology, optimization and output compatibility | `references/production-topology.md` |

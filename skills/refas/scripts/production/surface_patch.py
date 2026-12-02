@@ -115,6 +115,16 @@ def _quad_geometry(points, face):
         raise ValueError('surface contains a locally folded quad; revise profiles or sampling')
 
 
+def _mesh_precision(points):
+    try:
+        stored = [struct.unpack('<3f', struct.pack('<3f', *p)) for p in points]
+    except (OverflowError, struct.error) as exc:
+        raise ValueError('surface coordinates exceed Blender mesh precision') from exc
+    if any(not all(math.isfinite(x) for x in point) for point in stored):
+        raise ValueError('surface coordinates exceed Blender mesh precision')
+    return stored
+
+
 def _surface(boundaries, patches):
     if not isinstance(boundaries, Mapping) or not isinstance(patches, Mapping) or not patches:
         raise ValueError('boundaries and nonempty patches must be named mappings')
@@ -221,12 +231,7 @@ def _surface(boundaries, patches):
                 faces.append((a[i], a[i+1], b[i+1], b[i]))
                 patch_ids.append(patch_index)
 
-    try:
-        stored = [struct.unpack('<3f', struct.pack('<3f', *p)) for p in vertices]
-    except (OverflowError, struct.error) as exc:
-        raise ValueError('surface coordinates exceed Blender mesh precision') from exc
-    if any(not all(math.isfinite(x) for x in point) for point in stored):
-        raise ValueError('surface coordinates exceed Blender mesh precision')
+    stored = _mesh_precision(vertices)
     edges, seen_faces = {}, set()
     patch_names = tuple(uses)
     for face_index, (face, patch_index) in enumerate(zip(faces, patch_ids)):
@@ -428,3 +433,137 @@ def build_sections(name, *, sections, parameters, profile_divisions,
     except (OverflowError, ZeroDivisionError) as exc:
         raise ValueError('section interpolation exceeds the supported numeric range') from exc
     return _create_mesh(name, vertices, faces, groups)
+
+
+def _station_values(value, count, label, *, allow_zero=False):
+    values = (value,) * count if isinstance(value, Real) else tuple(value)
+    if len(values) != count or any(isinstance(v, bool) or not isinstance(v, Real)
+            or not math.isfinite(v) or v < 0 or (v == 0 and not allow_zero) for v in values):
+        raise ValueError(f'{label} needs valid lengths at every station')
+    return tuple(float(v) for v in values)
+
+
+def _outward_winding(points, face, directions, width):
+    signs = set()
+    for j, index in enumerate(face):
+        p = points[index]
+        u = tuple(a-b for a, b in zip(points[face[(j+1)%4]], p))
+        v = tuple(a-b for a, b in zip(points[face[j-1]], p))
+        cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0])
+        dot = sum(a*b for a, b in zip(cross, directions[index//width]))
+        if abs(dot) <= math.hypot(*u)*math.hypot(*v)*1e-8:
+            raise ValueError('shell has a collapsed span or a tangent thickness direction')
+        signs.add(dot > 0)
+    if len(signs) != 1:
+        raise ValueError('shell rails turn through each other or reverse the outward direction')
+    return signs.pop()
+
+
+def _closed_strip(rails, directions, thickness, selections):
+    """Build a closed sparse ribbon. The same cross-section belongs to both skins."""
+    count, width = len(directions), len(rails)
+    skin = [rail[i] for i in range(count) for rail in rails]
+    vertices = skin + [tuple(x-n*t for x, n in zip(rail[i], directions[i]))
+                       for i, t in enumerate(thickness) for rail in rails]
+    points = _mesh_precision(vertices)
+    size = len(skin)
+    inside = points[size:]
+    faces = []
+    orientation = None
+    for s in range(count-1):
+        for r in range(width-1):
+            i = s*width+r
+            face = (i, i+1, i+width+1, i+width)
+            outside_winding = _outward_winding(points, face, directions, width)
+            if orientation is None:
+                orientation = outside_winding
+            if outside_winding != orientation or _outward_winding(inside, face, directions, width) != orientation:
+                raise ValueError('shell rails or inner skin reverse the outward direction')
+            faces.append(face)
+    faces += [tuple(i+size for i in reversed(face)) for face in faces]
+    rim = [*range(width), *range(2*width-1, size, width),
+           *range(size-2, size-width-1, -1), *range(size-2*width, 0, -width)]
+    faces.extend((b, a, a+size, b+size) for a, b in zip(rim, rim[1:]+rim[:1]))
+    if not orientation:
+        faces = [face[::-1] for face in faces]
+    for face in faces:
+        _quad_geometry(points, face)
+    groups = {f'section:{s}': [layer+s*width+r for layer in (0, size) for r in range(width)]
+              for s in range(count)}
+    for label, rail, inner in selections:
+        groups[label] = [(size if inner else 0)+s*width+rail for s in range(count)]
+    return vertices, faces, groups
+
+
+def build_lapped_shells(cover_name, seat_name, *, lip, cover_rails, seat_rails,
+                        outward, cover_thickness, seat_thickness, overlap, clearance):
+    """Build two closed editable panels from one measured free edge and its receiving land.
+
+    Each rail is an open 3D polyline with one point at each longitudinal station.
+    Supply cover rails from the far edge toward the lip, and exposed seat rails
+    from the lip toward the other far edge. Author extra rails only at visible
+    folds or crowns. Outward is a direction or one direction per station.
+    Thickness, clearance and overlap are lengths or one length per station.
+    Overlap is measured along the last cover span. Clearance is measured along
+    outward from the cover underside to the top of the seat at the lip.
+
+    Returns (cover, seat) as independent native meshes with station and interface
+    vertex groups. Dimensions apply at authored stations in the supplied frame;
+    inspect intersections between stations and clearance through a moving pose.
+    """
+    _label(cover_name)
+    _label(seat_name)
+    if cover_name == seat_name:
+        raise ValueError('give the cover and seat different names')
+    try:
+        edge = tuple(_point(p) for p in lip)
+        count = len(edge)
+        cover, seat = (tuple(tuple(_point(p) for p in rail) for rail in part)
+                       for part in (cover_rails, seat_rails))
+        if count < 2 or not cover or not seat or any(len(r) != count for r in (*cover, *seat)):
+            raise ValueError('each panel needs at least one rail matching two or more lip stations')
+        vectors = tuple(outward)
+        if len(vectors) == 3 and all(isinstance(v, Real) for v in vectors):
+            vectors = (vectors,) * count
+        if len(vectors) != count:
+            raise ValueError('supply an outward direction for each station')
+        directions = []
+        for vector in vectors:
+            vector = _point(vector)
+            length = math.hypot(*vector)
+            if not length or not math.isfinite(length):
+                raise ValueError('outward direction must have finite nonzero length')
+            directions.append(tuple(x/length for x in vector))
+        top = _station_values(cover_thickness, count, 'cover thickness')
+        bottom = _station_values(seat_thickness, count, 'seat thickness')
+        laps = _station_values(overlap, count, 'overlap')
+        gaps = _station_values(clearance, count, 'clearance', allow_zero=True)
+        land, under_lip = [], []
+        for i, (p, q) in enumerate(zip(edge, cover[-1])):
+            length = math.dist(p, q)
+            if not laps[i] < length:
+                raise ValueError('overlap must fit inside the adjacent cover span')
+            base = tuple(x-(top[i]+gaps[i])*n for x, n in zip(p, directions[i]))
+            if gaps[i] > 0:
+                underside = tuple(x-top[i]*n for x, n in zip(p, directions[i]))
+                inner, receiving = _mesh_precision((underside, base))
+                if sum((x-y)*n for x, y, n in zip(inner, receiving, directions[i])) <= 0:
+                    raise ValueError('positive clearance collapses at Blender mesh precision')
+            under_lip.append(base)
+            land.append(tuple(b+(y-x)*(laps[i]/length) for b, x, y in zip(base, p, q)))
+        a = _closed_strip((*cover, edge), directions, top,
+                          [('interface:lip', len(cover), False), ('interface:underside', len(cover), True)])
+        b = _closed_strip((land, under_lip, *seat), directions, bottom,
+                          [('interface:underlap', 0, False), ('interface:underlip', 1, False)])
+    except (TypeError, OverflowError) as exc:
+        raise ValueError('shell sections require finite coordinates and matching station lengths') from exc
+    first = _create_mesh(cover_name, *a)
+    try:
+        second = _create_mesh(seat_name, *b)
+    except Exception:
+        import bpy
+        mesh = first.data
+        bpy.data.objects.remove(first, do_unlink=True)
+        bpy.data.meshes.remove(mesh)
+        raise
+    return first, second

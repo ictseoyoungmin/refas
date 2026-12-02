@@ -3,9 +3,49 @@
 Use this guide for segmented mechanisms, armor and manufactured parts with
 visible joints. Begin with the reference's complete assembly and proportions.
 
-Sections: scale and hierarchy; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
+Sections: scale and hierarchy; paired overlapping shells; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
 motion hierarchy; surface attachments; useful poses; delivered animation;
 local component revisions.
+
+## Shape both sides of an overlap
+
+Choose a source crop where a part ends in front of another. At corresponding
+stations along that edge, read the outer crest, the end of the overhang and
+the first visible line on the receiving part. Use a second view to supply
+depth and the width of the support between the two covers. Preserve an open
+window around an exposed pivot. Mark hidden depth as inferred. A highlight
+running through a bend usually calls for a continuous cage. A clear
+T-junction with a revealed strip can justify two separate shells.
+
+For a lap, author the rails of both faces together in one coordinate frame.
+The optional constructor builds the return of the near cover and the part
+of the far panel behind it. Both have closed volume, including the ends.
+This folded enclosure example uses just three stations and a single crest:
+
+```python
+from surface_patch import build_lapped_shells
+
+lip = [(0, 0, 0), (.5, .08, .10), (1, .02, .04)]
+far = [(0, -.60, .06), (.5, -.58, .19), (1, -.51, .10)]
+crest = [(0, -.20, .11), (.5, -.15, .23), (1, -.18, .12)]
+reveal = [(0, .32, -.12), (.5, .39, -.01), (1, .32, -.07)]
+cover, seat = build_lapped_shells(
+    "Folded cover", "Receiving panel", lip=lip,
+    cover_rails=[far, crest], seat_rails=[reveal], outward=(0, 0, 1),
+    cover_thickness=.04, seat_thickness=.035,
+    overlap=(.07, .11, .08), clearance=(.012, .018, .012),
+)
+```
+
+Order rails across the width from the cover toward the seat. Choose the number
+of stations from changes in the visible edge. Each seat underlap follows the
+adjacent cover span, and its upper land sits below the cover underside by the
+given directional clearance. Thickness, overlap, clearance and outward can
+vary by station. The native meshes are independent after creation. Select
+`interface:lip` on the cover and `interface:underlip` or `interface:underlap`
+on the seat to revise the interface. Keep the supporting member and any
+moving pivot on their own rigid links. Inspect the whole limb and an oblique
+close-up in motion before carrying the design to a repeated part.
 
 ## Establish scale and hierarchy before detail
 
