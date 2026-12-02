@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 
 SKILL = Path(__file__).resolve().parents[1] / 'skills/refas'
@@ -14,6 +15,49 @@ SPEC = importlib.util.spec_from_file_location('surface_patch',
     SKILL / 'scripts/production/surface_patch.py')
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+
+
+class LappedShellTests(unittest.TestCase):
+    def parameters(self):
+        return dict(lip=[(0, 0, 0), (1, 0, 0)],
+                    cover_rails=[[(0, -1, 0), (1, -1, 0)]],
+                    seat_rails=[[(0, 1, -.24), (1, 1, -.24)]],
+                    outward=(0, 0, 4), cover_thickness=.2, seat_thickness=.15,
+                    overlap=(.3, .6), clearance=(0, .04))
+
+    def test_derived_seat_follows_one_free_edge_and_keeps_sparse_faces(self):
+        def geometry(**changes):
+            with mock.patch.object(MODULE, '_create_mesh', side_effect=lambda name, *mesh: mesh):
+                return MODULE.build_lapped_shells('Cover', 'Seat', **{**self.parameters(), **changes})
+        cover, seat = geometry()
+        self.assertEqual([len(m[1]) for m in (cover, seat)], [6, 10])
+        for p, q in zip((seat[0][i] for i in seat[2]['interface:underlap']),
+                        ((0, -.3, -.2), (1, -.6, -.24))):
+            for a, b in zip(p, q):
+                self.assertAlmostEqual(a, b)
+        changed, receiving = geometry(lip=[(0, .1, 0), (1, .2, 0)])
+        self.assertEqual(cover[0][0], changed[0][0])
+        self.assertEqual(seat[0][2], receiving[0][2])
+        self.assertAlmostEqual(receiving[0][4][1]-seat[0][4][1], .2)
+        self.assertAlmostEqual(changed[0][3][1]-cover[0][3][1], .2)
+        vectors = [(0, 0, 1), (0, .6, .8)]
+        _, tilted = geometry(outward=vectors)
+        for actual, expected in zip(tilted[0][4], (1, -.144, -.192)):
+            self.assertAlmostEqual(actual, expected)
+
+    def test_invalid_sections_reject_before_creating_any_datablock(self):
+        cases = [dict(overlap=1), dict(clearance=-.1), dict(outward=(0, 1, 0)),
+                 dict(outward=[(0, 0, 1)]), dict(cover_thickness=[.2]),
+                 dict(cover_rails=[]), dict(seat_rails=[[(1, 1, 0)]]),
+                 dict(lip=[(0, 0, 0)]*2), dict(clearance=float('inf')),
+                 dict(seat_rails=[[(1, 1, 0), (0, 1, 0)]]),
+                 dict(cover_thickness=1e-60), dict(clearance=1e-30),
+                 dict(cyclic=True), dict(cyclic=1)]
+        for changes in cases:
+            with self.subTest(changes=changes), mock.patch.object(MODULE, '_create_mesh') as write:
+                with self.assertRaises(ValueError):
+                    MODULE.build_lapped_shells('Cover', 'Seat', **{**self.parameters(), **changes})
+                write.assert_not_called()
 
 
 class ProductionProfileSamplesTests(unittest.TestCase):
@@ -231,6 +275,83 @@ assert context()==before
         text = (self.skill / 'references/production-assemblies.md').read_text()
         section = text.split('## ' + heading + '\n', 1)[1].split('\n## ', 1)[0]
         return section.split('```python\n', 1)[1].split('\n```', 1)[0] + '\n'
+
+    def test_lapped_guide_closes_real_shells_and_leaves_them_independently_editable(self):
+        self.probe(self.guide_recipe('Shape both sides of an overlap') + """
+from unittest.mock import patch
+from mathutils import Vector
+import surface_patch
+for part in (cover, seat):
+    bm = bmesh.new()
+    bm.from_mesh(part.data)
+    assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+    assert bm.calc_volume(signed=True) > 0
+    bm.free()
+for k, gap in enumerate((.012, .018, .012)):
+    index = group(cover, 'interface:underside')[k]
+    contact = group(seat, 'interface:underlip')[k]
+    delta = cover.data.vertices[index].co - seat.data.vertices[contact].co
+    assert (delta-Vector((0,0,gap))).length < 1e-6
+before = data_ids()
+create = surface_patch._create_mesh
+def failing_second(name, *args):
+    if name == "Second":
+        raise RuntimeError('simulated link failure')
+    return create(name, *args)
+try:
+    with patch.object(surface_patch, '_create_mesh', failing_second):
+        build_lapped_shells("First", "Second", lip=lip, cover_rails=[far,crest],
+                            seat_rails=[reveal], outward=(0,0,1), cover_thickness=.04,
+                            seat_thickness=.03, overlap=.07, clearance=.01)
+except RuntimeError:
+    pass
+else:
+    raise AssertionError('injected failure was not raised')
+assert data_ids() == before
+bpy.ops.wm.save_as_mainfile(filepath='lap.blend')
+bpy.ops.wm.open_mainfile(filepath='lap.blend',load_ui=False,use_scripts=False)
+cover, seat = (bpy.data.objects[name] for name in ('Folded cover','Receiving panel'))
+saved = [tuple(v.co) for v in seat.data.vertices]
+for index in group(cover, 'interface:lip'):
+    cover.data.vertices[index].co.z += .1
+assert saved == [tuple(v.co) for v in seat.data.vertices]
+bpy.ops.export_scene.gltf(filepath='lap.glb',export_format='GLB')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath='lap.glb')
+assert {o.name for o in bpy.context.scene.objects if o.type=='MESH'} == {'Folded cover','Receiving panel'}
+""")
+
+    def test_cyclic_lap_wraps_the_interface_and_keeps_the_aperture_open(self):
+        self.probe("""
+from math import cos, sin, tau
+from mathutils import Vector
+from surface_patch import build_lapped_shells
+def rail(radius, height):
+    return [(radius*cos(i*tau/12), radius*sin(i*tau/12), height) for i in range(12)]
+spec = dict(outward=(0,0,1), cover_thickness=.07, seat_thickness=.05,
+            overlap=.08, clearance=.03, cyclic=True)
+cover, seat = build_lapped_shells('Bezel','Return', lip=rail(.7,.4),
+    cover_rails=[rail(1,.3)], seat_rails=[rail(.55,.22),rail(.45,.18)], **spec)
+for part in (cover, seat):
+    bm = bmesh.new()
+    bm.from_mesh(part.data)
+    assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+    assert len(bm.verts)-len(bm.edges)+len(bm.faces) == 0 and bm.calc_volume(signed=True) > 0
+    bm.free()
+    assert not part.ray_cast(Vector((0,0,1)), Vector((0,0,-1)))[0]
+    assert part.ray_cast(Vector((.83 if part == cover else .55,0,1)), Vector((0,0,-1)))[0]
+assert len(group(cover, 'interface:lip')) == len(group(seat, 'interface:underlip')) == 12
+before = data_ids()
+repeat = lambda row: row + row[:1]
+try:
+    build_lapped_shells('Bad','Repeat',lip=repeat(rail(.7,.4)),
+        cover_rails=[repeat(rail(1,.3))],seat_rails=[repeat(rail(.5,.22))],**spec)
+except ValueError:
+    pass
+else:
+    raise AssertionError('repeated seam station accepted')
+assert data_ids() == before
+""")
 
     def test_rolled_panel_keeps_flat_leaf_sparse_and_shares_the_turn(self):
         recipe = self.guide_recipe('Create surfaces from outlines and sections')

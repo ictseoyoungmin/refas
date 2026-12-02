@@ -24,6 +24,7 @@ class CapabilityTests(unittest.TestCase):
                                 ("compare", "fixed-view-comparison"),
                                 ("attach badge", "surface-mount"), ("decal", "surface-projection"),
                                 ("hinge", "native-motion"), ("힌지", "native-motion"),
+                                ("underlap", "lapped-shells"), ("겹판", "lapped-shells"),
                                 ("wheel arch", "boundary-bridge")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
         self.assertEqual(search(query="unknown modeling tool")["matches"], [])
