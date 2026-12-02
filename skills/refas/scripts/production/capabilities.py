@@ -6,6 +6,11 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES = (
+    ("uv-finish", "Paint coating wear, trim markings and surface finish on the host UV image.",
+     "wear chipped paint texture roughness scratches surface-only UV 도장 마모 긁힘 칠 벗겨짐 텍스처",
+     "Blender Python", "production-form.md", ("surface_finish.paint_uv_polygons",),
+     "Updates an existing loaded image. UV islands, shader links, packing and meaningful geometric relief remain authored.",
+     "paint-a-surface-finish-on-the-host", "An existing UV atlas and ordered outlines in its coordinate system."),
     ("direct-cage", "Directly shape the primary volume and interior feature lines of an editable cage.",
      "car body blockout controlled curvature silhouette hard surface industrial housing feature lines robot arm 차체 윤곽 블록아웃 직접 조형 기계 팔 특징선",
      "Ordinary bpy recipe", "production-form.md", (),

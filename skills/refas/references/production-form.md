@@ -189,3 +189,33 @@ decision; static Boolean evaluation does not bake deformation or motion. Read
 `production-topology.md` for evaluated checks and `production-review.md` for
 fixed views. Passing a command or a topology check does not approve resemblance
 or visual quality.
+
+## Paint a surface finish on the host
+
+A chip that exposes primer can change color and roughness while leaving the
+plate's edge and depth continuous. Use the host's existing UVs and a packed
+image for marks of this kind. Trace specific chips in the reference when
+visible. Keep deep damage, openings and part returns on the cage. Compare
+the coated and neutral material at the intended screen size before repeating
+detail across every link. An image already carrying the finish may suffice.
+
+For example, paint the exposed primer into a chosen region of a color atlas
+already linked to the model. The same outline can write roughness or metallic
+values into an appropriate data map. Coordinates are normalized Blender UVs,
+with the origin at bottom left. RGBA brush colors use the image's working
+space. The brush alpha controls coverage and the existing image alpha stays
+intact. Pack the finished image before native save and GLB export.
+
+```python
+from surface_finish import paint_uv_polygons
+
+atlas = bpy.data.images["Coating"]
+edge = [(.22,.41), (.34,.42), (.30,.435), (.27,.432), (.24,.448)]
+paint_uv_polygons(atlas, [(edge, (.28,.14,.045,1.0))])
+atlas.pack()
+```
+
+Stacked, tiled, or mirrored UVs share every painted mark. A unique scratch
+needs a separate island or atlas region; an overlapping shared trim can
+carry a repeating finish. For marks crossing an island seam, paint the
+corresponding outlines on both islands. Leave padding for texture filtering.
