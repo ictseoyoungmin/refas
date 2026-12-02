@@ -10,7 +10,7 @@ skill entry, discovery metadata and one icon. Two `.npmignore` files also live
 in the source folder but are excluded from the package. The complete npm
 package adds the root README, LICENSE, package metadata and
 [Node launcher](../../bin/refas.mjs). The launcher delegates to Python; the
-copied Python skill can run without Node. The development package contains
+copied Python skill can run without Node. The 2.3.0 package contains
 **31 installed skill files / 35 package files**, including `sculpt.py`,
 `mesh_form.py` and the focused form guide. Source-bound copied execution and
 publication status are recorded in [work status](../WORK_STATUS.md).
