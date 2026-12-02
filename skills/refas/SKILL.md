@@ -15,7 +15,9 @@ Translate visible features into geometry you can actually edit: primary landmark
 
 Resolve primary volume, proportions and negative spaces before small decoration. Inspect a neutral material from source-relevant angles. A smooth envelope needs additional sections or a different cage when it cannot express a defining ridge, hollow or return; more polygons or smoothing cannot supply that missing design. Keep defining surface transitions visible in the geometry. Return to broad proportions whenever the assembled result loses the reference's shape or appeal.
 
-Construct adjoining surfaces from shared design boundaries and inspect their evaluated connection. Separate parts when motion, a real seam or construction requires it; inspect their combined form throughout. Choose a blockout, connected patches, sculpt, curves, lattice or ordinary mesh edits for the shape they allow you to control. No technique or helper-call sequence is compulsory.
+**Direct modeling first.** For identity-defining volumes, controlled curvature and intentional surface transitions, prefer a directly authored, suitably sparse editable cage or mesh. Set its topology, feature positions and form yourself with ordinary `bpy`/`bmesh`, native sculpting, curves, lattice and modifiers as appropriate. Direct modeling means agent-controlled geometry, not a human operator. Use generated sections, patches or other helpers only when their construction fits the intended shape or offers a demonstrated quality or effort advantage.
+
+Construct adjoining surfaces from shared design boundaries and inspect their evaluated connection. Preserve intentional seams, creases and exact boundary requirements. Separate parts when motion, a real seam or construction requires it; inspect their combined form throughout. If generated surfaces fold, distort the silhouette or produce unstable reflection flow, return to direct control or change the topology or method rather than increasing samples, smoothing or repeatedly repairing a poor base. No technique or helper-call sequence is compulsory.
 
 For clothing or articulated subjects, use the actual target character or mechanism when available. Build wearing and movement into the construction when required, and preserve source-visible asymmetry. A static figure is an intermediate result unless it is the requested deliverable.
 
@@ -66,7 +68,7 @@ Choose the intended geometry edit before looking up a helper. The catalogue retu
 python3 scripts/produce.py authoring-capabilities --query "bridge"
 ```
 
-Read the matching section, not every guide. Ordinary `bpy` remains available when no helper fits.
+Read the matching section, not every guide. Ordinary `bpy` remains a first-class choice even when a helper exists; use the helper only for the edit it improves.
 
 | Current need | Guide |
 | --- | --- |

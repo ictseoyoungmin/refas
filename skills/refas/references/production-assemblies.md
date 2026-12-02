@@ -73,8 +73,10 @@ between source vertices; verify the resulting shell in required poses.
 
 ## Interpolate corresponding sections
 
-Use `surface_patch.build_sections` when the form is controlled by successive
-cross-sections and corresponding features such as a crest, a hollow or an edge.
+Consider `surface_patch.build_sections` when successive cross-sections and
+corresponding features such as a crest, a hollow or an edge genuinely control
+the intended form. Prefer directly authored cage topology for sensitive
+curvature and feature transitions when it provides better shape control.
 Author each section with the existing `LINEAR` (two points) or `BEZIER` (four
 points) segments. Every section must have the same segment count and order;
 put the same feature at the same segment junction even when its position moves.
@@ -150,8 +152,10 @@ networks or explicit end-boundary control, use the patch operation below.
 
 ## Create surfaces from outlines and sections
 
-Use `surface_patch.py` when the initial shape is defined by a small set of
-outlines and cross-sections. `sample_profile` samples explicit `LINEAR`
+Consider `surface_patch.py` when a small set of outlines and cross-sections
+adequately defines the intended shape. Directly author the cage and edge flow
+instead if controlling the interior curvature is more important than generated
+interpolation. `sample_profile` samples explicit `LINEAR`
 segments (two control points) or cubic `BEZIER` segments (four control points).
 Give one positive division count per segment; each junction and endpoint is
 retained. Choose the controls from the reference before sampling: smooth
@@ -205,7 +209,11 @@ support later ordinary mesh edits. Native Solidify, Bevel, Subdivision or Shape
 Keys can be added deliberately; no control objects, handler or rebuild are
 required to edit the saved mesh. Use a modest cage density and inspect the
 evaluated form. The operation does not guarantee tangent continuity, prevent
-all interior intersections or judge reference resemblance.
+all interior intersections or judge reference resemblance. Inspect a neutral or
+reflective material for unintended folds and reflection breaks, distinguishing
+intentional creases. If the generated interior is unsuitable, change the patch
+layout or use a directly authored mesh; retain required shared boundaries and
+clearances. More samples do not fix incorrect curvature.
 
 For a window surround, define the opening and the surrounding frame's width,
 depth and inward return together. A pillar has a section between different
