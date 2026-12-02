@@ -20,6 +20,7 @@ import json
 import math
 from pathlib import Path
 import runpy
+import struct
 import sys
 import traceback
 
@@ -225,6 +226,84 @@ def mesh_record(mesh):
                                  "colors": values_hash(attr.data, "color", 4)} for attr in mesh.color_attributes]}
 
 
+def _rows_digest(rows):
+    result = hashlib.sha256()
+    for row in sorted(rows):
+        result.update(struct.pack("<I", len(row)))
+        result.update(row)
+    return result.hexdigest()
+
+
+def _oriented_cycle(items, first):
+    return items[first:] + items[:first]
+
+
+def boolean_surface_record(mesh):
+    """Identify a uniquely mappable evaluated surface independent of native row order.
+
+    Float32 coordinates are exact keys. Coincident vertices cannot establish a
+    bijection by position, so retain the ordinary indexed comparison in that case.
+    Native basis meshes never enter this path.
+    """
+    points = [struct.pack("<3f", *v.co) for v in mesh.vertices]
+    if len(set(points)) != len(points):
+        return None
+    order = sorted(range(len(points)), key=points.__getitem__)
+    ranks = [0] * len(order)
+    for rank, source in enumerate(order):
+        ranks[source] = rank
+    layers = list(mesh.color_attributes)
+    point_colors = [a for a in layers if a.domain == "POINT"]
+    corner_colors = [a for a in layers if a.domain == "CORNER"]
+    if len(point_colors) + len(corner_colors) != len(layers):
+        return None
+    uvs = list(mesh.uv_layers)
+    vertices = (points[i] + b"".join(struct.pack("<4f", *a.data[i].color)
+                                     for a in point_colors) for i in order)
+    edges = []
+    for edge in mesh.edges:
+        a, b = sorted(ranks[i] for i in edge.vertices)
+        edges.append(struct.pack("<II??", a, b, edge.use_seam, edge.use_edge_sharp))
+
+    mesh.calc_loop_triangles()
+    triangles = [[] for _ in mesh.polygons]
+    for tri in mesh.loop_triangles:
+        ids = [ranks[i] for i in tri.vertices]
+        triangles[tri.polygon_index].append(struct.pack("<3I", *_oriented_cycle(ids, ids.index(min(ids)))))
+
+    faces = []
+    normals = mesh.corner_normals if mesh.has_custom_normals else None
+    for face in mesh.polygons:
+        ids = [ranks[i] for i in face.vertices]
+        if len(set(ids)) != len(ids) or len(ids) < 3:
+            return None
+        corners = []
+        for rank, loop in zip(ids, face.loop_indices):
+            values = [struct.pack("<I", rank)]
+            values.extend(struct.pack("<2f", *uv.data[loop].uv) for uv in uvs)
+            values.extend(struct.pack("<4f", *a.data[loop].color) for a in corner_colors)
+            if normals is not None:
+                values.append(struct.pack("<3f", *normals[loop].vector))
+            corners.append(b"".join(values))
+        header = struct.pack("<Ii?", len(ids), face.material_index, face.use_smooth)
+        face_triangles = b"".join(sorted(triangles[face.index]))
+        faces.append(header + b"".join(_oriented_cycle(corners, ids.index(min(ids)))) + face_triangles)
+    return {"method": "oriented-float32-v1", "vertices": _rows_digest(vertices),
+            "edges": _rows_digest(edges), "faces": _rows_digest(faces),
+            "uvLayers": [(uv.name, uv.active_render) for uv in uvs],
+            "colorAttributes": [(a.name, a.domain, a.data_type) for a in layers],
+            "customNormals": normals is not None}
+
+
+def fingerprint_fields(row):
+    # Keep the raw indexed observations for diagnosis and older consumers. Only
+    # the evaluated mesh of the affected solver has a second exact comparison.
+    mesh = row.get("evaluatedMesh", {})
+    if "orientedSurface" in mesh:
+        return {**row, "evaluatedMesh": mesh["orientedSurface"]}
+    return row
+
+
 def action_record(action):
     if action is None:
         return None
@@ -339,6 +418,11 @@ def object_record(obj, depsgraph):
             if mesh is None:
                 raise ValueError("No evaluated mesh; the curve is empty or contains unrealized instances: " + obj.name)
             state["evaluatedMesh"] = mesh_record(mesh)
+            if any(m.type == "BOOLEAN" and m.show_viewport and m.solver in {"FAST", "FLOAT"}
+                   for m in obj.modifiers):
+                surface = boolean_surface_record(mesh)
+                if surface is not None:
+                    state["evaluatedMesh"]["orientedSurface"] = surface
         finally:
             evaluated.to_mesh_clear()
         state["materialSlots"] = [{"link": slot.link, "material": material_record(slot.material)}
@@ -376,7 +460,7 @@ def object_record(obj, depsgraph):
     animation = obj.animation_data
     if animation:
         state["animation"] = animation_record(animation)
-    state["fingerprint"] = digest(state)
+    state["fingerprint"] = digest(fingerprint_fields(state))
     return state
 
 
@@ -433,8 +517,25 @@ def inventory():
               "bounds": bounds([obj for obj in objects if object_role(obj) == "asset"], depsgraph),
               "limitations": LIMITATIONS}
     result["fingerprint"] = digest({"frame": result["frame"], "timing": result["timing"],
-                                    "units": result["units"], "objects": rows})
+                                    "units": result["units"], "objects": [fingerprint_fields(row) for row in rows]})
     return result
+
+
+def native_change_summary(before, after):
+    changed = []
+    old = {r["name"]: r for r in before["objects"]}
+    new = {r["name"]: r for r in after["objects"]}
+    for name in sorted(old.keys() | new.keys()):
+        if name not in old or name not in new:
+            changed.append(name + " (object membership)")
+        elif old[name]["fingerprint"] != new[name]["fingerprint"]:
+            a, b = fingerprint_fields(old[name]), fingerprint_fields(new[name])
+            fields = sorted(k for k in a.keys() | b.keys()
+                            if k != "fingerprint" and a.get(k) != b.get(k))
+            changed.append(name + " (" + ", ".join(fields) + ")")
+        if len(changed) == 6:
+            break
+    return ", ".join(changed) or "scene frame, timing or units"
 
 
 def require_visible_geometry():
@@ -1184,7 +1285,7 @@ def execute(job):
         bpy.ops.wm.open_mainfile(filepath=str(out / "scene.blend"), load_ui=False, use_scripts=False)
         source = inventory()
         if before["fingerprint"] != source["fingerprint"]:
-            raise ValueError("Native scene changed across save/reopen; inspect recorded-state preservation")
+            raise ValueError("Native scene changed across save/reopen: " + native_change_summary(before, source))
         require_protected(protected, protected_frame)
         result["verification"]["native"] = {"status": "passed", "reopened": True,
                                                "fingerprintMatches": True, "statistics": source["statistics"]}

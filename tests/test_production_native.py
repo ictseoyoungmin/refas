@@ -96,6 +96,117 @@ bpy.context.scene.frame_set(5)
                          ["result.json", "scene.blend", "scene.json"])
         self.assertEqual(sha(self.source), self.source_sha)
 
+    def test_boolean_roundtrip_reopens_protects_and_delivers_an_editable_stack(self):
+        build = self.script("boolean-housing", """
+bpy.ops.mesh.primitive_cube_add(size=2)
+housing = bpy.context.object
+housing.name = 'Housing'
+bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=.58, depth=1.6, location=(.02, .11, .83))
+tool = bpy.context.object
+tool.rotation_euler = (.26, .11, 1.28)
+tool['refas_role'] = 'construction'
+tool.hide_render = True
+mod = housing.modifiers.new('Cast boss', 'BOOLEAN')
+mod.operation = 'UNION'
+solvers = mod.bl_rna.properties['solver'].enum_items.keys()
+mod.solver = 'FLOAT' if 'FLOAT' in solvers else 'FAST'
+mod.object = tool
+finish = housing.modifiers.new('Edge finish', 'BEVEL')
+finish.width, finish.segments = .06, 3
+""")
+        result = self.job("boolean-cast", operation="edit", script=str(build), outputProfile="native")
+        self.assertTrue(result["verification"]["native"]["fingerprintMatches"])
+        source = self.root / "boolean-cast/scene.blend"
+        edit = self.script("other-part", "bpy.ops.mesh.primitive_cube_add(size=.2, location=(3,0,0))")
+        delivery = self.job("boolean-delivery", operation="edit", baseBlend=str(source),
+                            script=str(edit), protectedObjects=["Housing"], outputProfile="delivery")
+        self.assertEqual(delivery["verification"]["glb"]["status"], "passed")
+        def housing(scene):
+            return next(row for row in json.loads(scene.read_text())["objects"] if row["name"] == "Housing")
+        before = housing(source.with_name("scene.json"))
+        after = housing(self.root / "boolean-delivery/scene.json")
+        self.assertIn("orientedSurface", before["evaluatedMesh"])
+        self.assertEqual(before["fingerprint"], after["fingerprint"])
+        self.assertEqual(before["mesh"], after["mesh"])
+        self.assertEqual([m["type"] for m in after["modifiers"]], ["BOOLEAN", "BEVEL"])
+        changed = self.script("wrong-width", "bpy.data.objects['Housing'].modifiers['Edge finish'].width = .15")
+        error = self.job("boolean-rejected", expect_success=False, operation="edit", baseBlend=str(source),
+                         script=str(changed), protectedObjects=["Housing"], outputProfile="native")
+        self.assertIn("Protected objects changed", error)
+
+    def test_boolean_witness_preserves_winding_associations_and_triangulation(self):
+        script = self.script("oriented-witness", """
+import blender_worker as w
+points = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
+faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]
+def make(order, polygons):
+    mesh = bpy.data.meshes.new('Probe')
+    remap = {old: new for new, old in enumerate(order)}
+    mesh.from_pydata([points[i] for i in order], [], [tuple(remap[i] for i in f) for f in polygons])
+    mesh.update()
+    mesh.uv_layers.new(name='Map')
+    mesh.color_attributes.new('Paint', 'FLOAT_COLOR', 'CORNER')
+    mesh.color_attributes.new('Vertex color', 'FLOAT_COLOR', 'POINT')
+    # Adding a custom data layer can reallocate the layer table.
+    uv = mesh.uv_layers['Map']
+    color = mesh.color_attributes['Paint']
+    points_color = mesh.color_attributes['Vertex color']
+    for v in mesh.vertices:
+        points_color.data[v.index].color = (*v.co, 1)
+    for p in mesh.polygons:
+        stable_face = sum(order[i] for i in p.vertices)
+        for i in p.loop_indices:
+            v = order[mesh.loops[i].vertex_index]
+            uv.data[i].uv = (v/8, stable_face/8)
+            color.data[i].color = (v/8, stable_face/8, 0, 1)
+    return mesh
+base = make(range(4), faces)
+other = make((2,3,0,1), [f[1:]+f[:1] for f in reversed(faces)])
+record = w.boolean_surface_record(base)
+assert record is not None and record == w.boolean_surface_record(other)
+assert w.mesh_record(base) != w.mesh_record(other)
+assert record != w.boolean_surface_record(make(range(4), [faces[0][::-1], *faces[1:]]))
+def changed(change):
+    mesh = other.copy()
+    change(mesh)
+    assert record != w.boolean_surface_record(mesh)
+changed(lambda m: setattr(m.vertices[0].co, 'x', .0000001))
+changed(lambda m: setattr(m.polygons[1], 'material_index', 1))
+changed(lambda m: setattr(m.polygons[1], 'use_smooth', True))
+changed(lambda m: setattr(m.edges[0], 'use_edge_sharp', True))
+changed(lambda m: setattr(m.color_attributes['Vertex color'].data[0], 'color', (1,1,1,1)))
+def swap_uv(m):
+    uv = m.uv_layers[0].data
+    uv[0].uv, uv[1].uv = tuple(uv[1].uv), tuple(uv[0].uv)
+changed(swap_uv)
+def swap_color(m):
+    c = m.color_attributes['Paint'].data
+    c[0].color, c[1].color = tuple(c[1].color), tuple(c[0].color)
+changed(swap_color)
+# The diagonal of a nonplanar quad changes the rendered surface.
+cross_a = make(range(4), [(0,1,2),(0,2,3)])
+cross_b = make(range(4), [(0,1,3),(1,2,3)])
+assert w.boolean_surface_record(cross_a) != w.boolean_surface_record(cross_b)
+ambiguous = base.copy()
+ambiguous.vertices[0].co = ambiguous.vertices[1].co
+assert w.boolean_surface_record(ambiguous) is None
+bpy.ops.mesh.primitive_cube_add()
+""")
+        self.job("oriented-witness", operation="edit", script=str(script), outputProfile="native")
+
+    def test_real_save_time_edit_identifies_its_object_and_retains_input(self):
+        script = self.script("change-at-save", """
+def move_corner(*args):
+    mesh = bpy.data.objects['Editable'].data
+    mesh.vertices[0].co.x += .125
+    mesh.update()
+bpy.app.handlers.save_pre.append(move_corner)
+""")
+        error = self.job("changed-during-save", expect_success=False, operation="edit",
+                         baseBlend=str(self.source), script=str(script), outputProfile="native")
+        self.assertIn("Native scene changed across save/reopen: Editable (evaluatedMesh, mesh)", error)
+        self.assertEqual(sha(self.source), self.source_sha)
+
     def test_missing_profile_retains_delivery_behavior(self):
         script = self.script("delivery-edit", "import bpy\nbpy.data.objects['Editable'].data.vertices[0].co.x -= 0.1\n")
         result = self.job("delivery-edit", operation="edit", baseBlend=str(self.source), script=str(script))
