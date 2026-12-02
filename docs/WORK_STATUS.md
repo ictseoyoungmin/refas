@@ -2,6 +2,10 @@
 
 ## Current resumption point
 
+The production source targets **2.3.0**. The [release record](https://github.com/ictseoyoungmin/refas/issues/496) tracks the exact main commit, CI, fixed-camera walking-fortress comparison and public-download verification. The package adds independent shell-pad fitting, flush seated hatches, paired overlapping shells and editable surface finish. Existing projects require no migration. General reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), native diagnostic rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and measured cost/timing [#436](https://github.com/ictseoyoungmin/refas/issues/436) remain open.
+
+## Verified 2.2.1 baseline
+
 Status: **2026-11-29 — v2.2.1 published; public download and installation verified**.
 [Documentation #478](https://github.com/ictseoyoungmin/refas/issues/478) delivered
 the installed-authoring-guide correction at repository scope through merged

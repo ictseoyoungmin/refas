@@ -2,7 +2,9 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
-## Unreleased
+## 2.3.0 — 2026-12-03
+
+Release record [#496](https://github.com/ictseoyoungmin/refas/issues/496). Existing native projects keep their revision history, command line and project format.
 
 - Seat individual stand-offs of a raised shell on separately selected lands while retaining the authored crown, returns and UVs. The entry guides distinguish flush hatches, proud shells and flexible markings, and describe when to reopen the primary form ([#494](https://github.com/ictseoyoungmin/refas/issues/494)).
 
@@ -12,6 +14,9 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 - Native save/reopen and protected-object checks now recognize exact reordering of uniquely identifiable Fast/Float Boolean evaluated surfaces. Raw indexed observations are retained. Actual geometry and corner attributes still participate in verification ([#485](https://github.com/ictseoyoungmin/refas/issues/485)).
 - Prioritize directly authored cages in shape discovery. For integral features the installed guide shapes an existing folded region. Separate covers share a mating profile and articulated parts keep their pivot and clearance. Polygonal profiles can now omit division counts to retain only the authored breakpoints. Curved profiles and deliberately subdivided straight spans retain explicit density control ([#484](https://github.com/ictseoyoungmin/refas/issues/484)).
+
+- Cut a flush removable lid and its pocket from a housing. Triangulated mating faces share the same bearing on twisted patches, including after reimport. Inspect the finished bevel and the available space behind the lid ([#492](https://github.com/ictseoyoungmin/refas/pull/492), [#493](https://github.com/ictseoyoungmin/refas/pull/493)).
+- The release archive contains 31 installed skill files and 35 package files. Distribution uses the versioned GitHub Release archive with a SHA-256 sidecar. The walking-fortress comparison, publication and download verification are tracked in the release record.
 
 ## 2.2.1 — 2026-11-29
 
