@@ -16,7 +16,8 @@ from production.capabilities import search
 
 class CapabilityTests(unittest.TestCase):
     def test_short_tasks_find_existing_contracts(self):
-        for query, expected in (("thickness", "thickness-field"), ("두께", "thickness-field"),
+        for query, expected in (("chipped paint", "uv-finish"), ("도장 마모", "uv-finish"),
+                                ("thickness", "thickness-field"), ("두께", "thickness-field"),
                                 ("create", "surface-patch"), ("loft", "section-surface"),
                                 ("surface binding", "surface-binding"), ("lattice", "native-lattice"),
                                 ("joint handles", "local-edit"), ("국소", "local-edit"),
