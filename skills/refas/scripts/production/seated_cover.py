@@ -92,6 +92,60 @@ def _lower(bm, faces, displacement, keep_front=False):
     return [f for f in new if isinstance(f, bmesh.types.BMFace)]
 
 
+def _patch_copy(bm, faces):
+    import bmesh
+    bm.faces.index_update()
+    copy = bm.copy()
+    copy.faces.ensure_lookup_table()
+    keep = {copy.faces[f.index] for f in faces}
+    bmesh.ops.delete(copy, geom=[f for f in copy.faces if f not in keep], context='FACES')
+    bmesh.ops.delete(copy, geom=[v for v in copy.verts if not v.link_faces], context='VERTS')
+    return copy
+
+
+def _planar(faces, tolerance):
+    ref = faces[0]
+    origin, normal = ref.verts[0].co, ref.normal
+    return all(abs((v.co-origin).dot(normal)) <= tolerance for f in faces for v in f.verts)
+
+
+def _matching_underface(hole, floor, lid, cap, land, axis, thickness, clearance, tolerance):
+    """Copy the actual bearing triangles before dropping the central well floor."""
+    import bmesh
+    import bpy
+    # Both rims are still on the same ledge, in exactly the same local coordinates.
+    rim = {tuple(v.co): v for e in lid.edges if e.is_boundary for v in e.verts}
+    _lower(lid, cap, axis*thickness, keep_front=True)
+    bmesh.ops.delete(lid, geom=cap, context='FACES')
+    bearing = _inset(hole, floor, land, axis, tolerance)
+    # Opposite winding can select a different diagonal in a warped polygon.
+    # Freeze those facets once for both mating sides and for the well floor.
+    for patch in (bearing, floor):
+        warped = [f for f in patch if len(f.verts) > 3 and not _planar([f], tolerance)]
+        if warped:
+            flat = [f for f in patch if f not in warped]
+            patch[:] = flat + bmesh.ops.triangulate(hole, faces=warped)['faces']
+    underside = set(floor) | set(bearing)
+    # Blender's Python BMesh bridge cannot duplicate faces into a second
+    # BMesh. A transient native mesh transfers UV corners and deform weights.
+    back = _patch_copy(hole, underside)
+    transfer = bpy.data.meshes.new('Cover bearing transfer')
+    try:
+        boundary = {tuple(v.co) for e in back.edges if e.is_boundary for v in e.verts}
+        if boundary != rim.keys():
+            raise ValueError('the bearing and lid lost their common perimeter')
+        existing = set(lid.verts)
+        back.to_mesh(transfer)
+        lid.from_mesh(transfer)
+        imported = {tuple(v.co): v for v in lid.verts if v not in existing}
+        bmesh.ops.weld_verts(lid, targetmap={imported[p]: rim[p] for p in boundary})
+    finally:
+        back.free()
+        bpy.data.meshes.remove(transfer)
+    if clearance:
+        bmesh.ops.translate(lid, verts=list(lid.verts), vec=axis*clearance)
+
+
 def _check_depth(bm, faces, axis, depth, tolerance):
     from mathutils.bvhtree import BVHTree
     selected = set(faces)
@@ -116,6 +170,7 @@ def cut_seated_cover(host, name, *, faces, axis, seam, thickness, land, pocket_d
     skin, then form a bearing strip of ``land`` inside that rim. The ledge is
     ``thickness + clearance`` below the skin along the mesh-local opening axis.
     ``pocket_depth`` is the total depth to the well floor, beyond that ledge.
+    Folded seats and lid undersides share their actual bearing facets.
     Positive lengths are mesh-local. The opening follows a pre-cut footprint.
     Use direct open topology for a through-vent. Folded, textured surfaces keep
     their original top faces; map newly exposed wall UVs for their finish.
@@ -150,21 +205,24 @@ def cut_seated_cover(host, name, *, faces, axis, seam, thickness, land, pocket_d
             raise ValueError('the seam, land, wall, well and positive clearance must survive cage precision')
         _simple_rim(footprint, direction, tolerance)
         _check_depth(hole, footprint, direction, depth, tolerance)
-        lid = hole.copy()
-        lid.faces.ensure_lookup_table()
-        cap = [lid.faces[i] for i in indices]
-        keep = set(cap)
-        bmesh.ops.delete(lid, geom=[f for f in lid.faces if f not in keep], context='FACES')
-        bmesh.ops.delete(lid, geom=[v for v in lid.verts if not v.link_faces], context='VERTS')
-        rim = _inset(lid, cap, seam, direction, tolerance)
-        bmesh.ops.delete(lid, geom=rim, context='FACES')
-        _lower(lid, cap, -direction*thickness, keep_front=True)
+        gap = thickness+clearance
+        if _planar(footprint, tolerance):
+            lid = _patch_copy(hole, footprint)
+            cap = list(lid.faces)
+            rim = _inset(lid, cap, seam, direction, tolerance)
+            bmesh.ops.delete(lid, geom=rim, context='FACES')
+            _lower(lid, cap, -direction*thickness, keep_front=True)
+            floor = _lower(hole, footprint, -direction*gap)
+            _inset(hole, floor, seam+land, direction, tolerance)
+        else:
+            floor = _lower(hole, footprint, -direction*gap)
+            _inset(hole, floor, seam, direction, tolerance)
+            lid = _patch_copy(hole, floor)
+            _matching_underface(hole, floor, lid, list(lid.faces), land, direction, thickness, clearance, tolerance)
         bmesh.ops.recalc_face_normals(lid, faces=list(lid.faces))
         if any(not e.is_manifold or not e.is_contiguous for e in lid.edges) or lid.calc_volume(signed=True) <= 0:
             raise ValueError('the requested cover is not a consistent closed volume')
-        floor = _lower(hole, footprint, -direction*(thickness+clearance))
-        _inset(hole, floor, seam+land, direction, tolerance)
-        _lower(hole, floor, -direction*(depth-thickness-clearance))
+        _lower(hole, floor, -direction*(depth-gap))
         hole.normal_update()
         # Material slots, UV layers and named deform groups belong to the
         # copied native data/object. Link only after both cages are complete.

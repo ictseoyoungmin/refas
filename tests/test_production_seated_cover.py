@@ -80,6 +80,43 @@ def check_fit(host, lid):
         assert ok and abs(p.z-(top-.040)) < 1e-5
 
 
+def verify_warped_bearings():
+    import bpy
+    from seated_cover import cut_seated_cover
+
+    def check_sections(host, lid, clearance):
+        bpy.context.view_layer.update()
+        for i in range(43):
+            x = -.56 + i*1.12/42
+            for j in range(37):
+                y = -.50 + j/36
+                on_land = .49 < abs(x) < .56 or .455 < abs(y) < .505
+                in_well = abs(x) < .37 and abs(y) < .3
+                if not (on_land or in_well):
+                    continue
+                hit, back, _, _ = lid.ray_cast((x,y,-1), (0,0,1))
+                expected = clearance if on_land else .14-.04
+                assert hit and abs(back.z-hit_height(host,x,y)-expected)<2e-6, (x,y,expected)
+
+    for twist, clearance in ((.035,0), (.13,.0015)):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        host, region = make_folded_housing()
+        for vertex in host.data.vertices:
+            if vertex.co.z > -.65:
+                vertex.co.z += twist*vertex.co.x*vertex.co.y
+        host.data.update()
+        lid = cut_seated_cover(host,'Hatch',faces=region,axis=(0,0,1),seam=.024,
+                               thickness=.040,land=.11,pocket_depth=.14,clearance=clearance)
+        check_sections(host, lid, clearance)
+        bpy.ops.wm.save_as_mainfile(filepath='twisted.blend')
+        bpy.ops.wm.open_mainfile(filepath='twisted.blend')
+        check_sections(bpy.data.objects['Housing'], bpy.data.objects['Hatch'], clearance)
+        bpy.ops.export_scene.gltf(filepath='twisted.glb',export_format='GLB')
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath='twisted.glb')
+        check_sections(bpy.data.objects['Housing'], bpy.data.objects['Hatch'], clearance)
+
+
 def verify_in_blender():
     import bmesh
     import bpy
@@ -136,6 +173,8 @@ def verify_in_blender():
     imported = [obj for obj in bpy.context.scene.objects if obj.type=='MESH']
     assert len(imported)==2 and all(obj.modifiers and obj.vertex_groups['Carrier'] and obj.data.uv_layers for obj in imported)
     check_fit(bpy.data.objects['Housing'], bpy.data.objects['Hatch'])
+
+    verify_warped_bearings()
 
 
 @unittest.skipUnless(os.environ.get('REFAS_BLENDER_TESTS') == '1' and BLENDER, 'opt-in Blender')
