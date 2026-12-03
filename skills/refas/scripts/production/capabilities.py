@@ -37,7 +37,7 @@ ROUTES = (
      "create-surfaces-from-outlines-and-sections",
      "Reference-derived named boundary samples, four oriented boundary uses per patch, equal opposite sample counts and shared corner coordinates."),
     ("section-surface", "Shape an independent curved panel or shell from corresponding sections and editable feature rails.",
-     "loft continuous sections profile rail feature ridge channel curvature car body camber crown plate armor thin shell curved panel independent shroud 차체 윤곽 단면 보간 능선 홈 연속 곡면 패널 장갑 크라운 독립 외피",
+     "interpolate native mesh loft continuous sections profile rail feature ridge channel curvature car body camber crown plate armor thin shell curved panel independent shroud 차체 윤곽 단면 보간 능선 홈 연속 곡면 패널 장갑 크라운 독립 외피",
      "Blender Python", "production-assemblies.md", ("surface_patch.build_sections",),
      "Profile handles define transverse curvature; CUBIC rail interpolation can overshoot. No reference inference, thickness, caps, automatic crease weights or live rebuild; the saved mesh remains directly editable.",
      "interpolate-corresponding-sections",
