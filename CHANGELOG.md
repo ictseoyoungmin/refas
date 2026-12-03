@@ -2,6 +2,15 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
+## 2.3.1 — 2026-12-04
+
+Release record [#499](https://github.com/ictseoyoungmin/refas/issues/499). Existing helper signatures, native projects, revision history and exports remain compatible.
+
+- Remove the fixed preference for direct cage modeling from current authoring guidance. Choose native mesh edits, sculpting, curves, lattices, modifiers, section surfaces and boundary patches according to the shape controls needed ([#498](https://github.com/ictseoyoungmin/refas/issues/498)).
+- Make curved-panel, camber, crown, plate and thin-shell requests discover the existing independent section-surface construction in English and Korean. Keep fitting a shell's supports distinct from shaping its outer face.
+- Expand the executable curved-section example to distinguish longitudinal bow, transverse shoulders, a moving crest, returned edge and inward wall thickness. Explain why perimeter insets, broad n-gons, shading and bevels alone do not supply an authored curved face. Shape the receiving body behind the finished inner wall, check broad-face clearance between sections, and check the assembled bore after adding adjacent shells and trim.
+- Retain 31 installed skill files and 35 package files. Use the versioned GitHub Release TGZ and SHA-256 sidecar; publication and actual downloaded-package installation are recorded separately. The original single-shot outputs remain frozen. A new first-build trial and a synthetic example establish only their observed scope; general source fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and cost/timing [#436](https://github.com/ictseoyoungmin/refas/issues/436) remain open.
+
 ## 2.3.0 — 2026-12-03
 
 Release record [#496](https://github.com/ictseoyoungmin/refas/issues/496). Existing native projects keep their revision history, command line and project format.

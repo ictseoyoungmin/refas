@@ -25,7 +25,7 @@ class CapabilityTests(unittest.TestCase):
                                 ("compare", "fixed-view-comparison"),
                                 ("attach badge", "surface-mount"), ("decal", "surface-projection"),
                                 ("hinge", "native-motion"), ("힌지", "native-motion"),
-                                ("stand-off", "support-pads"), ("독립 외피", "support-pads"),
+                                ("stand-off", "support-pads"),
                                 ("underlap", "lapped-shells"), ("겹판", "lapped-shells"),
                                 ("wheel arch", "boundary-bridge")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
@@ -85,7 +85,7 @@ class CapabilityTests(unittest.TestCase):
                                 ("곡면에 배지를 붙이기", "surface-mount")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
         for query in ("car body", "blockout", "기계 팔", "특징선"):
-            self.assertEqual(search(query=query)["matches"][0]["id"], "direct-cage")
+            self.assertIn("direct-cage", {row["id"] for row in search(query=query)["matches"]})
         self.assertEqual([r["id"] for r in search(query="음각")["matches"]],
                          ["host-face-relief", "engrave-path"])
         for query, key in (("folded host", "host-face-relief"), ("공유 경계", "host-face-relief"),
@@ -98,6 +98,22 @@ class CapabilityTests(unittest.TestCase):
         groove = search(route_id="engrave-path")["matches"][0]
         self.assertIn("intersect", groove["limitations"])
         self.assertIn("radius", groove["callables"][0]["signature"])
+
+    def test_shell_shape_queries_find_construction_before_fitting_is_needed(self):
+        for query in ("interpolate", "interpolate sections", "native mesh",
+                      "curved panel", "camber", "crown", "plate", "thin shell",
+                      "armor", "곡면 패널", "장갑", "크라운", "독립 외피"):
+            matches = {row["id"]: row for row in search(query=query)["matches"]}
+            self.assertIn("section-surface", matches, query)
+            route = matches["section-surface"]
+            self.assertEqual(route["callables"][0]["authoringImport"],
+                             "from surface_patch import build_sections")
+            self.assertEqual(route["guideAnchor"], "interpolate-corresponding-sections")
+            self.assertIn("outer sections", route["prerequisites"])
+            self.assertIn("thickness", route["limitations"])
+        # Fitting remains discoverable for its own intent; it is not the only
+        # result when the author needs to construct the independent shell.
+        self.assertIn("support-pads", {r["id"] for r in search(query="독립 외피")["matches"]})
 
     def test_copied_cli_reads_current_signature_without_site_packages(self):
         with tempfile.TemporaryDirectory() as folder:
