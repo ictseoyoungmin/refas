@@ -71,7 +71,7 @@ Compare the whole casing and the same grazing crop in solid color and geometric 
 
 ## Seat the pads of an independently shaped shell
 
-Trace at least the defining cross-sections of a raised shroud and the line of its free edge in the reference. Carry the crown into a returned wall. Place short stand-offs on its inner surface where support is visible or needed for the intended motion. An apparent dark line can be the wall turning away, a shadow gap that reappears after a pad, or the mouth of an actual opening. An edge-on view and a section through the support resolve different questions.
+Trace the defining cross-sections of a raised shroud and the line of its free edge in the reference. Shape its outer face and crown first, using the section example below or another construction that gives the needed controls. Carry the crown into a returned wall. Place short stand-offs on its inner surface where support is visible or needed for the intended motion. An apparent dark line can be the wall turning away, a shadow gap that reappears after a pad, or the mouth of an actual opening. An edge-on view and a section through the support resolve different questions.
 
 To seat existing stand-offs, select each terminal cap on the shell and its corresponding planar land on the carrier. In this example the cage has two independently placed pads facing local down. Polygon numbers come from the author's cages. Rotate the approach vector into world coordinates when the object is rotated.
 
@@ -156,11 +156,16 @@ between source vertices; verify the resulting shell in required poses.
 
 ## Interpolate corresponding sections
 
-Consider `surface_patch.build_sections` when successive cross-sections and
-corresponding features such as a crest, a hollow or an edge genuinely control
-the intended form. Prefer directly authored cage topology for sensitive
-curvature and feature transitions when it provides better shape control.
-Author each section with the existing `LINEAR` (two points) or `BEZIER` (four
+Use `surface_patch.build_sections` when successive cross-sections and
+corresponding features such as a crest, a hollow or an edge describe the form.
+A native cage, curves or sculpting can supply those controls as well; choose
+by the shape and the next edit. For a curved armor plate, carry the outer
+face's crown through its interior and vary the width, camber and return along
+its length. A raised perimeter around one large polygon has no interior
+controls for this curvature. A carrier surface can locate contacts without
+determining every plate's exterior.
+
+Author each section with `LINEAR` (two points) or `BEZIER` (four
 points) segments. Every section must have the same segment count and order;
 put the same feature at the same segment junction even when its position moves.
 Do not flatten a defining ridge into a generic smooth cross-section.
@@ -174,28 +179,28 @@ without arc-length resampling or a separate grid/indexing implementation.
 ```python
 from surface_patch import build_sections
 
-# Synthetic open panel: curved shoulders, a narrow crest and an inward return.
+# Synthetic outer skin: curved shoulders, a narrow crest and an inward return.
 # Choose all positions and handle directions from the source for a real asset.
-def profile(y, crest_x, crest_z, rim_z):
+def profile(y, width, crest_x, crest_z, rim_z):
     inner = (0, y, .20)
     left = (crest_x-.03, y, crest_z-.03)
     crest = (crest_x, y, crest_z)
     right = (crest_x+.03, y, crest_z-.03)
-    rim, edge = (.60, y, rim_z), (.55, y, rim_z-.10)
+    rim, edge = (width, y, rim_z), (width-.05, y, rim_z-.10)
     return [
         ('BEZIER', (inner, (.08, y, .20),
                     (left[0]-.08, y, left[2]-.08), left)),
         ('LINEAR', (left, crest)),
         ('LINEAR', (crest, right)),
         ('BEZIER', (right, (right[0]+.08, y, right[2]-.08),
-                    (.54, y, rim_z), rim)),
+                    (.90*width, y, rim_z), rim)),
         ('LINEAR', (rim, edge)),
     ]
 
 panel = build_sections('Shaped panel',
-    sections=[profile(0, .23, .34, .20),
-              profile(.35, .28, .39, .18),
-              profile(1, .31, .33, .22)],
+    sections=[profile(0, .44, .18, .34, .20),
+              profile(.35, .60, .28, .39, .18),
+              profile(1, .50, .26, .33, .22)],
     parameters=[0, .35, 1], profile_divisions=[8, 1, 1, 8, 1],
     section_divisions=[4, 6],
     feature_names=['inner', 'crest-in', 'crest', 'crest-out', 'rim', 'edge'])
@@ -207,11 +212,33 @@ for vertex in panel.data.vertices:
     if any(g.group == edge for g in vertex.groups):
         vertex.co.z -= .015
 panel.data.update()
+
+# Wall thickness is independent of the outer crown and the depth of the return.
+# This inward wall tapers from .018 to .0099 along the panel's local Y axis.
+taper = panel.vertex_groups.new(name='Wall taper')
+for vertex in panel.data.vertices:
+    taper.add([vertex.index], 1-.45*vertex.co.y, 'REPLACE')
+wall = panel.modifiers.new('Inward wall', 'SOLIDIFY')
+wall.thickness, wall.offset = .018, -1
+wall.vertex_group, wall.thickness_vertex_group = taper.name, 0
+wall.use_even_offset = False
 ```
 
 The two broad shoulders use `BEZIER`; only the narrow crest flanks and inward
-return are straight. The handles beside `crest-in` and `crest-out` align with
-the adjoining flank directions. The crest and rim deliberately change direction.
+return are straight. These transverse handles shape each broad face; the
+three stations shape its lengthwise rise, taper and moving crest. The handles
+beside `crest-in` and `crest-out` align with the adjoining flank directions.
+The crest and rim deliberately change direction. Use smooth shading on the
+curved shoulders and sharp edges at intended creases after the geometry reads
+correctly. A bevel rounds an edge; it does not supply a missing broad crown.
+
+The wall extends inward from this independently authored exterior. Its taper
+does not flatten the crown or shorten the returned wall. Inspect the rim and
+the underside at both ends and the middle before placing it on a carrier.
+Fit the intended pads or flange, then inspect the free gap; area-wide projection
+would replace this exterior with the carrier's shape. Where a panel crosses
+an aperture or joint, shape or trim that panel's own boundary to preserve the
+opening. Cutting only the underlying body leaves later panels across the bore.
 
 The default `CUBIC` uses cubic Hermite interpolation with one shared derivative
 per station along each sampled rail: centered spanning secants inside, one-sided
@@ -235,10 +262,11 @@ networks or explicit end-boundary control, use the patch operation below.
 
 ## Create surfaces from outlines and sections
 
-Consider `surface_patch.py` when a small set of outlines and cross-sections
-adequately defines the intended shape. Directly author the cage and edge flow
-instead if controlling the interior curvature is more important than generated
-interpolation. `sample_profile` samples explicit `LINEAR`
+Use `surface_patch.py` when a network of outlines and cross-sections describes
+the intended shape. Add interior boundaries at a crown, shoulder or crease;
+four perimeter curves alone may not control the face between them. Use section
+profiles or another native construction when those controls better express the
+interior. `sample_profile` samples explicit `LINEAR`
 segments (two control points) or cubic `BEZIER` segments (four control points).
 For straight spans, omitting `divisions` retains only the authored corners. Supply one positive count per segment for curved profiles or for an exact match to a neighbouring boundary. Choose the controls from the reference before sampling: smooth
 interpolation cannot supply a missing fold, panel break or proportion.
@@ -296,7 +324,7 @@ evaluated form. The operation does not guarantee tangent continuity, prevent
 all interior intersections or judge reference resemblance. Inspect a neutral or
 reflective material for unintended folds and reflection breaks, distinguishing
 intentional creases. If the generated interior is unsuitable, change the patch
-layout or use a directly authored mesh; retain required shared boundaries and
+layout, section controls or construction; retain required shared boundaries and
 clearances. More samples do not fix incorrect curvature.
 
 For a window surround, define the opening and the surrounding frame's width,

@@ -365,6 +365,62 @@ assert len(turn) == 2
 assert set(group(surface, 'patch:roll')) & set(group(surface, 'patch:leaf')) == turn
 """)
 
+    def test_section_guide_authors_interior_curvature_separately_from_wall_thickness(self):
+        self.probe(self.guide_recipe('Interpolate corresponding sections') + """
+from mathutils import Vector
+
+# The outer skin has real transverse camber, a moving crest and varying width.
+for section in ('section:0', 'section:1', 'section:2'):
+    row = [panel.data.vertices[i].co.copy() for i in group(panel, section)]
+    for start, end in ((0, 8), (10, 18)):
+        chord = row[end] - row[start]
+        distances = [(p-row[start]).cross(chord).length/chord.length
+                     for p in row[start+1:end]]
+        assert max(distances) > .008
+    assert row[9].z > max(row[0].z, row[18].z) + .1
+    assert row[19].z < row[18].z - .11
+widths = [max(panel.data.vertices[i].co.x for i in group(panel, 'section:'+str(j)))
+          for j in range(3)]
+assert max(widths)-min(widths) > .15
+crest = [panel.data.vertices[i].co.copy() for i in group(panel, 'feature:crest')]
+assert max(p.z for p in crest)-min(p.z for p in crest) > .05
+assert max(p.x for p in crest)-min(p.x for p in crest) > .09
+
+basis = [v.co.copy() for v in panel.data.vertices]
+def evaluated():
+    bpy.context.view_layer.update()
+    obj = panel.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = obj.to_mesh()
+    points = [v.co.copy() for v in mesh.vertices]
+    bm = bmesh.new(); bm.from_mesh(mesh)
+    assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+    assert bm.calc_volume(signed=True) > 0
+    bm.free(); obj.to_mesh_clear()
+    return points
+
+points = evaluated()
+n = len(basis)
+assert len(points) == 2*n
+assert all((a-b).length < 1e-6 for a,b in zip(points[:n], basis))
+distances = [(a-b).length for a,b in zip(points[:n], points[n:])]
+assert abs(min(distances)-.0099) < 1e-6
+assert abs(max(distances)-.018) < 1e-6
+for vertex, outer, inner in zip(panel.data.vertices, points[:n], points[n:]):
+    assert (inner-outer).dot(vertex.normal) < 0
+
+# Changing wall thickness must leave the authored exterior and its crown intact.
+wall.thickness = .012
+thinner = evaluated()
+assert all((a-b).length < 1e-6 for a,b in zip(thinner[:n], basis))
+assert max((a-b).length for a,b in zip(thinner[n:], points[n:])) > .005
+bpy.ops.wm.save_as_mainfile(filepath='section-guide.blend')
+bpy.ops.wm.open_mainfile(filepath='section-guide.blend', load_ui=False, use_scripts=False)
+panel = bpy.data.objects['Shaped panel']
+assert panel.modifiers['Inward wall'].offset == -1
+assert panel.modifiers['Inward wall'].vertex_group == 'Wall taper'
+assert all((a-v.co).length < 1e-6 for a,v in zip(basis, panel.data.vertices))
+""")
+
     def test_native_relief_crosses_fold_and_preserves_outer_faces_and_adjacent_joint(self):
         setup = """
 # Two sloping planes. The interior pair belongs to one recessed region.

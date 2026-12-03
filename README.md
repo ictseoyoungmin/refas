@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.3.0.** The package, Python entry and plugin metadata share
+**Package version: 2.3.1.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -15,19 +15,19 @@ published versions and their verified installation archives. Follow the
 
 For a raised shell, shape its crown, transverse sections and returns from the reference. The optional `seat_support_faces` operation fits its modeled stand-offs to their individual lands. A flush hatch can share a cut in its housing. An overlap can be built from one mating lip. Coating wear and markings can be painted into an editable host UV image. See the [assembly guide](skills/refas/references/production-assemblies.md) and [surface finish example](skills/refas/references/production-form.md#paint-a-surface-finish-on-the-host).
 
-The [2.3.0 release record](https://github.com/ictseoyoungmin/refas/issues/496) tracks publication, the whole-object comparison and isolated installation. This version packages 31 installed skill files and 35 files overall. The [v2.2.1 download receipt](docs/development/refas-2.2.1-release.json) records the previous version. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
+The [2.3.1 release record](https://github.com/ictseoyoungmin/refas/issues/499) tracks publication, the whole-object comparison and isolated installation. This version packages 31 installed skill files and 35 files overall. The [2.3.0 release record](https://github.com/ictseoyoungmin/refas/issues/496) preserves the previous version's verification. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
 
 ## Build, inspect, improve
 
 The agent reads the original reference, establishes the whole silhouette,
 proportions and main volumes, then refines the necessary openings, edges and
 details. Inspect real output from useful angles and return to the main forms
-whenever they need correction. For identity-defining forms and sensitive
-curvature, prefer direct agent-controlled native mesh/cage modeling, sculpting,
-curves and modifiers. Optional generated sections and shared-boundary surfaces
-are useful when they fit the geometry or improve quality or effort. Switch to
-direct control or another method if generated geometry folds or distorts the
-form; no helper or fixed modeling sequence is mandatory.
+whenever they need correction. Choose native mesh/cage edits, sculpting, curves,
+modifiers, section surfaces or shared-boundary patches according to the shape
+controls needed. A curved plate needs longitudinal and transverse controls
+inside its perimeter. Shape its crown and return separately from wall thickness,
+mounting clearance and bevel. Change construction when its controls cannot
+express the intended form; no modeling method takes precedence.
 
 For a folded housing, shape the rib or recess in the host faces so that the
 surrounding skin shares its rim. A removable cover uses the same mating
@@ -76,18 +76,18 @@ unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
 Use the versioned GitHub Release archive
-[refas-2.3.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.0/refas-2.3.0.tgz)
-and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.0/refas-2.3.0.tgz.sha256).
+[refas-2.3.1.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.1/refas-2.3.1.tgz)
+and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.1/refas-2.3.1.tgz.sha256).
 Verify the archive before installing it:
 
 ```bash
-sha256sum --check refas-2.3.0.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.3.0.tgz
+sha256sum --check refas-2.3.1.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.3.1.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
 
-These are GitHub Release assets, not an assertion that version 2.3.0 is present
+These are GitHub Release assets, not an assertion that version 2.3.1 is present
 in the npm registry. The archive contains the production launcher and skill;
 user models, renders, recovery archives and the retained 1.x runtime are excluded.
 
@@ -108,7 +108,7 @@ To build the same installation format from a source checkout:
 
 ```bash
 npm pack
-npm install --prefix /absolute/new/refas-install ./refas-2.3.0.tgz
+npm install --prefix /absolute/new/refas-install ./refas-2.3.1.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```

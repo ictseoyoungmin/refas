@@ -8,19 +8,17 @@ the source view and a useful side or rear view before investing in decoration.
 
 ## Choose the construction that expresses the shape
 
-Start with a blockout whose topology allows the intended next edit. For a
-vehicle skin or another shape with sensitive curvature and feature lines,
-prefer a directly authored sparse cage with deliberate edge flow and native
-Subdivision or other edits as appropriate. Place its controls to match the
-whole volume and evaluate the resulting surface; preserve required boundaries
-and sharp features. An evenly sampled volume may instead suit broad sculpting.
+Start with a blockout whose controls allow the intended shape and next edit.
+A mesh cage with deliberate edge flow, native Subdivision, sculpting, curves,
+lattices and authored section or boundary surfaces suit different needs.
+Choose by the required silhouette, interior curvature and transitions. Preserve
+required boundaries and sharp features while evaluating the resulting surface.
 
-If corresponding cross-sections genuinely control the intended form,
-`surface_patch.build_sections` can remove repetitive interpolation work;
-`sample_profile` and `build_surface` can help with explicit shared boundaries.
-See `production-assemblies.md` for their optional examples. If a generated
-surface folds, distorts a feature or introduces uneven reflections, return to
-direct cage edits or a different construction rather than increasing density.
+`surface_patch.build_sections` connects corresponding cross-sections;
+`sample_profile` and `build_surface` connect explicit shared boundaries.
+See `production-assemblies.md` for executable examples. If the surface folds,
+distorts a feature or gives uneven reflections, revise its controls or change
+construction. Increasing density alone does not change the intended shape.
 
 Read the primary load path or main volume, the secondary planes that turn or cut it, and the tertiary edge treatment in that order. Locate a crease by its start, bend and termination on the surrounding faces. Check the direction of their normals under oblique light. Use a faceted transition where a panel is pressed, a fuller blend where a casting thickens into a mounting boss, or a flat land and cutter radius where a pocket is machined, when the visible evidence supports that interpretation. A line that changes with the light may be a reflection. A painted boundary can use a material assignment on continuous geometry.
 
@@ -29,6 +27,21 @@ broad curved shoulders, author the shoulders with Bezier handles and reserve
 straight spans for the intended facets or return. `build_sections` interpolates
 between those profiles; more station samples or smooth shading do not curve a
 straight transverse span. The assembly example shows these choices together.
+
+For a curved rigid shell, read longitudinal bow and transverse crown separately.
+Put controls across the face as well as around its outline. A perimeter inset
+joined to one broad n-gon creates an edge shoulder but leaves no interior row
+to shape. Three transverse points create two facets unless a deliberate surface
+construction curves them. Keep intended facets where the source shows them;
+do not replace every shoulder with the same rounded profile.
+
+Separate outer-face shape, material thickness, mounting offset and edge bevel.
+Design the outer face and return, then set wall thickness inward where the
+outside silhouette must stay fixed. A thick-looking edge may be a folded return
+around a thin wall. Size the bevel to that edge, not to the panel's overall
+width. Inspect the two ends and an interior section under grazing light. Fit a
+rigid shell through its selected supports while retaining its own crown; a
+single carrier envelope plus offsets cannot express independent part sections.
 
 Inspect a neutral material to judge the whole volume. If proportions are wrong,
 change that volume even when small parts have already been made. Build separate
@@ -41,6 +54,7 @@ construction nor part-first assembly is compulsory.
 | Whole silhouette or broad proportion | Cage edit, `sculpt_brush` GRAB, native lattice | Combined silhouette and depth |
 | Rounded transition, raised mass or flattened area | SMOOTH, DRAW, INFLATE, FLATTEN | Evaluated curvature and nearby surfaces |
 | Corresponding sections and moving ridges/channels | `build_sections`, then native feature-group edits | Section shape, rail curvature and overshoot |
+| Curved plate, camber or returned shell | Authored interior cage rows or `build_sections` with curved spans | Longitudinal bow, transverse crown, wall thickness and stand-off separately |
 | Integral fold, rib or recess across a bent skin | Cut the host cage along the boundary and edit the connected faces as a region (assembly guide) | Shared rim, interior return, side section |
 | Explicit outline or shared boundary network | Shared cage vertices or `build_surface` boundaries | Continuity, corners and thickness |
 | Through-opening or arbitrary prepared cut | `boolean_form` DIFFERENCE | Actual walls, openings and manifoldness |

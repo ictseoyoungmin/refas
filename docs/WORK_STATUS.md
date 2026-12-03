@@ -2,7 +2,17 @@
 
 ## Current resumption point
 
-The production source targets **2.3.0**. The [release record](https://github.com/ictseoyoungmin/refas/issues/496) tracks the exact main commit, CI, fixed-camera walking-fortress comparison and public-download verification. The package adds independent shell-pad fitting, flush seated hatches, paired overlapping shells and editable surface finish. Existing projects require no migration. General reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), native diagnostic rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and measured cost/timing [#436](https://github.com/ictseoyoungmin/refas/issues/436) remain open.
+The production source targets **2.3.1**. The [release record](https://github.com/ictseoyoungmin/refas/issues/499) tracks exact-main publication, the fresh first-build comparison and downloaded-package installation. [#498](https://github.com/ictseoyoungmin/refas/issues/498) fixes discovery of independent curved-shell authoring and removes the fixed method preference. Existing projects and helper signatures require no migration. The [2.3.0 record](https://github.com/ictseoyoungmin/refas/issues/496) retains the previous release and walking-fortress evidence. General reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), native diagnostic rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and measured cost/timing [#436](https://github.com/ictseoyoungmin/refas/issues/436) remain open.
+
+The later armored-housing comparison used one independent first build each for
+2.2.1, 2.3.0 and AnyMachine, with common render settings and frozen native files.
+The user rejected all three for source fidelity and preferred AnyMachine
+relatively. The 2.3.0 panels exposed broad unshaped face interiors and planar
+dorsal facets; 2.2.1 had real curvature but inherited a common carrier section.
+Some later shells also entered an already-cut opening. Original blind scores
+and artifacts remain unchanged; their close aggregate scores do not clear
+these visible failures. The 2.3.1 scope is a bounded discovery/guidance correction,
+with actual native and fresh-agent evidence recorded in #498/#499.
 
 ## Verified 2.2.1 baseline
 
