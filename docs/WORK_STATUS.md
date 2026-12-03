@@ -14,6 +14,15 @@ and artifacts remain unchanged; their close aggregate scores do not clear
 these visible failures. The 2.3.1 scope is a bounded discovery/guidance correction,
 with actual native and fresh-agent evidence recorded in #498/#499.
 
+The first 2.3.1 candidate trial adopted independently curved section shells but
+buried portions of them in its provisional carrier. Actual cross-section probes
+confirmed that some outer faces crossed the body, despite a valid individual
+mesh and successful export. That output is retained as rejected visual evidence.
+The revised guidance therefore treats the body blockout as provisional and
+checks the finished inner wall, carrier and free gap together, including broad
+interiors and points between authored rows. The next independent build and the
+release verdict are recorded separately in #498/#499; no earlier output is edited.
+
 ## Verified 2.2.1 baseline
 
 Status: **2026-11-29 — v2.2.1 published; public download and installation verified**.

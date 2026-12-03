@@ -240,6 +240,17 @@ would replace this exterior with the carrier's shape. Where a panel crosses
 an aperture or joint, shape or trim that panel's own boundary to preserve the
 opening. Cutting only the underlying body leaves later panels across the bore.
 
+Build the receiving body to fit behind these finished sections. For a top panel,
+compare the carrier's upper surface with the panel's inner face at the same
+positions; for a side panel, use its local outward direction. Include both the
+wall and the intended free clearance. Check broad interior points as well as
+the perimeter, and sample between authored rows where either surface bends.
+If the provisional carrier crosses the panel, reshape or recess that carrier
+while retaining the required visible skin. Native ray casts or a temporary
+Boolean intersection can answer a bounded geometry question before rendering;
+exclude deliberately mating pads from a free-clearance check. A distant clean
+silhouette and valid individual meshes do not establish this assembled fit.
+
 The default `CUBIC` uses cubic Hermite interpolation with one shared derivative
 per station along each sampled rail: centered spanning secants inside, one-sided
 secants at the ends. It interpolates already sampled profile columns between

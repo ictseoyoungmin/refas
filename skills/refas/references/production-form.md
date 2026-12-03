@@ -43,6 +43,16 @@ width. Inspect the two ends and an interior section under grazing light. Fit a
 rigid shell through its selected supports while retaining its own crown; a
 single carrier envelope plus offsets cannot express independent part sections.
 
+Construct the carrier and skin in compatible sections. A whole-body blockout
+may locate the outer design envelope; it is not automatically a finished inner
+chassis. Keep its surface behind the panel's evaluated inner wall, including
+the inward Solidify thickness and the intended gap. Reduce, reshape or recess
+the carrier locally when necessary. At a shared station, compare the actual
+carrier, underside and outside face in the same frame, then check between
+stations. An unsigned nearest-surface distance cannot distinguish an outside
+gap from a point buried inside the carrier. Unexpected dark islands in a light
+panel require an occlusion/intersection check before a material adjustment.
+
 Inspect a neutral material to judge the whole volume. If proportions are wrong,
 change that volume even when small parts have already been made. Build separate
 parts when a real seam, removable component, joint or different material makes
