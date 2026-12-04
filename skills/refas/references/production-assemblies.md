@@ -3,7 +3,7 @@
 Use this guide for segmented mechanisms, armor and manufactured parts with
 visible joints. Begin with the reference's complete assembly and proportions.
 
-Sections: mating parts from one datum; scale and hierarchy; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
+Sections: mating parts from one datum; scale and hierarchy; inward material walls; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
 motion hierarchy; surface attachments; useful poses; delivered animation;
 local component revisions.
 
@@ -197,7 +197,8 @@ cover, seat = build_lapped_shells(
 Order rails across the width from the cover toward the seat. Choose the number
 of stations from changes in the visible edge. Each seat underlap follows the
 adjacent cover span, and its upper land sits below the cover underside by the
-given directional clearance. For a closed bezel, set `cyclic=True` and trace
+given directional clearance. Thickness and clearance here are distances along
+the authored station directions, not surface-normal wall measurements. For a closed bezel, set `cyclic=True` and trace
 the perimeter once, omitting the duplicate endpoint. Place the exposed seat
 rails down the return wall toward the aperture. Leave room behind the mouth
 for the separately shaped inset face. Compare the visible rim width and
@@ -314,7 +315,9 @@ curvature, panel spacing or local shape to resolve interference. Where it may
 vary, `grade_thickness` from `thickness_field.py` grades explicit vertex values
 along supplied edges while retaining minimums and protected values. All lengths
 must share one unit; `max_gradient` is thickness change per edge length. This
-helper returns a field without changing geometry or checking collisions.
+helper returns a numeric field without constructing or measuring a geometric
+wall or checking collisions. Use the [inward-wall recipe](#give-an-authored-skin-an-inward-wall)
+when the task is to make the material wall itself.
 Requested and minimum thicknesses may be scalars or per-vertex values; optional
 `caps` maps vertex indices to upper thickness bounds. Protected indices retain
 their requested values. Conflicting bounds return `FAIL` without a field.
@@ -353,6 +356,177 @@ For outward normals and an exterior to preserve, use `solidify.offset = -1`.
 Reuse the intended modifier and inspect its actual evaluated interior, rims,
 openings and neighboring parts. Subdivision or deformation can change the field
 between source vertices; verify the resulting shell in required poses.
+
+## Give an authored skin an inward wall
+
+Shape one exterior skin with the planar fields, angular breaks and curved
+returns the part needs. Add its material wall inward from that skin; separately
+shrinking or scaling another outline does not maintain normal wall spacing at
+curved corners. Keep exterior shape, material thickness, mounting clearance and
+edge finish independently editable.
+
+For an open skin, orient normals outward and establish units and rigid
+object/parent transforms before adding native Simple/EXTRUDE Solidify.
+`offset=-1` retains the authored outer skin; the later small bevel intentionally
+finishes its edges. Even offset can improve spacing at bends, but neither it nor
+the thickness property guarantees exact normal spacing or a global minimum on
+a faceted cage. Inspect the actual inner wall at planes, bends and curved
+corners. If offsets cross or an inner radius collapses, revise the cage,
+thickness or local construction. Clamping can reduce thickness. An existing
+closed wall needs no second Solidify; author explicit inner geometry when its
+shape has a separate design requirement.
+
+Run this synthetic construction in an empty scene. Coordinates are metres,
+with unit object and parent scale. One exterior has a broad plane, a shared
+angular crease, a rolled shoulder, rounded corners and a free rim. Four lands
+rise from one closed carrier cage to meet its planar underside. Solidify makes
+a closed material wall, a retained Boolean cuts through it, then Bevel finishes
+the edges. The hole is through the shell; the carrier below remains a separate
+part. Cut every intervening part if an assembly passage is required.
+
+```python
+import bpy
+import bmesh
+import math
+from mathutils import Matrix
+
+bpy.context.scene.unit_settings.scale_length = 1.0
+
+# One authored exterior: flat field, rolled shoulder, rounded corner and rim.
+width, height, corner, roll, rise = .110, .060, .012, .008, .010
+thickness = .002
+
+def ring(w, h, radius, z):
+    points = []
+    for x, y, start in ((w/2-radius,h/2-radius,0),
+                        (-w/2+radius,h/2-radius,90),
+                        (-w/2+radius,-h/2+radius,180),
+                        (w/2-radius,-h/2+radius,270)):
+        for step in range(9):
+            angle = math.radians(start + step*90/8)
+            points.append((x+radius*math.cos(angle), y+radius*math.sin(angle), z))
+    return points
+
+rows = []
+for step in range(17):
+    angle = math.pi*step/32
+    spread = roll*math.sin(angle)
+    rows.append(ring(width+2*spread, height+2*spread,
+                     corner+spread, rise+roll*math.cos(angle)))
+rows.append(ring(width+2*roll, height+2*roll, corner+roll, 0))
+n = len(rows[0])
+vertices = sum(rows, [])
+faces = [tuple(range(n))]
+faces += [(k*n+i, (k+1)*n+i, (k+1)*n+(i+1)%n, k*n+(i+1)%n)
+          for k in range(len(rows)-1) for i in range(n)]
+mesh = bpy.data.meshes.new('Independent outer skin')
+mesh.from_pydata(vertices, [], faces)
+bm = bmesh.new()
+bm.from_mesh(mesh)
+# Split first, then move one side: a real shared angular crease in the cage.
+bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+    plane_co=(-.035,0,0), plane_no=(1,0,0), dist=1e-8)
+for vertex in bm.verts:
+    vertex.co.z += max(0, -.035-vertex.co.x)*.20
+bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+bm.to_mesh(mesh)
+bm.free()
+mesh.update()
+shell = bpy.data.objects.new('Independent shell', mesh)
+bpy.context.collection.objects.link(shell)
+wall = shell.modifiers.new('Inward material wall', 'SOLIDIFY')
+wall.solidify_mode = 'EXTRUDE'
+wall.thickness, wall.offset = thickness, -1
+wall.use_even_offset = True
+wall.use_quality_normals = True
+wall.thickness_clamp = 0
+
+# Cut the closed material wall. The source skin and native cutter stay editable.
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.009, depth=.060,
+                                   location=(.015,0,.010))
+cutter = bpy.context.object
+cutter.name = 'Shell aperture'
+cutter['refas_role'] = 'construction'
+cutter.hide_render = True
+cutter.display_type = 'WIRE'
+cutter.hide_set(True)
+cut = shell.modifiers.new('Actual through opening', 'BOOLEAN')
+cut.operation, cut.solver, cut.object = 'DIFFERENCE', 'EXACT', cutter
+finish = shell.modifiers.new('Small edge finish', 'BEVEL')
+finish.width, finish.segments = .0003, 2
+finish.limit_method = 'ANGLE'
+
+# Four flat receiving lands rise out of one closed carrier cage.
+# Contacts lie beneath the broad plane; the surrounding carrier stays lower.
+xs = [-.050,-.030,-.022,0,.022,.030,.050]
+ys = [-.030,-.020,-.012,0,.012,.020,.030]
+points = [(x,y, rise+roll-thickness if i in (1,2,4,5) and j in (1,2,4,5)
+           else -.006) for j,y in enumerate(ys) for i,x in enumerate(xs)]
+points += [(x,y,-.010) for y in ys for x in xs]
+faces = []
+for j in range(6):
+    for i in range(6):
+        a = j*7+i
+        faces += [(a,a+1,a+8,a+7), (a+49,a+56,a+57,a+50)]
+boundary = list(range(7)) + [j*7+6 for j in range(1,7)]
+boundary += list(range(47,41,-1)) + [j*7 for j in range(5,0,-1)]
+faces += [(a,a+49,b+49,b) for a,b in zip(boundary,boundary[1:]+boundary[:1])]
+data = bpy.data.meshes.new('Receiving carrier cage')
+data.from_pydata(points, [], faces)
+data.update()
+carrier = bpy.data.objects.new('Receiving carrier', data)
+bpy.context.collection.objects.link(carrier)
+carrier.vertex_groups.new(name='mating:lands').add(
+    [j*7+i for j in (1,2,4,5) for i in (1,2,4,5)], 1, 'REPLACE')
+datum = bpy.data.objects.new('Shell datum', None)
+bpy.context.collection.objects.link(datum)
+for obj in (shell, cutter, carrier):
+    obj.parent = datum
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+datum.location = (.12,-.04,.08)
+datum.rotation_euler = (.18,-.24,.14)
+bpy.context.view_layer.update()
+```
+
+Save a native revision, then run the following block after reopening it. This
+selected width edit retains the corner/return profiles and wall modifier,
+while moving the receiving lands with the shell. The carrier's boundary and
+base stay fixed; its connected support slopes adapt. Keep the lands within
+usable support and inspect clearance around the finished shell. These contacts
+sit under the unchanged plane. A changing curved underside needs a refit to its
+actual surface; nominal thickness or a common parent cannot determine contact.
+
+```python
+import bpy
+
+shell = bpy.data.objects['Independent shell']
+carrier = bpy.data.objects['Receiving carrier']
+increase = .010  # The shell gains 10 mm in width; its return radius stays fixed.
+for vertex in shell.data.vertices:
+    if abs(vertex.co.x) > 1e-7:
+        vertex.co.x += increase/2 if vertex.co.x > 0 else -increase/2
+shell.data.update()
+
+# Move the receiving lands with the same width edit. Their support slopes adapt;
+# the carrier's outer wall and base remain at their original coordinates.
+lands = carrier.vertex_groups['mating:lands'].index
+for vertex in carrier.data.vertices:
+    if any(g.group == lands and g.weight > 0 for g in vertex.groups):
+        vertex.co.x += increase/2 if vertex.co.x > 0 else -increase/2
+carrier.data.update()
+bpy.context.view_layer.update()
+```
+
+Inspect the full modifier result, including the aperture wall and free rim.
+This example's sampled normal distances are about 2.000 mm on its planar and
+angled faces and 2.015–2.043 mm at three curved-corner samples, before and after
+the edit. Finite faceting explains the difference from its nominal 2 mm; these
+observations do not certify every point or a manufacturing tolerance.
+
+`grade_thickness` in the [field example](#establish-scale-and-hierarchy-before-detail)
+returns numeric vertex values; it does not build or measure this wall.
+The [paired-lap example](#shape-both-sides-of-an-overlap) uses thickness and
+clearance along authored station directions, rather than normal wall distances.
 
 ## Interpolate corresponding sections
 
@@ -446,8 +620,10 @@ These are synthetic choices, not a default armor template. Select smooth/sharp
 shading from the authored regions after the geometry reads correctly. Size any
 later bevel to the edge; it should not consume the broad face or move its break.
 
-The wall extends inward from this independently authored exterior. Its thickness
-does not change the broad face or the return's depth. Inspect the rim and
+The wall extends inward from this independently authored exterior. Its inward offset
+does not change the broad face or the return's depth. The modifier value is not
+an exact surface-normal thickness at every bend; see the
+[inward-wall recipe](#give-an-authored-skin-an-inward-wall) for that distinction. Inspect the rim and
 the underside at both ends and the middle before placing it on a carrier.
 Fit the intended pads or flange, then inspect the free gap; area-wide projection
 would replace this exterior with the carrier's shape. Where a panel crosses

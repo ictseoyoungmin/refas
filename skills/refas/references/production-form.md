@@ -48,6 +48,9 @@ around a thin wall. Size the bevel to that edge, not to the panel's overall
 width. Inspect the two ends and an interior section under grazing light. Fit a
 rigid shell through its selected supports while retaining its own face shape; a
 single carrier envelope plus offsets cannot express independent part sections.
+Use the [inward-wall example](production-assemblies.md#give-an-authored-skin-an-inward-wall)
+for native Solidify, an actual aperture and a saved width edit with receiving
+supports. Normal wall spacing differs from shrinking an independent inner outline.
 
 Construct the carrier and skin in compatible sections. A whole-body blockout
 may locate the outer design envelope; it is not automatically a finished inner
