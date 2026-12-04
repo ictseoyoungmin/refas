@@ -41,6 +41,10 @@ def seat_support_faces(shell, host, *, face_pairs, direction, max_travel):
     Neighbouring shoulder vertices, exterior cage, UVs and topology stay fixed.
     Use on base cages before modifiers or rig deformation, then inspect the
     finished assembly. Unselected scene geometry and motion are outside this fit.
+    Parenting and inactive modifiers remain supported. After native evaluation,
+    both world frames, mesh identities and the receiving cage must stay fixed,
+    and the shell must retain the proposed cage. Otherwise restore the original
+    shell coordinates, reevaluate its dependencies and reject the fit.
     """
     import bpy
     from collections import defaultdict
@@ -62,15 +66,19 @@ def seat_support_faces(shell, host, *, face_pairs, direction, max_travel):
         raise ValueError('select at least one pad and land')
 
     part, target = shell.data, host.data
-    sh = shell.matrix_world.to_3x3()
-    land = host.matrix_world.to_3x3()
+    shell_world, host_world = shell.matrix_world.copy(), host.matrix_world.copy()
+    sh, land = shell_world.to_3x3(), host_world.to_3x3()
     if any(not isfinite(t.determinant()) or t.determinant() == 0 for t in (sh, land)):
         raise ValueError('cage transforms must be nonsingular')
     inverse = sh.inverted()
     host_normals = land.inverted().transposed()
     shell_normals = inverse.transposed()
-    delta_origin = shell.matrix_world.translation - host.matrix_world.translation
-    coords = [sh @ p.co + delta_origin for p in part.vertices]
+    delta_origin = shell_world.translation - host_world.translation
+    saved = [p.co.copy() for p in part.vertices]
+    receiving = tuple(tuple(p.co) for p in target.vertices)
+    faces = tuple(tuple(tuple(face.vertices) for face in mesh.polygons)
+                  for mesh in (part, target))
+    coords = [sh @ point + delta_origin for point in saved]
     # Work relative to the host and allow for the accuracy of the stored
     # transforms and coordinates when the cages are far from the origin.
     size = max(1e-3, max(abs(c) for obj in (shell, host) for c in obj.matrix_world.translation),
@@ -90,8 +98,8 @@ def seat_support_faces(shell, host, *, face_pairs, direction, max_travel):
 
     result = {}
     shoulders = set()
-    for source, receiving in pairs:
-        cap, bed = _face(part, source), _face(target, receiving)
+    for source, land_index in pairs:
+        cap, bed = _face(part, source), _face(target, land_index)
         ring = list(cap.vertices)
         cap_ids = set(ring)
         if result.keys() & cap_ids:
@@ -132,14 +140,29 @@ def seat_support_faces(shell, host, *, face_pairs, direction, max_travel):
     if shoulders & result.keys():
         raise ValueError('a selected cap cannot also serve as another pad shoulder')
 
-    saved = {i: part.vertices[i].co.copy() for i in result}
     try:
         for i, value in result.items():
             part.vertices[i].co = value
         part.update()
-    except Exception:
-        for i, value in saved.items():
+        bpy.context.view_layer.update()
+        if shell.data != part or host.data != target:
+            raise ValueError('native update changed a support mesh identity')
+        if any(tuple(row) != tuple(previous)
+               for obj, world in ((shell, shell_world), (host, host_world))
+               for row, previous in zip(obj.matrix_world, world)):
+            raise ValueError('support fit changed a world frame through a scene dependency')
+        if tuple(tuple(p.co) for p in target.vertices) != receiving:
+            raise ValueError('native update changed the receiving cage')
+        if tuple(tuple(tuple(face.vertices) for face in mesh.polygons)
+                 for mesh in (part, target)) != faces:
+            raise ValueError('native update changed support cage face correspondence')
+        if len(part.vertices) != len(saved) or any(tuple(vertex.co) != tuple(result.get(i, saved[i]))
+               for i, vertex in enumerate(part.vertices)):
+            raise ValueError('native update changed the proposed support cage or protected coordinates')
+    except BaseException:
+        for i, value in enumerate(saved):
             part.vertices[i].co = value
         part.update()
+        bpy.context.view_layer.update()
         raise
     return tuple(sorted(result))

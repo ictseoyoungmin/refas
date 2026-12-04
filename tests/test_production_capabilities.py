@@ -23,7 +23,6 @@ class CapabilityTests(unittest.TestCase):
                                 ("closed loop", "boundary-bridge"), ("암홀", "boundary-bridge"),
                                 ("compare", "fixed-view-comparison"),
                                 ("attach badge", "surface-mount"), ("decal", "surface-projection"),
-                                ("hinge", "native-motion"), ("힌지", "native-motion"),
                                 ("stand-off", "support-pads"),
                                 ("underlap", "lapped-shells"), ("겹판", "lapped-shells"),
                                 ("wheel arch", "boundary-bridge")):
@@ -46,6 +45,22 @@ class CapabilityTests(unittest.TestCase):
                      {"query": "curve", "route_id": "native-curve"}):
             with self.assertRaises(ValueError):
                 search(**args)
+
+    def test_mating_intents_find_construction_as_well_as_motion(self):
+        for query in ("mating parts", "mating faces", "joint support", "shared interface", "fit parts",
+                      "fastener", "fastening", "bolt", "screw", "axle", "부품 접합", "부품접합",
+                      "접합면", "받침면", "맞물림", "체결", "조립"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
+            self.assertEqual(rows[0]["environment"], "Ordinary bpy recipe")
+            self.assertEqual(rows[0]["callables"], [])
+        for query in ("hinge", "힌지"):
+            self.assertEqual({row["id"] for row in search(query=query)["matches"]},
+                             {"mating-parts", "native-motion"}, query)
+        routes = {row["id"]: row for row in search(query="attachment")["matches"]}
+        self.assertIn("surface-mount", routes)
+        self.assertIn("surface_mount.bind_on_surface",
+                      [call["name"] for call in routes["surface-mount"]["callables"]])
 
     def test_saved_pair_edit_is_discoverable_without_reconstruction(self):
         for query in ("edit paired interface", "경계 함께 수정", "overlap edit", "겹침 수정"):
@@ -234,6 +249,41 @@ class CapabilityTests(unittest.TestCase):
             result = run("--id", "not-installed")
             self.assertEqual(result.returncode, 1)
             self.assertEqual(run("--query", "thickness", "--id", "thickness-field").returncode, 2)
+
+    def test_copied_cli_reaches_executable_mating_recipe_without_repository_or_blender(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            copied = root / "installed skill"
+            shutil.copytree(SKILL, copied, ignore=shutil.ignore_patterns("__pycache__"))
+            env = {**os.environ, "PATH": str(root / "no-executables"), "PYTHONPATH": "",
+                   "PYTHONNOUSERSITE": "1"}
+            cli = [sys.executable, "-B", "-S", str(copied / "scripts/produce.py"),
+                   "authoring-capabilities"]
+            before = sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+            for query in ("부품 접합", "joint support", "shared interface", "fastener"):
+                result = subprocess.run([*cli, "--query", query], cwd=root, env=env,
+                                        text=True, capture_output=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                route = next(row for row in json.loads(result.stdout)["matches"]
+                             if row["id"] == "mating-parts")
+                guide = (copied / route["guide"]).resolve()
+                self.assertTrue(guide.is_relative_to(copied.resolve()))
+                source = guide.read_text(encoding="utf-8")
+                sections = re.split(r"^## (.+)\n", source, flags=re.M)
+                found = [body for heading, body in zip(sections[1::2], sections[2::2])
+                         if re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+                         == route["guideAnchor"]]
+                self.assertEqual(len(found), 1, route)
+                blocks = re.findall(r"^```python\n(.*?)^```", found[0], flags=re.M | re.S)
+                self.assertTrue(blocks, "The installed route must reach actual authoring code")
+                for index, block in enumerate(blocks):
+                    compile(block, str(guide) + ":" + str(index), "exec")
+            result = subprocess.run([*cli, "--query", "hinge"], cwd=root, env=env,
+                                    text=True, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual({row["id"] for row in json.loads(result.stdout)["matches"]},
+                             {"mating-parts", "native-motion"})
+            self.assertEqual(before, sorted(str(path.relative_to(root)) for path in root.rglob("*")))
 
 
 if __name__ == "__main__":
