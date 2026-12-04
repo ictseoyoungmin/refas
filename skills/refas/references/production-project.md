@@ -153,6 +153,8 @@ Construction meshes remain in the delivered `.blend`; the GLB contains the evalu
 
 Each successful production revision retains the editable `.blend`, actual requested renders, script and machine-recorded metadata; delivery revisions also retain GLB. The runner verifies recorded file integrity and prevents a failed or stale run from silently replacing the current revision. Blender scripts execute as trusted local code; the runner is not a security sandbox.
 
+Worker scene reports have a 32 MiB read limit at publication and retained-view comparison; control/result JSON and external GLB JSON keep their 8 MiB limit. An oversized scene report rejects publication even if Blender already saved the model. The prior revision and failed-run evidence remain available for recovery.
+
 ```bash
 python3 scripts/produce.py verify --root PROJECT
 python3 scripts/produce.py restore --root PROJECT --revision REVISION_ID

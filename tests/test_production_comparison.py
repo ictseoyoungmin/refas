@@ -217,6 +217,21 @@ class ComparisonProjectTests(unittest.TestCase):
         for field in ("view.renderer.viewTransform", "scene.timing.fps", "scene.units.system"):
             self.refused(self.publish((field, None)), self.publish((field, None)))
 
+    def test_large_scene_reports_reach_read_only_comparison(self):
+        payload = "x" * project.MAX_MANIFEST_BYTES
+        a = self.publish(("scene.payload", payload))
+        b = self.publish(("scene.payload", payload))
+        for revision in (a, b):
+            scene = self.root / project.STATE_DIR / "revisions" / revision / "artifacts" / "scene.json"
+            self.assertGreater(scene.stat().st_size, project.MAX_MANIFEST_BYTES)
+            self.assertLess(scene.stat().st_size, project.MAX_SCENE_REPORT_BYTES)
+        before = project.inventory(self.root)
+        result = self.compare(a, b)
+        self.assertEqual((result["baselineRevision"], result["candidateRevision"], result["persisted"]),
+                         (a, b, False))
+        self.assertEqual(project.inventory(self.root), before)
+        self.assertFalse(self.temporary.exists())
+
     def test_worker_identity_concurrency_and_staleness(self):
         def forged(*args):
             elapsed = self.observe(*args)
