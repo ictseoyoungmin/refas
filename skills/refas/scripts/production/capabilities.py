@@ -19,7 +19,7 @@ ROUTES = (
      "connect-multiple-views-to-native-form-controls",
      "Authored cameras, matching full-frame image dimensions and top-left image coordinates. Choose a world plane for a section contour, or identify one physical landmark in at least two sufficiently separated views. Different frame aspects use separate supplied scenes."),
     ("direct-cage", "Shape a sparse native cage with curved fields, deliberate creases and real openings.",
-     "car body blockout controlled curvature silhouette hard surface industrial housing feature lines robot arm armor plate panel flat planar angular curved thin shell independent shroud facet crease corner sparse cage subdivision subsurf crease weights support loop aperture opening continuous curvature 차체 윤곽 블록아웃 직접 조형 기계 팔 특징선 장갑 패널 평면 각진 곡면 외피 독립 꺾임 모서리 네이티브 케이지 서브디 서브디비전 크리즈 지지 루프 개구부 연속 곡률",
+     "car body blockout controlled curvature silhouette hard surface industrial housing feature lines robot arm armor plate panel flat planar angular curved thin shell independent shroud facet crease corner sparse cage subdivision subsurf crease weights support loop aperture opening continuous curvature editable primary volume interior directly 차체 윤곽 블록아웃 직접 조형 기계 팔 특징선 장갑 패널 평면 각진 곡면 외피 독립 꺾임 모서리 네이티브 케이지 서브디 서브디비전 크리즈 지지 루프 개구부 연속 곡률",
      "Ordinary bpy recipe", "production-form.md", (),
      "The author chooses the spatial cage and feature positions. Subdivision changes the evaluated outline; crease weights do not infer source shape, guarantee continuity or establish shell clearance.",
      "shape-a-sparse-native-cage",
