@@ -346,42 +346,84 @@ Samples correspond by index, not arc length: align feature junctions on opposite
 profiles, or split the patch at a shoulder, fold or opening corner. Equal counts
 alone do not align those features.
 
-This complete example starts a rolled section and its adjoining leaf together:
+For a concave outline or an opening, place the corner junctions and split the
+surrounding face into four-sided regions. Choose each connector in three
+dimensions; shrinking the whole outline toward its average point can make
+those regions cross. The following complete example authors one asymmetric
+window surround. Its left face is flat, its right face rises across a shared
+fold to an explicitly bowed outer rail, and its six-sided mouth continues into
+a returned wall. The three rails are independently specified; their
+correspondence describes this one shape.
 
 ```python
 import bpy
 from surface_patch import sample_profile, build_surface
+from surface_mount import place_on_surface
 
 def line(a, b):
     return sample_profile([('LINEAR', (a, b))])
 
-a, b = (-.12, 0, 0), (.12, 0, 0)
-c, d = (-.14, .04, .03), (.14, .04, .03)
-e, f = (-.18, .10, .018), (.18, .10, .018)
-edges = {
-    'root': line(a, b), 'turn': line(c, d), 'free': line(e, f),
-    'roll-left': sample_profile([
-        ('BEZIER', (a, (-.12, .02, 0), (-.14, .02, .03), c))], divisions=[4]),
-    'roll-right': sample_profile([
-        ('BEZIER', (b, (.12, .02, 0), (.14, .02, .03), d))], divisions=[4]),
-    'leaf-left': line(c, e), 'leaf-right': line(d, f),
-}
-surface = build_surface('Turned panel', boundaries=edges, patches={
-    'roll': (('root', False), ('roll-right', False),
-             ('turn', False), ('roll-left', False)),
-    'leaf': (('turn', False), ('leaf-right', False),
-             ('free', False), ('leaf-left', False)),
-})
-shell = surface.modifiers.new('Thickness', 'SOLIDIFY')
-shell.thickness, shell.offset = .002, -1
+outer = [(-.58,-.38,0), (0,-.42,0), (.62,-.36,.248),
+         (.60,.40,.24), (0,.44,0), (-.62,.36,0)]
+mouth = [(-.28,-.16,0), (0,-.18,0), (.25,-.12,.10),
+         (.24,.18,.096), (0,.22,0), (-.30,.16,0)]
+throat = [(-.28,-.16,-.06), (0,-.18,-.06), (.25,-.12,.04),
+          (.24,.18,.036), (0,.22,-.06), (-.30,.16,-.06)]
+edges, patches = {}, {}
+for i in range(6):
+    j = (i + 1) % 6
+    edges[f'outer:{i}'] = line(outer[i], outer[j])
+    edges[f'mouth:{i}'] = line(mouth[i], mouth[j])
+    edges[f'throat:{i}'] = line(throat[i], throat[j])
+    edges[f'face:{i}'] = line(outer[i], mouth[i])
+    edges[f'depth:{i}'] = line(mouth[i], throat[i])
+# Only this outside span curves; the matching mouth and throat stay straight.
+edges['outer:2'] = sample_profile([('BEZIER',
+    (outer[2], (.72,-.12,.33), (.72,.18,.35), outer[3]))], divisions=[4])
+for rail, points in (('mouth', mouth), ('throat', throat)):
+    edges[f'{rail}:2'] = sample_profile([
+        ('LINEAR', (points[2], points[3]))], divisions=[4])
+for i in range(6):
+    j = (i + 1) % 6
+    patches[f'face:{i}'] = ((f'outer:{i}', False), (f'face:{j}', False),
+                           (f'mouth:{i}', False), (f'face:{i}', False))
+    patches[f'return:{i}'] = ((f'mouth:{i}', False), (f'depth:{j}', False),
+                             (f'throat:{i}', False), (f'depth:{i}', False))
+surround = build_surface('Folded window surround', boundaries=edges, patches=patches)
+wall = surround.modifiers.new('Material thickness', 'SOLIDIFY')
+wall.thickness, wall.offset = .008, -1
+wall.use_even_offset = False
+bevel = surround.modifiers.new('Small edge radius', 'BEVEL')
+bevel.width, bevel.segments = .0015, 2
+
+# A rigid foot has its own shape and one explicit contact plane.
+footprint = [(-.025,-.018,0), (.025,-.018,0),
+             (.025,.018,0), (-.025,.018,0)]
+vertices = footprint + [(x,y,.025) for x,y,z in footprint]
+faces = [(0,3,2,1), (4,5,6,7), (0,1,5,4),
+         (1,2,6,5), (2,3,7,6), (3,0,4,7)]
+mesh = bpy.data.meshes.new('Mounting foot')
+mesh.from_pydata(vertices, [], faces)
+mesh.update()
+foot = bpy.data.objects.new('Mounting foot', mesh)
+bpy.context.collection.objects.link(foot)
+place_on_surface(foot, surround,
+    ray_origin=(-.44,-.27,.25), ray_direction=(0,0,-1), tangent=(1,0,0),
+    contact_points=footprint, clearance=.0005, max_distance=.30, max_gap=.0008)
 ```
 
-The planar leaf is one quad. The adjoining roll has four quads along its curved section and shares the two turn vertices. Add samples along a straight boundary when an adjacent feature, deformation or mapping needs corresponding vertices.
+Each `mouth` edge belongs to both a face and a return wall; no face spans the
+aperture. The fold uses shared `face:1` and `face:4` edges. The return depth and
+material thickness are separate choices. Four quads express the bowed outside
+span while its mouth remains straight; the other planar fields stay sparse.
+The fold and this selected curvature need no Subdivision. Add samples or curved
+profiles where the observed surface turns continuously, retaining the same
+boundary samples on adjoining patches.
 
 The four boundaries determine the interior with Coons interpolation; their
 samples are not resampled, apart from Blender's native float32 mesh storage.
-The joined patches have one cage boundary at
-`turn`, not two separately generated edges. Boundary and patch vertex groups
+The joined patches have one cage boundary at each reused name, not two
+separately generated edges. Boundary and patch vertex groups
 support later ordinary mesh edits. Native Solidify, Bevel, Subdivision or Shape
 Keys can be added deliberately; no control objects, handler or rebuild are
 required to edit the saved mesh. Use a modest cage density and inspect the
@@ -390,7 +432,12 @@ all interior intersections or judge reference resemblance. Inspect a neutral or
 reflective material for unintended folds and reflection breaks, distinguishing
 intentional creases. If the generated interior is unsuitable, change the patch
 layout, section controls or construction; retain required shared boundaries and
-clearances. More samples do not fix incorrect curvature.
+clearances. More samples do not fix incorrect curvature. Inspect the mouth from
+an oblique view: the visible depth should come from its returned wall, and
+background should appear through the intended aperture. The foot is fitted
+rigidly to one named host rather than moving its vertices onto whichever panel
+is nearest. After a host edit, fit it again or use the native binding below when
+the target topology remains compatible.
 
 For a window surround, define the opening and the surrounding frame's width,
 depth and inward return together. A pillar has a section between different
@@ -1115,9 +1162,20 @@ manufacturability from a game animation.
 
 Use meaningful part names and local coordinates. Before moving a panel or
 opening a service cover, identify its pivot, attached hardware and protected
-neighbors. Compare their geometry, transforms and materials after the edit;
+neighbors. Include its receiving edge, return walls and dependent mounts in the
+edit when the shared interface changes. Protect independent parts and explicit
+user requirements; freezing a support at its old location does not preserve its
+fit to a reshaped panel. Reuse the authored interface for continuous faces or
+deliberate mating clearances, then refit the affected attachments to their named
+supports. Compare their geometry, transforms and materials after the edit;
 counts alone will not reveal accidental motion. Keep before/after cameras and
 lighting fixed, then retain or restore the change based on actual output.
+
+When refitting a raised marking, move its contact layer while retaining the
+front-to-back offsets or fit the whole rigid part. Projecting both sides to one
+host height collapses its thickness and can leave overlapping opposite faces.
+Inspect the fitted ends and section, including the neighbouring part at a seam;
+a closed host can still intersect that neighbour.
 
 Separate ceramic or painted shells, exposed metal and rubber-like grips with
 plausible roughness and metal settings. Convert sRGB swatches before assigning

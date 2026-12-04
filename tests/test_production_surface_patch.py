@@ -354,7 +354,34 @@ assert data_ids() == before
 """)
 
     def test_rolled_panel_keeps_flat_leaf_sparse_and_shares_the_turn(self):
-        recipe = self.guide_recipe('Create surfaces from outlines and sections')
+        # Retain the prior geometry case independently of the current guide.
+        recipe = '''
+import bpy
+from surface_patch import sample_profile, build_surface
+
+def line(a, b):
+    return sample_profile([('LINEAR', (a, b))])
+
+a, b = (-.12, 0, 0), (.12, 0, 0)
+c, d = (-.14, .04, .03), (.14, .04, .03)
+e, f = (-.18, .10, .018), (.18, .10, .018)
+edges = {
+    'root': line(a, b), 'turn': line(c, d), 'free': line(e, f),
+    'roll-left': sample_profile([
+        ('BEZIER', (a, (-.12, .02, 0), (-.14, .02, .03), c))], divisions=[4]),
+    'roll-right': sample_profile([
+        ('BEZIER', (b, (.12, .02, 0), (.14, .02, .03), d))], divisions=[4]),
+    'leaf-left': line(c, e), 'leaf-right': line(d, f),
+}
+surface = build_surface('Turned panel', boundaries=edges, patches={
+    'roll': (('root', False), ('roll-right', False),
+             ('turn', False), ('roll-left', False)),
+    'leaf': (('turn', False), ('leaf-right', False),
+             ('free', False), ('leaf-left', False)),
+})
+shell = surface.modifiers.new('Thickness', 'SOLIDIFY')
+shell.thickness, shell.offset = .002, -1
+'''
         self.probe(recipe + """
 surface.data.calc_loop_triangles()
 patches = surface.data.attributes['refas_patch'].data
@@ -363,6 +390,56 @@ assert len(leaf) == 2 and len(surface.data.polygons) == 5
 turn = set(group(surface, 'boundary:turn'))
 assert len(turn) == 2
 assert set(group(surface, 'patch:roll')) & set(group(surface, 'patch:leaf')) == turn
+""")
+
+    def test_opening_guide_shares_returns_and_keeps_a_seated_mount_after_reopen(self):
+        self.probe(self.guide_recipe('Create surfaces from outlines and sections') + """
+from mathutils import Vector
+
+def observe():
+    surround = bpy.data.objects['Folded window surround']
+    foot = bpy.data.objects['Mounting foot']
+    bm = bmesh.new(); bm.from_mesh(surround.data); bm.verts.ensure_lookup_table()
+    for stem in ('mouth', 'face'):
+        for i in range(6):
+            selected = set(group(surround, 'boundary:'+stem+':'+str(i)))
+            shared = [e for e in bm.edges if {v.index for v in e.verts} <= selected]
+            assert len(shared) == len(selected)-1
+            assert all(e.is_manifold and e.is_contiguous for e in shared)
+            if stem == 'face' and i in (1,4):
+                assert all(e.calc_face_angle() > .2 for e in shared)
+    bm.free()
+    a, b = Vector(outer[2]), Vector(outer[3])
+    curve = [surround.data.vertices[i].co for i in group(surround,'boundary:outer:2')]
+    assert max((p-a).cross(b-a).length/(b-a).length for p in curve) > .01
+    bpy.context.view_layer.update()
+    evaluated = surround.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    for x,y in ((0,0),(-.15,0),(.12,0),(.05,.10)):
+        assert not evaluated.ray_cast(Vector((x,y,.5)),Vector((0,0,-1)),distance=1)[0]
+    hit, point, normal, index = evaluated.ray_cast(Vector((-.15,0,-.025)),Vector((0,-1,0)),distance=.4)
+    assert hit and -.19 < point.y < -.14
+    assert .0005-1e-8 <= min((foot.matrix_world@v.co).z for v in foot.data.vertices) <= .0008+1e-8
+    final = evaluated.to_mesh(); bm = bmesh.new(); bm.from_mesh(final)
+    assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+    assert bm.calc_volume(signed=True) > 0
+    bm.free(); evaluated.to_mesh_clear()
+    return surround
+
+surround = observe()
+connectivity = [tuple(p.vertices) for p in surround.data.polygons]
+coordinates = [tuple(v.co) for v in surround.data.vertices]
+stack = [(m.name,m.type) for m in surround.modifiers]
+selected = group(surround,'boundary:mouth:5')
+bpy.ops.wm.save_as_mainfile(filepath='opening.blend')
+bpy.ops.wm.open_mainfile(filepath='opening.blend',load_ui=False,use_scripts=False)
+surround = observe()
+for index in selected:
+    surround.data.vertices[index].co.x -= .018
+surround.data.update()
+observe()
+assert [tuple(p.vertices) for p in surround.data.polygons] == connectivity
+assert [(m.name,m.type) for m in surround.modifiers] == stack
+assert all(tuple(v.co)==coordinates[v.index] for v in surround.data.vertices if v.index not in selected)
 """)
 
     def test_section_guide_retains_broad_plane_break_and_local_curve_with_independent_wall(self):

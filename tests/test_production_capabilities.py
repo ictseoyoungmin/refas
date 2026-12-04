@@ -58,6 +58,14 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn("compatible topology", rows[0]["prerequisites"])
             self.assertIn("global collision", rows[0]["limitations"])
 
+    def test_concave_opening_tasks_find_shared_boundary_construction(self):
+        for query in ("concave opening", "shared opening rim", "notch return",
+                      "오목 개구부", "오목한 패널", "개구부 반환벽"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["surface-patch"])
+            self.assertEqual(rows[0]["guideAnchor"], "create-surfaces-from-outlines-and-sections")
+            self.assertIn("surface_patch.build_surface", [call["name"] for call in rows[0]["callables"]])
+
     def test_guides_point_to_real_sections_and_keep_file_paths(self):
         for row in search()["matches"]:
             guide = SKILL / row["guide"]

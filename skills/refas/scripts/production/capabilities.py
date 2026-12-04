@@ -37,7 +37,7 @@ ROUTES = (
      "spend-edges-where-the-surface-changes",
      "An identified planar region, a known delivery use and a decision about which perimeter and internal data to preserve."),
     ("surface-patch", "Create native surfaces from explicit outlines and sections with shared boundary vertices.",
-     "create build initial surface patch profile section coons linear bezier boundary shape car body armor plate panel flat planar angular curved thin shell independent shroud facet crease corner 차체 윤곽 생성 제작 초기 면 단면 경계 직선 곡선 장갑 패널 평면 각진 곡면 외피 독립 꺾임 모서리",
+     "create build initial surface patch profile section coons linear bezier boundary shape car body armor plate panel flat planar angular curved thin shell independent shroud facet crease corner concave notch opening aperture shared rim return 차체 윤곽 생성 제작 초기 면 단면 경계 직선 곡선 장갑 패널 평면 각진 곡면 외피 독립 꺾임 모서리 오목 오목한 개구부 반환벽",
      "Blender Python", "production-assemblies.md",
      ("surface_patch.sample_profile", "surface_patch.build_surface"),
      "Four corresponding boundaries per patch; explicit straight/Bezier intent and shared cage vertices, not automatic reference interpretation, G1 continuity or collision-free surfaces.",
