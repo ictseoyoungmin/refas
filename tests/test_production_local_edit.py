@@ -78,6 +78,16 @@ def finish(obj):
     obj.modifiers.active=bevel
     return solid,bevel,normal
 
+def subdivide(obj):
+    modifier=obj.modifiers.new('Curved field','SUBSURF')
+    modifier.levels=modifier.render_levels=2;modifier.quality=4
+    modifier.boundary_smooth='PRESERVE_CORNERS';modifier.uv_smooth='PRESERVE_BOUNDARIES'
+    modifier.show_on_cage=True;modifier.show_only_control_edges=True
+    for name,domain in (('crease_edge','EDGE'),('crease_vert','POINT')):
+        attr=obj.data.attributes.new(name=name,type='FLOAT',domain=domain)
+        for i,item in enumerate(attr.data):item.value=.65 if i%7==0 else 0
+    return modifier
+
 def world(obj):
     matrix=tuple(tuple(r) for r in obj.matrix_world)
     return [tuple(math.fsum((matrix[i][3],*(matrix[i][j]*v.co[j] for j in range(3)))) for i in range(3))
@@ -215,6 +225,35 @@ assert report['maxDisplacement']==0 and report['iterations']==[0,0,0]
 assert state(obj)==original
 ''')
 
+    def test_subdivision_joint_edit_preserves_native_cage_and_changes_evaluated_surface(self):
+        self.probe('''
+obj=grid();subdivide(obj);finish(obj);target=obstacle()
+for name in ('Paint','Inset'):obj.data.materials.append(bpy.data.materials.new(name))
+for face in obj.data.polygons:face.material_index=face.index%2;face.use_smooth=True
+uv=obj.data.uv_layers.new(name='ExistingUV')
+for loop in obj.data.loops:uv.data[loop.index].uv=(loop.index*.001,loop.vertex_index*.002)
+obj.data.edges[4].use_seam=True;obj.vertex_groups['Region'].lock_weight=True
+obj.select_set(True);target.select_set(True);bpy.context.view_layer.objects.active=target
+before=state(obj);metadata=data_state(obj,False);other=state(target)
+original=[tuple(v.co) for v in obj.data.vertices];requested=targets(obj)
+distance=math.dist(*requested.values())
+report=edit_region(obj,**arguments(obj),
+    distances=[dict(name='Cage landmarks',vertices=(56,112),min=distance-1e-6,max=distance+1e-6)],
+    obstacles=[dict(name='Cage ray origins',object=target,vertices=[56,112],direction=(0,0,-1),min=.09,max=.15)])
+after=state(obj);selected={v.index for v in obj.data.vertices if v.groups}
+assert report['regionVertices']==121 and report['handleCount']==2
+assert max(math.dist(world(obj)[i],p) for i,p in requested.items())<1e-7
+assert report['maxHandleError']<1e-7 and report['outsideCageChange']==0
+assert all(tuple(v.co)==original[v.index] for v in obj.data.vertices if v.index not in selected)
+assert sum(tuple(obj.data.vertices[i].co)!=original[i] for i in selected-set(requested))>20
+assert data_state(obj,False)==metadata and state(target)==other
+assert after[1]==before[1] and after[3:]==before[3:]
+assert len(after[2][0])>2*len(original) and after[2][1]==before[2][1] and after[2][0]!=before[2][0]
+assert abs(report['observations'][0]['actual']-distance)<1e-7
+for observation in report['observations'][1:]:
+    assert abs(observation['actual']-(requested[observation['vertex']][2]-.1))<1e-7
+''')
+
     def test_finite_pair_shell_and_first_hit_obstacle_constraints_and_rollback(self):
         self.probe('''
 obj=grid();target=obstacle();solid,bevel,normal=finish(obj)
@@ -246,20 +285,69 @@ finally:local_edit._evaluate=original
     def test_optional_finishes_and_disabled_suffixes_preserve_native_state(self):
         self.probe('''
 for index,kinds in enumerate((('BEVEL',),('WEIGHTED_NORMAL',),('BEVEL','WEIGHTED_NORMAL'),
-                             ('SOLIDIFY','BEVEL'),('SOLIDIFY','WEIGHTED_NORMAL'))):
-    obj=grid('Variant'+str(index));finish(obj)
+                             ('SOLIDIFY','BEVEL'),('SOLIDIFY','WEIGHTED_NORMAL'),
+                             ('SUBSURF',),('SUBSURF','BEVEL'),('SUBSURF','WEIGHTED_NORMAL'),
+                             ('SUBSURF','BEVEL','WEIGHTED_NORMAL'),('SUBSURF','SOLIDIFY'),
+                             ('SUBSURF','SOLIDIFY','BEVEL'),('SUBSURF','SOLIDIFY','WEIGHTED_NORMAL'))):
+    obj=grid('Variant'+str(index))
+    if 'SUBSURF' in kinds:subdivide(obj)
+    finish(obj)
     for modifier in list(obj.modifiers):
         if modifier.type not in kinds:obj.modifiers.remove(modifier)
     for modifier in obj.modifiers:
         if modifier.type=='WEIGHTED_NORMAL':modifier.show_viewport=modifier.show_render=False
     before=state(obj);metadata=data_state(obj,False);requested=targets(obj)
-    shell=[dict(name='Prefix',vertex=56,min=.0029,max=.0031)] if 'SOLIDIFY' in kinds else []
+    shell=[dict(name='Prefix',vertex=56,min=.0029,max=.0031)] if 'SOLIDIFY' in kinds and 'SUBSURF' not in kinds else []
     report=edit_region(obj,**arguments(obj),shell_pairs=shell)
     after=state(obj)
     assert report['maxHandleError']<1e-7 and report['outsideCageChange']==0
     assert max(math.dist(world(obj)[i],p) for i,p in requested.items())<1e-7
     assert after[1]==before[1] and after[3:]==before[3:] and data_state(obj,False)==metadata
-    if not shell:reject(obj,'require the supported Solidify',shell_pairs=[dict(name='Missing',vertex=56,min=0,max=.01)])
+    if not shell:
+        reject(obj,'unsupported with Subdivision' if 'SUBSURF' in kinds else 'require the supported Solidify',
+               shell_pairs=[dict(name='Missing',vertex=56,min=0,max=.01)])
+''')
+
+    def test_invalid_subdivision_settings_stacks_and_shell_pairs_do_not_mutate(self):
+        self.probe('''
+obj=grid();sub=subdivide(obj);solid,bevel,normal=finish(obj)
+for key,value in (('subdivision_type','SIMPLE'),('levels',0),('render_levels',1)):
+    old=getattr(sub,key);setattr(sub,key,value);reject(obj,'enabled Catmull-Clark');setattr(sub,key,old)
+sub.levels=sub.render_levels=0;reject(obj,'positive');sub.levels=sub.render_levels=2
+sub.show_render=False;reject(obj,'viewport/render');sub.show_render=True
+sub.show_viewport=sub.show_render=False;reject(obj,'enabled Catmull-Clark')
+sub.show_viewport=sub.show_render=True
+solid.use_rim=False;reject(obj,'enabled plain EXTRUDE');solid.use_rim=True
+prefix=local_edit._shell_points;solver=local_edit._solve
+def unexpected(*args):raise AssertionError('Subdivision shell pairs reached evaluation or coordinate solve')
+local_edit._shell_points=local_edit._solve=unexpected
+try:
+    reject(obj,'unsupported with Subdivision',shell_pairs=(dict(name='Invalid pairing',vertex=56,min=0,max=.1) for _ in range(1)))
+finally:local_edit._shell_points=prefix;local_edit._solve=solver
+for index,kinds in enumerate((('SUBSURF','SUBSURF'),('BEVEL','SUBSURF'),
+                             ('SUBSURF','BEVEL','SOLIDIFY'),('SUBSURF','WEIGHTED_NORMAL','BEVEL'))):
+    obj=grid('Invalid subdivision'+str(index))
+    for kind in kinds:obj.modifiers.new(kind,kind)
+    reject(obj,'order without duplicates')
+''')
+
+    def test_subdivision_late_failure_and_movement_bound_restore_native_state(self):
+        self.probe('''
+obj=grid();subdivide(obj);finish(obj)
+before=state(obj);coordinates=[tuple(v.co) for v in obj.data.vertices]
+reject(obj,'movement bound',max_displacement=.001)
+postcheck=local_edit._postcheck
+def late_failure(*args):
+    assert [tuple(v.co) for v in obj.data.vertices]!=coordinates
+    assert obj.modifiers[0].show_viewport and obj.modifiers[0].show_render
+    raise RuntimeError('forced late Subdivision failure')
+local_edit._postcheck=late_failure
+try:
+    try:edit_region(obj,**arguments(obj))
+    except RuntimeError as error:assert 'late Subdivision' in str(error)
+    else:raise AssertionError('late Subdivision failure ignored')
+finally:local_edit._postcheck=postcheck
+assert state(obj)==before
 ''')
 
     def test_invalid_finish_order_visibility_and_shell_settings_are_rejected(self):
@@ -408,19 +496,28 @@ finally:local_edit._storage_precision=precision
 ''')
 
     def test_installed_native_reopen_second_edit_delivery_and_restore(self):
-        project = self.root / 'project'
+        self._native_continuation(False)
+
+    def test_installed_subdivision_reopen_second_edit_delivery_and_restore(self):
+        self._native_continuation(True)
+
+    def _native_continuation(self, subdivision):
+        project = self.root / ('project-subdivision' if subdivision else 'project')
         self.cli('init', '--root', project, '--name', 'bounded-local-edit')
         create = self.root / 'create.py'
-        create.write_text(SETUP + '''
-obj=grid();finish(obj)
-edit_region(obj,**arguments(obj),shell_pairs=[dict(name='Prefix',vertex=56,min=.0029,max=.0031)])
+        create.write_text(SETUP + '\nuse_subdivision=' + repr(subdivision) + '''
+obj=grid()
+if use_subdivision:subdivide(obj)
+finish(obj)
+edit_region(obj,**arguments(obj),shell_pairs=[] if use_subdivision else [dict(name='Prefix',vertex=56,min=.0029,max=.0031)])
 neighbor=grid('Neighbor');neighbor.location.x=2
 ''')
         flags = ['--root', project, '--outputs', 'native', '--views', '', '--blender', BLENDER]
         initial = self.cli('run', *flags, '--script', create, '--intent', 'jointly edit two curved surface landmarks')
         original_bytes = Path(initial['outputs']['blend']).read_bytes()
         edit = self.root / 'edit.py'
-        edit.write_text('''import bpy,math
+        edit.write_text('use_subdivision=' + repr(subdivision) + '''
+import bpy,math
 from local_edit import edit_region
 obj=bpy.data.objects['Patch'];before=[tuple(v.co) for v in obj.data.vertices]
 targets={56:tuple(obj.matrix_world@obj.data.vertices[56].co),112:tuple(obj.matrix_world@obj.data.vertices[112].co)}
@@ -428,12 +525,16 @@ targets[56]=(targets[56][0],targets[56][1],targets[56][2]-.002)
 targets[112]=(targets[112][0]+.001,targets[112][1],targets[112][2])
 modifiers=list(obj.modifiers)
 report=edit_region(obj,region='Region',handles=targets,max_displacement=.01,
-    shell_pairs=[dict(name='Reopened prefix',vertex=56,min=.0029,max=.0031)])
+    shell_pairs=[] if use_subdivision else [dict(name='Reopened prefix',vertex=56,min=.0029,max=.0031)])
 assert report['maxHandleError']<1e-6 and report['outsideCageChange']==0
 assert len(obj.data.vertices)==169 and list(obj.modifiers)==modifiers
-assert [m.type for m in modifiers]==['SOLIDIFY','BEVEL','WEIGHTED_NORMAL']
-assert abs(modifiers[1].width-.0005)<1e-9 and modifiers[1].segments==2
-assert modifiers[2].keep_sharp and modifiers[2].weight==30
+assert [m.type for m in modifiers]==(['SUBSURF'] if use_subdivision else [])+['SOLIDIFY','BEVEL','WEIGHTED_NORMAL']
+assert abs(modifiers[-2].width-.0005)<1e-9 and modifiers[-2].segments==2
+assert modifiers[-1].keep_sharp and modifiers[-1].weight==30
+if use_subdivision:
+    assert modifiers[0].levels==modifiers[0].render_levels==2
+    for name in ('crease_edge','crease_vert'):
+        assert all(abs(item.value-(.65 if i%7==0 else 0))<1e-7 for i,item in enumerate(obj.data.attributes[name].data))
 # Ordinary native mesh edit remains possible without constructing helper controls.
 obj.data.vertices[84].co.z+=.0001
 obj.data.update()
@@ -441,7 +542,7 @@ obj.data.update()
         revised = self.cli('run', *flags, '--script', edit, '--intent', 'change the reopened shape with a new two-point request',
                            '--protect-object', 'Neighbor')
         delivered = self.cli('deliver', '--root', project, '--views', '', '--blender', BLENDER)
-        self.probe('''
+        self.probe('use_subdivision=' + repr(subdivision) + '''
 for path,native_file in ''' + repr([(revised['outputs']['blend'], True), (delivered['outputs']['glb'], False)]) + ''':
     if native_file:bpy.ops.wm.open_mainfile(filepath=path,load_ui=False,use_scripts=False)
     else:
@@ -449,7 +550,11 @@ for path,native_file in ''' + repr([(revised['outputs']['blend'], True), (delive
     obj=bpy.data.objects['Patch']
     if native_file:
         assert len(obj.data.vertices)==169 and obj.vertex_groups.get('Region')
-        assert [m.type for m in obj.modifiers]==['SOLIDIFY','BEVEL','WEIGHTED_NORMAL']
+        assert [m.type for m in obj.modifiers]==(['SUBSURF'] if use_subdivision else [])+['SOLIDIFY','BEVEL','WEIGHTED_NORMAL']
+        if use_subdivision:
+            assert obj.modifiers[0].levels==obj.modifiers[0].render_levels==2
+            for name in ('crease_edge','crease_vert'):
+                assert all(abs(item.value-(.65 if i%7==0 else 0))<1e-7 for i,item in enumerate(obj.data.attributes[name].data))
     else:assert not obj.modifiers and len(obj.data.vertices)>169
     assert sorted(o.name for o in bpy.context.scene.objects)==['Neighbor','Patch']
 ''')

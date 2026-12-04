@@ -162,6 +162,11 @@ controls.add([vertex(row,column) for row in (2,3) for column in (4,5)],
              1.0, 'REPLACE')
 ```
 
+After assigning vertex-group data, retrieve crease attributes again by name
+before later writes. A held Blender attribute reference can resolve to another
+data layer after custom-data changes. This example finishes its crease writes
+before assigning the group and does not reuse those references afterward.
+
 Inspect the evaluated shape: the wide flat leaf, the abrupt shared rail and
 the curved field should remain distinct, and a ray through the opening should
 reach the other side. Subdivision can shrink or round the cage outline;
@@ -190,6 +195,14 @@ for point in panel.data.vertices:
         point.co.z += .035
 panel.data.update()
 ```
+
+When several controls need different displacements and the intervening vertices
+should move with them, use the [joint local edit](production-assemblies.md#edit-several-local-targets-with-a-fixed-surrounding-cage)
+on the saved cage. It retains this Subdivision/Solidify stack and selected
+creases; choose a region that leaves the intended crease, rim and attachments
+outside it. Targets address basis vertices, not points on the evaluated skin.
+Subdivision can move that skin beyond the edited region, so inspect the broad
+field and its neighbouring boundaries after the edit.
 
 Choose a different cage layout when the next part has different face regions,
 returns or openings. Section surfaces, boundary patches, sculpting and ordinary

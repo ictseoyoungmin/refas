@@ -173,6 +173,18 @@ class CapabilityTests(unittest.TestCase):
             self.assertEqual(route["guideAnchor"], "shape-a-sparse-native-cage")
             self.assertIn("Subdivision changes", route["limitations"])
 
+    def test_subdivision_edits_find_joint_basis_controls_and_limits(self):
+        for query in ("subdivision edit", "cage handles", "서브디 편집", "케이지 핸들"):
+            rows = {row["id"]: row for row in search(query=query)["matches"]}
+            self.assertIn("local-edit", rows, query)
+            route = rows["local-edit"]
+            self.assertEqual(route["callables"][0]["authoringImport"],
+                             "from local_edit import edit_region")
+            self.assertIn("not evaluated skin", route["limitations"])
+            self.assertIn("Shell pairs require no Subdivision", route["limitations"])
+            self.assertEqual(route["guideAnchor"],
+                             "edit-several-local-targets-with-a-fixed-surrounding-cage")
+
     def test_copied_cli_reads_current_signature_without_site_packages(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

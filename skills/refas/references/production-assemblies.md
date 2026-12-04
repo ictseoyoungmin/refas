@@ -771,13 +771,39 @@ Size bounds measure declared cage vertex pairs. Shell-pair bounds measure the
 distance between verified corresponding sides of one supported simple Solidify
 at the selected source vertices. They measure the **Solidify prefix**, before
 Bevel and Weighted Normal; they are not final finish thickness, normal thickness
-or a global minimum wall guarantee. The source may have optional supported plain
-Solidify, optional Bevel, then optional Weighted Normal, each at most once and
-in that order. Finishes retain their identities, settings and matching
-viewport/render visibility; shell-pair observations temporarily exclude them
-and restore their visibility even on failure. Solidify must remain enabled.
-Shape keys, shared mesh data, animation, parent/constraint dependencies,
-Subdivision and other modifier stacks are outside this operation.
+or a global minimum wall guarantee. The source may have optional Subdivision,
+supported plain Solidify, Bevel, then Weighted Normal, each at most once and in
+that order. Modifiers retain their identities, settings and matching
+viewport/render visibility. Subdivision must be enabled Catmull-Clark with
+equal positive viewport/render levels; Solidify must remain enabled.
+Shape keys, shared mesh data, animation, parent/constraint dependencies and
+other modifier stacks are outside this operation.
+
+For the saved `Folded panel` from the [native cage example](production-form.md#shape-a-sparse-native-cage),
+this edit gives two interior controls different targets and solves the six
+remaining region vertices together, leaving the rim and crease cage fixed:
+
+```python
+import bpy
+from mathutils import Vector
+from local_edit import edit_region
+
+panel = bpy.data.objects['Folded panel']
+region = [row * 7 + column for row in (1, 2, 3, 4) for column in (4, 5)]
+targets = {i: panel.matrix_world @ panel.data.vertices[i].co + Vector(delta)
+           for i, delta in ((18, (0, 0, .03)), (26, (0, .012, .015)))}
+result = edit_region(panel, region=region, handles=targets,
+                     max_displacement=.05, tolerance=.00005)
+```
+
+With Subdivision, indices, targets, distance pairs and ray origins still refer
+to the **basis cage**. The evaluated skin need not pass through a target and
+can move outside the cage region. Inspect its actual form, opening and adjacent
+parts; a projected surface landmark is not automatically a cage-handle target.
+Nonempty `shell_pairs` are rejected with Subdivision because original-vertex
+pairing no longer describes the subdivided shell. Without Subdivision, the
+verified Solidify-prefix observations above remain available: they temporarily
+exclude later finishes and restore their visibility even on failure.
 
 If a bound, target, numerical solve or supported-state check fails, the call
 raises `ValueError` and retains its input coordinates and native data. A conflict
