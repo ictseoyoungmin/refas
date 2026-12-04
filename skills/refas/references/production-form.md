@@ -198,11 +198,13 @@ or `INTERSECT` to retain their overlap. Blender's native Exact Boolean stays
 editable. The target cage, object identity, parent and existing layers survive;
 the evaluated topology can change.
 
-Construct an opening's empty volume from outside the outermost evaluated
-material spanning its mouth through the intended tunnel or cavity depth.
+Construct an opening's empty volume from outside the outermost material at
+the Boolean's insertion point through the intended tunnel or cavity depth.
 Derive the host mouth, rim and tunnel from one aperture boundary. A cutter
 starting at an independently placed rim can leave a solid cap ahead of it;
-include the host's actual outer extent along the cut direction. Give every
+include the evaluated modifier prefix's outer extent along the cut direction.
+Later bevels can shrink those bounds, so measuring the final stack can miss
+material that the Boolean actually receives. Give every
 later shell, support or trim crossing that empty volume a compatible opening,
 or shape it outside the aperture.
 
@@ -211,19 +213,40 @@ import bpy
 from mathutils import Vector
 from mesh_form import boolean_form
 
-# Synthetic through-opening along world Y; X/Z place its authored mouth.
+# New through-opening along world Y; X/Z place its authored mouth.
 # A blind pocket instead ends at its deliberately chosen interior floor.
-bpy.context.view_layer.update()
-evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
-ys = [(evaluated.matrix_world @ Vector(corner)).y for corner in evaluated.bound_box]
+if body.modifiers.get('Opening') is not None:
+    raise ValueError('Use an unused feature name; re-edit the existing cutter at its saved slot.')
+modifiers = list(body.modifiers)
+index = len(modifiers)
+while index and modifiers[index - 1].type in {'BEVEL', 'WEIGHTED_NORMAL', 'TRIANGULATE'}:
+    index -= 1
+before = modifiers[index].name if index < len(modifiers) else None
+visibility = [(m, m.show_viewport, m.show_render) for m in modifiers[index:]]
+try:
+    for modifier, _, _ in visibility:
+        modifier.show_viewport = modifier.show_render = False
+    bpy.context.view_layer.update()
+    evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    ys = [(evaluated.matrix_world @ Vector(corner)).y for corner in evaluated.bound_box]
+finally:
+    for modifier, viewport, render in visibility:
+        modifier.show_viewport, modifier.show_render = viewport, render
+    bpy.context.view_layer.update()
 front, back = min(ys), max(ys)
-margin = .02  # World units; extend beyond both evaluated outer faces.
+margin = .02  # World units; extend beyond both faces of the measured prefix.
 bpy.ops.mesh.primitive_cube_add(size=1, location=(1.15, (front + back) / 2, .15))
 cutter = bpy.context.object
 cutter.name = 'OpeningCutter'
 cutter.scale = (.45, back - front + 2 * margin, .35)
-boolean_form(body, 'Opening', operand=cutter, operation='DIFFERENCE')
+boolean_form(body, 'Opening', operand=cutter, operation='DIFFERENCE', before=before)
 ```
+
+This new-feature example measures the prefix before the trailing finish and
+passes that same insertion boundary explicitly; without a finish it appends.
+For a re-edit, keep the existing feature's owned cutter and saved slot. Measure
+the prefix before that Boolean, excluding it and every later modifier, then
+revise the retained cutter instead of rerunning this creation snippet.
 
 The operand becomes an enabled construction mesh with `hide_render=True`.
 It remains in the native scene and drives the Boolean; production framing and
