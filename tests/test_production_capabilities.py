@@ -17,7 +17,6 @@ from production.capabilities import search
 class CapabilityTests(unittest.TestCase):
     def test_short_tasks_find_existing_contracts(self):
         for query, expected in (("chipped paint", "uv-finish"), ("도장 마모", "uv-finish"),
-                                ("thickness", "thickness-field"), ("두께", "thickness-field"),
                                 ("create", "surface-patch"), ("loft", "section-surface"),
                                 ("surface binding", "surface-binding"), ("lattice", "native-lattice"),
                                 ("joint handles", "local-edit"), ("국소", "local-edit"),
@@ -29,6 +28,9 @@ class CapabilityTests(unittest.TestCase):
                                 ("underlap", "lapped-shells"), ("겹판", "lapped-shells"),
                                 ("wheel arch", "boundary-bridge")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
+        for query in ("thickness", "두께"):
+            self.assertEqual({row["id"] for row in search(query=query)["matches"]},
+                             {"thickness-field", "interface-edit"})
         self.assertEqual(search(query="unknown modeling tool")["matches"], [])
         hatch = search(query="seated cover")["matches"][0]
         self.assertEqual(hatch["id"], "seated-cover")
@@ -44,6 +46,17 @@ class CapabilityTests(unittest.TestCase):
                      {"query": "curve", "route_id": "native-curve"}):
             with self.assertRaises(ValueError):
                 search(**args)
+
+    def test_saved_pair_edit_is_discoverable_without_reconstruction(self):
+        for query in ("edit paired interface", "경계 함께 수정", "overlap edit", "겹침 수정"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["interface-edit"])
+            call = rows[0]["callables"][0]
+            self.assertEqual(call["authoringImport"], "from surface_patch import edit_lapped_shells")
+            for argument in ("sections", "lip", "clearance", "cover_thickness"):
+                self.assertIn(argument, call["signature"])
+            self.assertIn("compatible topology", rows[0]["prerequisites"])
+            self.assertIn("global collision", rows[0]["limitations"])
 
     def test_guides_point_to_real_sections_and_keep_file_paths(self):
         for row in search()["matches"]:

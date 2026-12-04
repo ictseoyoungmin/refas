@@ -2,6 +2,12 @@
 
 ## Current resumption point
 
+Unreleased development is tracked in [#504](https://github.com/ictseoyoungmin/refas/issues/504): a native edit of an existing compatible paired interface, with selected world-space boundary and dimension changes. The published baseline is `8d147952d78e042482ae668476337aefb4cb1ba0` (**2.3.2**). No new release or general source-fidelity acceptance follows from this implementation.
+
+A separate R-07 motorcycle experiment freezes that baseline's tools and detailed guides. Four fresh workers vary only the startup guide (2,014 versus 423 words) and access to one early side/front/top render event. Each receives the same source image, 30-minute cap and two successful authoring stages. Final outputs are reviewed after freezing; one trial per condition is diagnostic evidence, not a general performance estimate. The new interface edit is evaluated separately after those trials, so it cannot confound their comparison. Working assets and full protocol remain outside Git.
+
+## Published 2.3.2 and retained evidence
+
 The production source targets **2.3.2**. [Implementation #501](https://github.com/ictseoyoungmin/refas/issues/501) corrects reference-controlled initial form authoring, and [release #502](https://github.com/ictseoyoungmin/refas/issues/502) tracks exact-main publication and downloaded-package installation. Existing native projects need no migration. The original 2.2.1 / 2.3.0 / AnyMachine comparison and both 2.3.1 candidates remain frozen outside Git.
 
 The user rejected the final 2.3.1 armor housing for fundamental likeness and over-rounded surfaces. Its exact script repeated crowned sections across unlike parts and derived their exterior from a common carrier. Longitudinal interpolation was LINEAR and there was no Subdivision modifier; these did not cause the bulges. The prior discovery/guidance patch and successful package verification therefore do not establish visual improvement.

@@ -3,7 +3,7 @@
 Use this guide for segmented mechanisms, armor and manufactured parts with
 visible joints. Begin with the reference's complete assembly and proportions.
 
-Sections: scale and hierarchy; seated access covers; paired overlapping shells; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
+Sections: scale and hierarchy; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
 motion hierarchy; surface attachments; useful poses; delivered animation;
 local component revisions.
 
@@ -50,6 +50,46 @@ vary by station. The native meshes are independent after creation. Select
 on the seat to revise the interface. Keep the supporting member and any
 moving pivot on their own rigid links. Inspect the whole limb and an oblique
 close-up in motion before carrying the design to a repeated part.
+
+## Edit a saved paired interface
+
+When an existing cover edge needs to move, revise its receiving land and wall
+dimensions together. `edit_lapped_shells` reads the live meshes and saved
+`section:n` / `interface:*` groups of a compatible `build_lapped_shells` pair.
+It works after saving and reopening; there is no controller or rebuild step.
+For the three-station pair above, move only the middle station and revise its
+wall thicknesses, overlap and clearance:
+
+```python
+from surface_patch import edit_lapped_shells
+
+report = edit_lapped_shells(
+    cover, seat, sections=[1], lip=[(.5, .10, .11)],
+    cover_thickness=.03, seat_thickness=.03,
+    overlap=.09, clearance=.012,
+)
+```
+
+Supply lip positions and optional outward directions in world coordinates;
+all dimensions and `tolerance` are world distances. A dimension may be scalar
+or one value per selected station. Omitted values come from the current pair.
+The cover lip, its underside and the receiving underlip/underlap move together.
+Changing thickness or outward also adjusts that station's inner skin. Other
+exterior rails and unselected stations stay exact. Topology, mesh identity,
+materials, UVs, groups, parents and modifiers remain in place.
+
+This operation needs the original sparse strip correspondence and compatible
+station relationships. Native edits may reshape the exterior while preserving
+those relations. It does not pair arbitrary imported meshes or repair an
+inconsistent interface. Reflected/singular transforms, shared mesh data and
+shape keys are unsupported; ordinary parents and nonuniform positive transforms
+are supported. Invalid proposals leave both cages unchanged.
+
+Inspect the changed junction in the complete assembly and an oblique close-up.
+Dimensions apply to the basis cage at authored stations, before retained
+modifiers. The faces between stations and the finished surfaces still need
+inspection for clearance; a successful call does not prove global collision
+freedom or resemblance to the reference.
 
 ## Cut a seated cover from the housing
 

@@ -459,28 +459,15 @@ def _outward_winding(points, face, directions, width):
     return signs.pop()
 
 
-def _closed_strip(rails, directions, thickness, selections, cyclic):
-    """Build a closed sparse ribbon. The same cross-section belongs to both skins."""
-    count, width = len(directions), len(rails)
-    skin = [rail[i] for i in range(count) for rail in rails]
-    vertices = skin + [tuple(x-n*t for x, n in zip(rail[i], directions[i]))
-                       for i, t in enumerate(thickness) for rail in rails]
-    points = _mesh_precision(vertices)
-    size = len(skin)
-    inside = points[size:]
+def _strip_faces(count, width, cyclic):
+    """Index topology shared by paired-strip construction and native edits."""
+    size = count*width
     faces = []
-    orientation = None
     for s in range(count if cyclic else count-1):
         next_row = ((s+1) % count)*width
         for r in range(width-1):
             i = s*width+r
-            face = (i, i+1, next_row+r+1, next_row+r)
-            outside_winding = _outward_winding(points, face, directions, width)
-            if orientation is None:
-                orientation = outside_winding
-            if outside_winding != orientation or _outward_winding(inside, face, directions, width) != orientation:
-                raise ValueError('shell rails or inner skin reverse the outward direction')
-            faces.append(face)
+            faces.append((i, i+1, next_row+r+1, next_row+r))
     faces += [tuple(i+size for i in reversed(face)) for face in faces]
     if cyclic:
         # A ring has two boundary loops. Joining them would cap its aperture.
@@ -490,6 +477,26 @@ def _closed_strip(rails, directions, thickness, selections, cyclic):
                  *range(size-2, size-width-1, -1), *range(size-2*width, 0, -width)]]
     for rim in rims:
         faces.extend((b, a, a+size, b+size) for a, b in zip(rim, rim[1:]+rim[:1]))
+    return faces
+
+
+def _closed_strip(rails, directions, thickness, selections, cyclic):
+    """Build a closed sparse ribbon. The same cross-section belongs to both skins."""
+    count, width = len(directions), len(rails)
+    skin = [rail[i] for i in range(count) for rail in rails]
+    vertices = skin + [tuple(x-n*t for x, n in zip(rail[i], directions[i]))
+                       for i, t in enumerate(thickness) for rail in rails]
+    points = _mesh_precision(vertices)
+    size = len(skin)
+    inside = points[size:]
+    faces = _strip_faces(count, width, cyclic)
+    orientation = None
+    for face in faces[:(count if cyclic else count-1)*(width-1)]:
+        outside_winding = _outward_winding(points, face, directions, width)
+        if orientation is None:
+            orientation = outside_winding
+        if outside_winding != orientation or _outward_winding(inside, face, directions, width) != orientation:
+            raise ValueError('shell rails or inner skin reverse the outward direction')
     if not orientation:
         faces = [face[::-1] for face in faces]
     for face in faces:
@@ -579,3 +586,328 @@ def build_lapped_shells(cover_name, seat_name, *, lip, cover_rails, seat_rails,
         bpy.data.meshes.remove(mesh)
         raise
     return first, second
+
+
+def _difference(a, b):
+    return tuple(x-y for x, y in zip(a, b))
+
+
+def _dot3(a, b):
+    return math.fsum(x*y for x, y in zip(a, b))
+
+
+def _cross3(a, b):
+    return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+
+
+def _linear3(matrix, point):
+    return tuple(_dot3(row[:3], point) for row in matrix[:3])
+
+
+def _world3(matrix, point):
+    return tuple(math.fsum((v, matrix[k][3])) for k, v in enumerate(_linear3(matrix, point)))
+
+
+def _cycle(face):
+    return min(face[i:]+face[:i] for i in range(len(face)))
+
+
+def _interface_part(obj, role):
+    import bpy
+    if (not isinstance(obj, bpy.types.Object) or obj.type != 'MESH'
+            or obj.name not in bpy.context.scene.objects or obj.mode != 'OBJECT'
+            or bpy.context.mode != 'OBJECT' or not obj.is_editable or not obj.data.is_editable):
+        raise ValueError('interface editing needs editable scene meshes in object mode')
+    if obj.data.users != 1 or obj.data.shape_keys is not None:
+        raise ValueError('interface editing needs single-user mesh data without shape keys')
+    matrix = tuple(tuple(row) for row in obj.matrix_world)
+    if any(not math.isfinite(v) for row in matrix for v in row) or matrix[3] != (0., 0., 0., 1.):
+        raise ValueError('interface world transforms must be finite and affine')
+    a, b, c = (row[:3] for row in matrix[:3])
+    columns = (_cross3(b, c), _cross3(c, a), _cross3(a, b))
+    determinant = _dot3(a, columns[0])
+    if not math.isfinite(determinant) or determinant <= 0:
+        raise ValueError('interface editing requires invertible, non-reflected world transforms')
+    inverse = tuple(tuple(column[i]/determinant for column in columns) for i in range(3))
+    if any(not math.isfinite(v) for row in inverse for v in row):
+        raise ValueError('interface inverse exceeds the numeric range')
+    original = [tuple(v.co) for v in obj.data.vertices]
+    points = [_world3(matrix, p) for p in original]
+    if any(not math.isfinite(v) for p in points for v in p):
+        raise ValueError('interface cage coordinates must be finite')
+    groups = {g.name: {v.index for v in obj.data.vertices
+                      if any(w.group == g.index and w.weight > 0 for w in v.groups)}
+              for g in obj.vertex_groups if g.name.startswith(('section:', 'interface:'))}
+    names = {name for name in groups if name.startswith('section:')}
+    count = len(names)
+    if count < 2 or names != {f'section:{i}' for i in range(count)}:
+        raise ValueError('interface editing needs the saved paired-strip section groups')
+    width, remainder = divmod(len(original), 2*count)
+    if remainder or width < (2 if role == 'cover' else 3):
+        raise ValueError('paired-strip vertex layout has changed')
+    size = count*width
+    for s in range(count):
+        expected = {layer+s*width+r for layer in (0, size) for r in range(width)}
+        if groups[f'section:{s}'] != expected:
+            raise ValueError('paired-strip section correspondence has changed')
+    selected = ({'interface:lip': (width-1, 0), 'interface:underside': (width-1, size)}
+                if role == 'cover' else {'interface:underlap': (0, 0), 'interface:underlip': (1, 0)})
+    for name, (rail, layer) in selected.items():
+        if groups.get(name) != {layer+s*width+rail for s in range(count)}:
+            raise ValueError('paired-strip interface correspondence has changed')
+    actual = {_cycle(tuple(face.vertices)) for face in obj.data.polygons}
+    cyclic = None
+    for closed in (False, True):
+        if closed and count < 3:
+            continue
+        faces = _strip_faces(count, width, closed)
+        if (len(actual) == len(obj.data.polygons) == len(faces)
+                and actual in ({_cycle(f) for f in faces}, {_cycle(f[::-1]) for f in faces})):
+            cyclic = closed
+            break
+    if cyclic is None:
+        raise ValueError('paired-strip topology or winding has changed')
+    return dict(obj=obj, matrix=matrix, inverse=inverse, original=original, points=points,
+                count=count, width=width, size=size, cyclic=cyclic)
+
+
+def _interface_dimensions(cover, seat, tolerance):
+    directions, top, bottom, laps, gaps = [], [], [], [], []
+    for s in range(cover['count']):
+        ci, si = s*cover['width']+cover['width']-1, s*seat['width']+1
+        p, q = cover['points'][ci], cover['points'][ci-1]
+        underside = cover['points'][ci+cover['size']]
+        receiving, land = seat['points'][si], seat['points'][si-1]
+        vector = _difference(p, underside)
+        thickness = math.hypot(*vector)
+        if thickness <= 0 or not math.isfinite(thickness):
+            raise ValueError('cover thickness direction is undefined')
+        normal = tuple(v/thickness for v in vector)
+        back = seat['points'][si+seat['size']]
+        seat_thickness = _dot3(_difference(receiving, back), normal)
+        gap = _dot3(_difference(underside, receiving), normal)
+        span = _difference(q, p)
+        span_length = math.hypot(*span)
+        if span_length == 0:
+            raise ValueError('cover last span is collapsed')
+        along = tuple(v/span_length for v in span)
+        overlap = _dot3(_difference(land, receiving), along)
+        if seat_thickness <= 0 or gap < -tolerance or not 0 < overlap < span_length:
+            raise ValueError('current interface has invalid thickness, clearance or overlap')
+        directions.append(normal)
+        top.append(thickness)
+        bottom.append(seat_thickness)
+        laps.append(overlap)
+        gaps.append(max(0., gap))
+    _check_interface(cover, seat, directions, top, bottom, laps, gaps, tolerance)
+    return directions, top, bottom, laps, gaps
+
+
+def _check_interface(cover, seat, directions, top, bottom, laps, gaps, tolerance):
+    """Check native station relationships and local quads, not global collisions."""
+    maximum = 0.
+    for part, thicknesses in ((cover, top), (seat, bottom)):
+        points, width, size = part['points'], part['width'], part['size']
+        for s, normal in enumerate(directions):
+            for r in range(width):
+                index = s*width+r
+                wanted = tuple(p-thicknesses[s]*n for p, n in zip(points[index], normal))
+                error = math.dist(wanted, points[index+size])
+                wall = _difference(points[index], points[index+size])
+                maximum = max(maximum, error, abs(_dot3(wall, normal)-thicknesses[s]),
+                              math.dist(wall, tuple(thicknesses[s]*n for n in normal)))
+        faces = _strip_faces(part['count'], width, part['cyclic'])
+        orientation = None
+        for face in faces[:(part['count'] if part['cyclic'] else part['count']-1)*(width-1)]:
+            outward = _outward_winding(points, face, directions, width)
+            if orientation is None:
+                orientation = outward
+            if outward != orientation or _outward_winding(points[size:], face, directions, width) != orientation:
+                raise ValueError('edited strip folds or reverses its outward direction')
+        if part.get('orientation', orientation) != orientation:
+            raise ValueError('interface edit would reverse the existing skin orientation')
+        part['orientation'] = orientation
+        for face in faces:
+            _quad_geometry(points, face)
+    for s, normal in enumerate(directions):
+        ci, si = s*cover['width']+cover['width']-1, s*seat['width']+1
+        p, q = cover['points'][ci], cover['points'][ci-1]
+        span = _difference(q, p)
+        length = math.hypot(*span)
+        if not 0 < laps[s] < length:
+            raise ValueError('overlap must fit inside the edited cover span')
+        base = tuple(x-(top[s]+gaps[s])*n for x, n in zip(p, normal))
+        land = tuple(x+v*laps[s]/length for x, v in zip(base, span))
+        maximum = max(maximum, math.dist(base, seat['points'][si]),
+                      math.dist(land, seat['points'][si-1]))
+        gap_vector = _difference(cover['points'][ci+cover['size']], seat['points'][si])
+        lap_vector = _difference(seat['points'][si-1], seat['points'][si])
+        along = tuple(v/length for v in span)
+        realized_gap = _dot3(gap_vector, normal)
+        maximum = max(maximum, abs(realized_gap-gaps[s]), abs(_dot3(lap_vector, along)-laps[s]),
+                      math.dist(gap_vector, tuple(gaps[s]*n for n in normal)),
+                      math.dist(lap_vector, tuple(laps[s]*v for v in along)))
+        if gaps[s] > 0 and realized_gap <= 0:
+            raise ValueError('positive clearance collapses at native mesh precision')
+    if not math.isfinite(maximum) or maximum > tolerance:
+        raise ValueError('paired strips do not satisfy their station dimensions within tolerance')
+    return maximum
+
+
+def _refresh_interface(cover, seat):
+    import bpy
+    cover.data.update()
+    seat.data.update()
+    bpy.context.view_layer.update()
+
+
+def edit_lapped_shells(cover, seat, *, lip=None, outward=None, cover_thickness=None,
+                       seat_thickness=None, overlap=None, clearance=None, sections=None,
+                       tolerance=1e-5):
+    """Edit an ordinary saved ``build_lapped_shells`` pair in place.
+
+    Retain its section/interface groups and sparse strip topology. No saved
+    constructor parameters or controller objects are needed. ``sections`` is a
+    sequence of distinct section indices; omit it for all sections. ``lip`` is
+    one target WORLD position per selected section, in that order. ``outward``
+    is one world direction or one per selected section. Thickness, overlap and
+    clearance are world lengths, each a scalar or one per selected section.
+    Omitted values are measured from the currently compatible pair.
+
+    Move the cover lip and its underside together with the receiving underlip
+    and underlap. Keep all other exterior rails exact. Changing thickness or
+    outward additionally updates the selected sections' inner skin; it does
+    not reshape their other exterior points. Unselected sections remain exact.
+    Local native edits remain supported while the strip correspondence and
+    per-section thickness/interface relations remain intact. Reject ambiguous
+    or incompatible input instead of guessing or repairing correspondence.
+
+    Operates on world-space BASIS cages. Preserve topology, object/data identity,
+    UVs, materials, attributes, vertex groups, modifiers, parents and context.
+    Positive-determinant nonuniform transforms and parents are supported;
+    reflected/singular transforms, shared mesh data and shape keys reject.
+    Modifiers are retained, not inverted or evaluated for the dimension claim.
+    Dimensions and clearance hold at authored stations within ``tolerance``;
+    inspect the faces between stations and the evaluated assembly for overlap.
+
+    Validate and quantize both proposals before writing either mesh. Failed
+    updates restore both original cages. No global collision, curvature, pose
+    clearance or source-fidelity guarantee follows from a successful edit.
+    """
+    import bpy
+    if cover is seat:
+        raise ValueError('interface editing needs two different mesh objects')
+    try:
+        tolerance = _station_values(tolerance, 1, 'tolerance')[0]
+    except (TypeError, OverflowError) as exc:
+        raise ValueError('tolerance must be a finite positive world distance') from exc
+    bpy.context.view_layer.update()
+    try:
+        parts = [_interface_part(cover, 'cover'), _interface_part(seat, 'seat')]
+        first, second = parts
+        if first['count'] != second['count'] or first['cyclic'] != second['cyclic']:
+            raise ValueError('paired strips need corresponding sections and closure')
+        count = first['count']
+        indices = tuple(range(count)) if sections is None else tuple(sections)
+        if (not indices or len(set(indices)) != len(indices)
+                or any(isinstance(s, bool) or not isinstance(s, Integral) or not 0 <= s < count for s in indices)):
+            raise ValueError('sections must be distinct existing section indices')
+        directions, top, bottom, laps, gaps = _interface_dimensions(first, second, tolerance)
+        targets = None if lip is None else tuple(_point(p) for p in lip)
+        if targets is not None and len(targets) != len(indices):
+            raise ValueError('lip needs one world point per selected section')
+        if outward is not None:
+            vectors = tuple(outward)
+            if len(vectors) == 3 and all(isinstance(v, Real) for v in vectors):
+                vectors = (vectors,)*len(indices)
+            if len(vectors) != len(indices):
+                raise ValueError('outward needs one direction per selected section')
+            for s, value in zip(indices, vectors):
+                vector = _point(value)
+                length = math.hypot(*vector)
+                if length == 0 or not math.isfinite(length):
+                    raise ValueError('outward directions must be nonzero and finite')
+                directions[s] = tuple(v/length for v in vector)
+        for supplied, values, name, zero in ((cover_thickness, top, 'cover thickness', False),
+                (seat_thickness, bottom, 'seat thickness', False), (overlap, laps, 'overlap', False),
+                (clearance, gaps, 'clearance', True)):
+            if supplied is not None:
+                for s, value in zip(indices, _station_values(supplied, len(indices), name, allow_zero=zero)):
+                    values[s] = value
+        requested = [dict(), dict()]
+        for j, s in enumerate(indices):
+            cw, sw = first['width'], second['width']
+            ci, si = s*cw+cw-1, s*sw+1
+            p = targets[j] if targets is not None else first['points'][ci]
+            normal = directions[s]
+            cover_changed = targets is not None or outward is not None or cover_thickness is not None
+            seat_changed = cover_changed or clearance is not None
+            if targets is not None:
+                requested[0][ci] = p
+            if cover_changed:
+                requested[0][ci+first['size']] = tuple(x-top[s]*n for x, n in zip(p, normal))
+            if outward is not None or cover_thickness is not None:
+                for r in range(cw-1):
+                    index = s*cw+r
+                    requested[0][index+first['size']] = tuple(x-top[s]*n for x, n in zip(first['points'][index], normal))
+            base = tuple(x-(top[s]+gaps[s])*n for x, n in zip(p, normal))
+            span = _difference(first['points'][ci-1], p)
+            length = math.hypot(*span)
+            if not 0 < laps[s] < length:
+                raise ValueError('overlap must fit inside the edited cover span')
+            if seat_changed:
+                requested[1][si] = base
+            if seat_changed or overlap is not None:
+                requested[1][si-1] = tuple(x+v*laps[s]/length for x, v in zip(base, span))
+            for r in range(sw):
+                index = s*sw+r
+                if index in requested[1] or outward is not None or seat_thickness is not None:
+                    outer = requested[1].get(index, second['points'][index])
+                    requested[1][index+second['size']] = tuple(x-bottom[s]*n for x, n in zip(outer, normal))
+        maximum_storage_error = 0.
+        for part, desired in zip(parts, requested):
+            candidate = {}
+            points = list(part['points'])
+            for index, wanted in desired.items():
+                delta = _linear3(part['inverse'], _difference(wanted, part['points'][index]))
+                local = tuple(math.fsum((v, d)) for v, d in zip(part['original'][index], delta))
+                stored = _mesh_precision((local,))[0]
+                realized = _world3(part['matrix'], stored)
+                error = math.dist(wanted, realized)
+                if not math.isfinite(error) or error > tolerance:
+                    raise ValueError('interface edit exceeds native coordinate precision at the requested tolerance')
+                maximum_storage_error = max(maximum_storage_error, error)
+                candidate[index] = stored
+                points[index] = realized
+            part['candidate'] = candidate
+            part['points'] = points
+        maximum_interface_error = _check_interface(first, second, directions, top, bottom, laps, gaps, tolerance)
+    except (TypeError, OverflowError, ZeroDivisionError) as exc:
+        raise ValueError('interface inputs exceed the supported numeric or correspondence range') from exc
+    changed = [{i: p for i, p in part['candidate'].items() if p != part['original'][i]} for part in parts]
+    try:
+        for part, coordinates in zip(parts, changed):
+            for index, point in coordinates.items():
+                part['obj'].data.vertices[index].co = point
+        if any(changed):
+            _refresh_interface(cover, seat)
+        for part in parts:
+            if tuple(tuple(row) for row in part['obj'].matrix_world) != part['matrix']:
+                raise ValueError('interface edit changed its world frame through a scene dependency')
+            for v in part['obj'].data.vertices:
+                if tuple(v.co) != part['candidate'].get(v.index, part['original'][v.index]):
+                    raise ValueError('native update changed the proposed cage or protected coordinates')
+    except BaseException:
+        for part in parts:
+            for index, point in enumerate(part['original']):
+                part['obj'].data.vertices[index].co = point
+        try:
+            _refresh_interface(cover, seat)
+        except Exception:
+            pass
+        raise
+    return {'cover': cover.name, 'seat': seat.name, 'sections': list(indices),
+            'changedVertices': [len(values) for values in changed],
+            'maxStorageError': maximum_storage_error, 'maxInterfaceError': maximum_interface_error,
+            'status': 'changed' if any(changed) else 'no-effect',
+            'scope': 'world-space paired-strip basis cages; station dimensions only; no global collision guarantee'}

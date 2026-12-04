@@ -2,6 +2,11 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
+## Unreleased
+
+- Add optional `surface_patch.edit_lapped_shells` to revise a saved compatible cover/receiving-panel pair together at selected stations ([#504](https://github.com/ictseoyoungmin/refas/issues/504)). World-space lip, outward, wall thickness, overlap and clearance controls preserve unrelated exterior rails, native topology and attributes. Both proposals validate before mutation; failed updates restore both cages. The operation retains modifiers and measures basis-cage station dimensions, without inferring arbitrary correspondence or certifying global clearance or reference fidelity.
+- Add focused English/Korean discovery, a native continuation example and actual Blender regression coverage. No new installed module, controller, project migration or mandatory modeling sequence is introduced. Published **2.3.2** remains unchanged; this additive API has a minor-version effect when released.
+
 ## 2.3.2 — 2026-12-04
 
 Release record [#502](https://github.com/ictseoyoungmin/refas/issues/502); implementation [#501](https://github.com/ictseoyoungmin/refas/issues/501). Existing helper calls, native projects, revision history and delivery remain compatible.
