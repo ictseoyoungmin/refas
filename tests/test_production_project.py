@@ -82,6 +82,134 @@ class ProductionProjectTests(unittest.TestCase):
         path.write_bytes(b"different-reference-content")
         return path
 
+    def test_large_scene_report_publishes_verifies_and_restores_exactly(self):
+        def worker(command, cwd, log_file, timeout):
+            elapsed = fake_worker(command, cwd, log_file, timeout)
+            out = Path(project.read_json(command[-1])["outputDir"])
+            project.atomic_json(out / "scene.json", {
+                "fixture": True, "payload": "x" * project.MAX_MANIFEST_BYTES})
+            return elapsed
+        first = project.run_edit(self.root, self.script, "large scene report", executor=worker)
+        scene = Path(first["outputs"]["scene"])
+        self.assertGreater(scene.stat().st_size, project.MAX_MANIFEST_BYTES)
+        self.assertLess(scene.stat().st_size, project.MAX_SCENE_REPORT_BYTES)
+        # The caller must identify a scene report explicitly; the filename does not relax reads.
+        with self.assertRaisesRegex(project.ProductionError, "oversized JSON"):
+            project.read_json(scene)
+        parsed = project.read_json(scene, max_bytes=project.MAX_SCENE_REPORT_BYTES)
+        self.assertEqual(len(parsed["payload"]), project.MAX_MANIFEST_BYTES)
+        revision = project.load_revision(self.root)
+        entry = next(row for row in revision["artifacts"] if row["path"] == "scene.json")
+        self.assertEqual(entry["bytes"], scene.stat().st_size)
+        self.assertEqual(entry["sha256"], project.digest(scene))
+        self.assertTrue(project.verify_project(self.root)["ok"])
+        expected = project.inventory(scene.parent)
+        self.run_edit()
+        restored = project.restore(self.root, first["head"])
+        self.assertEqual(project.inventory(Path(restored["outputs"]["scene"]).parent), expected)
+        self.assertTrue(project.verify_project(self.root)["ok"])
+
+    def test_invalid_or_oversized_reports_preserve_head_and_failed_run(self):
+        self.run_edit()
+        meta = self.root / project.STATE_DIR
+        before = project.load_project(self.root)
+        revisions = project.inventory(meta / "revisions")
+        external = self.folder / "external-scene.json"
+        project.atomic_json(external, {"fixture": True})
+        for kind in ("scene-over-budget", "result-over-budget", "malformed", "non-utf8", "symlink"):
+            with self.subTest(kind=kind):
+                previous_runs = set((meta / "runs").iterdir())
+                def worker(command, cwd, log_file, timeout):
+                    elapsed = fake_worker(command, cwd, log_file, timeout)
+                    out = Path(project.read_json(command[-1])["outputDir"])
+                    scene = out / "scene.json"
+                    if kind == "scene-over-budget":
+                        project.atomic_json(scene, {"payload": "x" * 1024})
+                    elif kind == "result-over-budget":
+                        result = project.read_json(out / "result.json")
+                        result["warnings"] = ["x" * project.MAX_MANIFEST_BYTES]
+                        project.atomic_json(out / "result.json", result)
+                    elif kind == "malformed":
+                        scene.write_bytes(b"{")
+                    elif kind == "non-utf8":
+                        scene.write_bytes(b"\xff")
+                    else:
+                        scene.unlink()
+                        scene.symlink_to(external)
+                    return elapsed
+                budget = 1024 if kind == "scene-over-budget" else project.MAX_SCENE_REPORT_BYTES
+                error = ("oversized JSON" if kind.endswith("over-budget") else
+                         "symlink" if kind == "symlink" else "invalid JSON")
+                with mock.patch.object(project, "MAX_SCENE_REPORT_BYTES", budget):
+                    with self.assertRaisesRegex(project.ProductionError, error):
+                        project.run_edit(self.root, self.script, "invalid report", executor=worker)
+                self.assertEqual(project.load_project(self.root), before)
+                self.assertEqual(project.inventory(meta / "revisions"), revisions)
+                added = set((meta / "runs").iterdir()) - previous_runs
+                self.assertEqual(len(added), 1)
+                run = added.pop()
+                self.assertEqual(project.read_json(run / "run.json")["status"], "failed")
+                self.assertTrue((run / "artifacts" / "scene.blend").is_file())
+                self.assertTrue((run / "artifacts" / "result.json").is_file())
+        self.assertTrue(project.verify_project(self.root)["ok"])
+
+    def test_json_read_bounds_consumption_when_file_grows_after_stat(self):
+        report = self.folder / "growing.json"
+        report.write_bytes(b"{}")
+        real_open = Path.open
+        requests = []
+        class Probe:
+            def __init__(self, stream):
+                self.stream = stream
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                self.stream.close()
+            def read(self, size=-1):
+                requests.append(size)
+                if not 0 <= size <= 65:
+                    raise AssertionError("JSON read consumed beyond its byte allowance")
+                return self.stream.read(size)
+        def grow_on_open(path, *args, **kwargs):
+            if path != report:
+                return real_open(path, *args, **kwargs)
+            with real_open(path, "ab") as stream:
+                stream.write(b" " * 4096)
+            return Probe(real_open(path, *args, **kwargs))
+        with mock.patch.object(Path, "open", autospec=True, side_effect=grow_on_open):
+            with self.assertRaisesRegex(project.ProductionError, "oversized JSON"):
+                project.read_json(report, max_bytes=64)
+        self.assertEqual(requests, [65])
+
+    def test_json_budget_counts_utf8_bytes_and_keeps_default_safety_checks(self):
+        report = self.folder / "scene.json"
+        payload = json.dumps({"name": "곡면"}, ensure_ascii=False).encode("utf-8")
+        report.write_bytes(payload)
+        self.assertEqual(project.read_json(report, max_bytes=len(payload)), {"name": "곡면"})
+        with self.assertRaisesRegex(project.ProductionError, "oversized JSON"):
+            project.read_json(report, max_bytes=len(payload)-1)
+        link = self.folder / "scene-link.json"
+        link.symlink_to(report)
+        for path in (link, self.folder, self.folder / "missing.json"):
+            with self.subTest(path=path), self.assertRaises(project.ProductionError):
+                project.read_json(path, max_bytes=project.MAX_SCENE_REPORT_BYTES)
+
+    def test_external_glb_json_keeps_the_eight_mib_control_budget(self):
+        from production import asset_import
+        self.assertEqual(project.MAX_MANIFEST_BYTES, 8 * 1024 * 1024)
+        path = self.folder / "input.glb"
+        document = b'{"asset":{"version":"2.0"}}'
+        for length in (8 * 1024 * 1024, 8 * 1024 * 1024 + 4):
+            header = b"glTF" + (2).to_bytes(4, "little") + (20+length).to_bytes(4, "little")
+            header += length.to_bytes(4, "little") + b"JSON"
+            path.write_bytes(header + document + b" " * (length-len(document)))
+            if length == project.MAX_MANIFEST_BYTES:
+                self.assertEqual(asset_import._asset_format(path, ".glb"),
+                                 ("glb", {"extensionsUsed": [], "extensionsRequired": []}))
+            else:
+                with self.assertRaisesRegex(project.ProductionError, "GLB JSON chunk is missing or oversized"):
+                    asset_import._asset_format(path, ".glb")
+
     def test_legacy_project_freshness_is_derived_without_rewriting_history(self):
         # The existing v2 layout has sources/001-name and no freshness fields.
         first = self.run_edit()

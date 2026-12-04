@@ -21,6 +21,7 @@ SCHEMA = "refas.production.project/v2"
 REVISION_SCHEMA = "refas.production.revision/v2"
 STATE_DIR = ".refas2"
 MAX_MANIFEST_BYTES = 8 * 1024 * 1024
+MAX_SCENE_REPORT_BYTES = 32 * 1024 * 1024
 
 
 class ProductionError(RuntimeError):
@@ -39,12 +40,16 @@ def digest(path):
     return h.hexdigest()
 
 
-def read_json(path):
+def read_json(path, *, max_bytes=MAX_MANIFEST_BYTES):
     path = Path(path)
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_MANIFEST_BYTES:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > max_bytes:
+        raise ProductionError("missing, unsafe or oversized JSON: " + str(path))
+    with path.open("rb") as stream:
+        payload = stream.read(max_bytes + 1)
+    if len(payload) > max_bytes:
         raise ProductionError("missing, unsafe or oversized JSON: " + str(path))
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(payload.decode("utf-8"))
     except (UnicodeError, ValueError) as exc:
         raise ProductionError("invalid JSON: " + str(path)) from exc
 
@@ -459,7 +464,7 @@ def _validate_worker_result(artifact_dir, output_profile="delivery", protected_o
             raise ProductionError("output is not GLB 2")
         if int.from_bytes(header[8:12], "little") != relative_file(artifact_dir, outputs["glb"]).stat().st_size:
             raise ProductionError("GLB length does not match header")
-    read_json(relative_file(artifact_dir, outputs["scene"]))
+    read_json(relative_file(artifact_dir, outputs["scene"]), max_bytes=MAX_SCENE_REPORT_BYTES)
     for observation in result.get("observations", []):
         path = relative_file(artifact_dir, observation["path"])
         with path.open("rb") as stream:
@@ -805,7 +810,8 @@ def _comparison_view(meta, state, revision_id, view):
     if selected is None or len(rows) != 1 or not review["transparent"]:
         raise ProductionError("not comparable: require a unique fixed transparent view")
     observed = rows[0]
-    scene = read_json(relative_file(folder / "artifacts", revision["outputs"]["scene"]))
+    scene = read_json(relative_file(folder / "artifacts", revision["outputs"]["scene"]),
+                      max_bytes=MAX_SCENE_REPORT_BYTES)
     camera, renderer, lighting = (observed.get(key) for key in ("camera", "renderer", "lighting"))
     for record, fields in ((camera, {"projection", "position", "target", "orthoScale", "matrixWorld"}),
             (renderer, {"engine", "device", "samples", "size", "viewTransform", "denoising",
