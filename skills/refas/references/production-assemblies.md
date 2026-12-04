@@ -1171,6 +1171,12 @@ supports. Compare their geometry, transforms and materials after the edit;
 counts alone will not reveal accidental motion. Keep before/after cameras and
 lighting fixed, then retain or restore the change based on actual output.
 
+When refitting a raised marking, move its contact layer while retaining the
+front-to-back offsets or fit the whole rigid part. Projecting both sides to one
+host height collapses its thickness and can leave overlapping opposite faces.
+Inspect the fitted ends and section, including the neighbouring part at a seam;
+a closed host can still intersect that neighbour.
+
 Separate ceramic or painted shells, exposed metal and rubber-like grips with
 plausible roughness and metal settings. Convert sRGB swatches before assigning
 linear shader inputs. Resolve broad material appearance before luminous strips
