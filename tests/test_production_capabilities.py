@@ -161,6 +161,18 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn("silhouette", rows[0]["limitations"])
             self.assertEqual(call["authoringImport"], "from reference_space import triangulate_landmark")
 
+    def test_native_cage_tasks_find_executable_blender_recipe(self):
+        for query in ("sparse cage", "subdivision crease", "support loop", "cage aperture",
+                      "네이티브 케이지", "서브디 크리즈", "지지 루프", "케이지 개구부",
+                      "editable cage", "primary volume", "interior feature", "directly shape"):
+            rows = {row["id"]: row for row in search(query=query)["matches"]}
+            self.assertIn("direct-cage", rows, query)
+            route = rows["direct-cage"]
+            self.assertEqual(route["environment"], "Ordinary bpy recipe")
+            self.assertEqual(route["callables"], [])
+            self.assertEqual(route["guideAnchor"], "shape-a-sparse-native-cage")
+            self.assertIn("Subdivision changes", route["limitations"])
+
     def test_copied_cli_reads_current_signature_without_site_packages(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

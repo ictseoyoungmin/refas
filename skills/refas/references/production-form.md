@@ -79,6 +79,123 @@ topology replacement. A dense mesh alone cannot supply the missing shape.
 Refine or remesh when the current cage cannot support the intended feature;
 UVs, weights and shape keys need explicit transfer if topology changes.
 
+## Shape a sparse native cage
+
+Use a native cage when a small network of vertices can describe the observed
+outline, broad fields and their turns. Place the perimeter and interior rails
+in three dimensions before adding Subdivision. A projected outline joined to
+one flat face has no interior curvature controls. Share vertices across an
+integral crease; keep a separate boundary where the source shows a gap.
+
+The example below is one synthetic folded panel, not a profile to repeat across
+different parts. Its negative-Y field is planar, its positive-Y field has
+independently authored width and height changes, and the shared Y=0 rail is a
+deliberate break. One omitted quad forms a real opening. The selected crease
+weights retain that break, and vertex creases retain the opening's corners;
+the curved outside rail is
+left free to round. Shape a rounded opening with appropriate perimeter controls
+instead of applying these corner choices to every rim.
+
+```python
+import bpy
+
+rows = [
+    [(0.00,-.60,0), (0.00,-.42,0), (0.00,-.18,0), (0.00,0,0),
+     (0.00,.16,.08), (0.00,.39,.13), (0.00,.60,.06)],
+    [(.22,-.63,0), (.22,-.42,0), (.22,-.18,0), (.22,0,0),
+     (.22,.19,.13), (.22,.44,.22), (.22,.66,.10)],
+    [(.58,-.65,0), (.58,-.42,0), (.58,-.18,0), (.58,0,0),
+     (.58,.21,.16), (.58,.48,.29), (.58,.70,.14)],
+    [(.96,-.62,0), (.96,-.42,0), (.96,-.18,0), (.96,0,0),
+     (.96,.19,.14), (.96,.43,.25), (.96,.65,.12)],
+    [(1.30,-.55,0), (1.30,-.39,0), (1.30,-.16,0), (1.30,0,0),
+     (1.30,.15,.09), (1.30,.35,.16), (1.30,.54,.07)],
+    [(1.55,-.48,0), (1.55,-.34,0), (1.55,-.14,0), (1.55,0,0),
+     (1.55,.12,.04), (1.55,.27,.07), (1.55,.44,.02)],
+]
+columns = len(rows[0])
+def vertex(row, column):
+    return row * columns + column
+
+faces = []
+for row in range(len(rows) - 1):
+    for column in range(columns - 1):
+        if (row, column) == (2, 1):
+            continue  # No face spans the opening.
+        faces.append((vertex(row,column), vertex(row+1,column),
+                      vertex(row+1,column+1), vertex(row,column+1)))
+mesh = bpy.data.meshes.new('Folded cage')
+mesh.from_pydata([point for row in rows for point in row], [], faces)
+mesh.update()
+panel = bpy.data.objects.new('Folded panel', mesh)
+bpy.context.collection.objects.link(panel)
+
+ridge = {vertex(row, 3) for row in range(len(rows))}
+rim = {vertex(2,1), vertex(3,1), vertex(3,2), vertex(2,2)}
+edge_faces = {edge.key: 0 for edge in mesh.edges}
+for polygon in mesh.polygons:
+    polygon.use_smooth = True
+    for key in polygon.edge_keys:
+        edge_faces[key] += 1
+creases = mesh.attributes.new('crease_edge', 'FLOAT', 'EDGE')
+for edge in mesh.edges:
+    ids = set(edge.vertices)
+    angular_rim = ids <= rim
+    angular_border = edge_faces[edge.key] == 1 and all(
+        mesh.vertices[index].co.y <= 0 for index in edge.vertices)
+    if ids <= ridge or angular_rim or angular_border:
+        creases.data[edge.index].value = 1.0
+        edge.use_edge_sharp = True
+corners = mesh.attributes.new('crease_vert', 'FLOAT', 'POINT')
+for index in rim:
+    corners.data[index].value = 1.0
+
+smooth = panel.modifiers.new('Curved field', 'SUBSURF')
+smooth.subdivision_type = 'CATMULL_CLARK'
+smooth.levels = smooth.render_levels = 2
+wall = panel.modifiers.new('Inward wall', 'SOLIDIFY')
+wall.thickness = .018
+wall.offset = -1.0
+wall.use_even_offset = True
+controls = panel.vertex_groups.new(name='Curved field controls')
+controls.add([vertex(row,column) for row in (2,3) for column in (4,5)],
+             1.0, 'REPLACE')
+```
+
+Inspect the evaluated shape: the wide flat leaf, the abrupt shared rail and
+the curved field should remain distinct, and a ray through the opening should
+reach the other side. Subdivision can shrink or round the cage outline;
+support-loop spacing or selected crease weights determine where that happens.
+Edge creases alone can still move an opening's corner vertices; the four vertex
+creases above keep those explicitly angular corners in place.
+Use supporting rows to control a finite-width transition, rather than assigning
+a hard crease to a surface that should turn continuously. A bevel changes an
+edge treatment; it does not supply a missing broad curved field. Do not sharpen
+all edges to compensate for an incorrect cage.
+
+The stack smooths the outer cage before adding its inward wall. Check the rim,
+inner wall and nearby parts together; inward offset alone does not guarantee
+clearance. A blind recess needs its own walls and floor instead of an omitted
+face. Other shells and decoration must leave a through-opening unobstructed.
+
+After saving and reopening the native, continue with ordinary vertex edits;
+there is no shape generator to rerun. For example, this moves only the four
+named interior controls, retaining the opening, crease data and modifiers:
+
+```python
+panel = bpy.data.objects['Folded panel']
+group = panel.vertex_groups['Curved field controls'].index
+for point in panel.data.vertices:
+    if any(weight.group == group for weight in point.groups):
+        point.co.z += .035
+panel.data.update()
+```
+
+Choose a different cage layout when the next part has different face regions,
+returns or openings. Section surfaces, boundary patches, sculpting and ordinary
+unsmoothed faces remain useful alternatives; this example adds no fixed method
+priority or automatic reference interpretation.
+
 ## Connect multiple views to native form controls
 
 Keep the views in one world frame. Use identifiable common anchors to choose
