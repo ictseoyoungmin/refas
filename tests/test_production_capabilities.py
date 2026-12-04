@@ -29,7 +29,7 @@ class CapabilityTests(unittest.TestCase):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
         for query in ("thickness", "두께"):
             self.assertEqual({row["id"] for row in search(query=query)["matches"]},
-                             {"thickness-field", "interface-edit"})
+                             {"native-shell", "thickness-field", "interface-edit"})
         self.assertEqual(search(query="unknown modeling tool")["matches"], [])
         hatch = search(query="seated cover")["matches"][0]
         self.assertEqual(hatch["id"], "seated-cover")
@@ -72,6 +72,21 @@ class CapabilityTests(unittest.TestCase):
                 self.assertIn(argument, call["signature"])
             self.assertIn("compatible topology", rows[0]["prerequisites"])
             self.assertIn("global collision", rows[0]["limitations"])
+
+    def test_native_wall_intents_find_geometry_and_distinguish_numeric_fields(self):
+        for query in ("wall thickness", "constant thickness", "Solidify", "normal offset",
+                      "curved shell", "벽 두께", "곡면 두께", "일정 두께"):
+            rows = {row["id"]: row for row in search(query=query)["matches"]}
+            self.assertIn("native-shell", rows, query)
+            route = rows["native-shell"]
+            self.assertEqual(route["environment"], "Ordinary bpy recipe")
+            self.assertEqual(route["callables"], [])
+            self.assertEqual(route["guideAnchor"], "give-an-authored-skin-an-inward-wall")
+            self.assertIn("outward normals", route["prerequisites"])
+            self.assertIn("not an exact", route["limitations"])
+            self.assertIn("does not cut other parts", route["limitations"])
+        field = search(route_id="thickness-field")["matches"][0]
+        self.assertIn("does not construct or measure", field["limitations"])
 
     def test_concave_opening_tasks_find_shared_boundary_construction(self):
         for query in ("concave opening", "shared opening rim", "notch return",
@@ -260,12 +275,17 @@ class CapabilityTests(unittest.TestCase):
             cli = [sys.executable, "-B", "-S", str(copied / "scripts/produce.py"),
                    "authoring-capabilities"]
             before = sorted(str(path.relative_to(root)) for path in root.rglob("*"))
-            for query in ("부품 접합", "joint support", "shared interface", "fastener"):
+            for query, expected in (("부품 접합", "mating-parts"),
+                                    ("joint support", "mating-parts"),
+                                    ("shared interface", "mating-parts"),
+                                    ("fastener", "mating-parts"),
+                                    ("wall thickness", "native-shell"),
+                                    ("곡면 두께", "native-shell")):
                 result = subprocess.run([*cli, "--query", query], cwd=root, env=env,
                                         text=True, capture_output=True, timeout=20)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 route = next(row for row in json.loads(result.stdout)["matches"]
-                             if row["id"] == "mating-parts")
+                             if row["id"] == expected)
                 guide = (copied / route["guide"]).resolve()
                 self.assertTrue(guide.is_relative_to(copied.resolve()))
                 source = guide.read_text(encoding="utf-8")

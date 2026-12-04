@@ -26,6 +26,7 @@ python3 scripts/produce.py authoring-capabilities --query "mating parts"
 | Intended edit | Short query | Guide section |
 | --- | --- | --- |
 | Shape the primary volume and its face transitions | `sparse cage` or `interpolate sections` | [Native cage](references/production-form.md#shape-a-sparse-native-cage) or [corresponding sections](references/production-assemblies.md#interpolate-corresponding-sections) |
+| Give an independently shaped skin a material wall | `wall thickness` or `곡면 두께` | [Inward native wall](references/production-assemblies.md#give-an-authored-skin-an-inward-wall) |
 | Construct two parts' supports, mating faces or fasteners | `mating parts` | [Construct mating parts from one datum](references/production-assemblies.md#construct-mating-parts-from-one-datum) |
 | Revise a saved cover and its receiving edge together | `edit paired interface` | [Saved paired interface](references/production-assemblies.md#edit-a-saved-paired-interface) |
 | Place or retain rigid hardware on a host surface | `attachment` | [Rigid surface mounting](references/production-assemblies.md#mount-rigid-details-on-the-actual-surface) |
