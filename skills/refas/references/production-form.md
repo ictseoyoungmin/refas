@@ -92,7 +92,7 @@ Choose the observation that actually constrains the form:
 | Observation | Coordinate operation | Geometry consumer |
 | --- | --- | --- |
 | The same physical corner or junction is identifiable in multiple views | `triangulate_landmark` with explicit camera interpretations and pixel tolerance | Existing cage vertex, shared boundary or section control |
-| Width or height along a chosen section; matching surface point is unknown | `image_to_plane` on that section's authored world plane | Separate left/right, upper/lower section controls |
+| Width or height at a chosen station; matching surface point is unknown | `image_to_plane` on a suitable view-facing plane, then read the constrained coordinate | Separate left/right, upper/lower section controls |
 | The feature is hidden or views disagree | Retain an explicit depth/shape hypothesis and inspect another view | Author the unresolved section; do not label it measured |
 
 Silhouette extrema in different views are generally different surface points.
@@ -103,6 +103,13 @@ height do not determine its crown, crease or wall thickness. Keep narrow and
 wide regions at their observed stations instead of uniformly scaling one
 generic profile. Use the original material/crease boundaries to separate broad
 faces and recesses; a modeled cap or marking is not evidence for a source point.
+
+For axis-aligned side/top views, a side plane such as `Y=0` yields profile
+heights and a top plane such as `Z=constant` yields widths. Combine those
+independent coordinates at explicitly associated longitudinal stations. A
+transverse `X=constant` section plane is parallel to those orthographic rays and
+cannot locate their image points by ray-plane intersection. The chosen planes
+and station associations remain modeling assumptions, not recovered depth.
 
 `reference_space.triangulate_landmark` accepts observations containing `camera`,
 `pixel`, `image_size` and optional `scene`. It returns a plain `point`, per-view
