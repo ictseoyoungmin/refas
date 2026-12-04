@@ -365,26 +365,41 @@ assert len(turn) == 2
 assert set(group(surface, 'patch:roll')) & set(group(surface, 'patch:leaf')) == turn
 """)
 
-    def test_section_guide_authors_interior_curvature_separately_from_wall_thickness(self):
+    def test_section_guide_retains_broad_plane_break_and_local_curve_with_independent_wall(self):
         self.probe(self.guide_recipe('Interpolate corresponding sections') + """
 from mathutils import Vector
 
-# The outer skin has real transverse camber, a moving crest and varying width.
+# The large field stays planar despite a changing outline. A deliberately
+# angled side meets it at the authored break; only the small return is curved.
+planes = [f for f in panel.data.polygons
+          if all(abs(panel.data.vertices[i].co.z-.32) < 1e-6 for i in f.vertices)]
+assert sum(f.area for f in planes) > .7
+assert all(not f.use_smooth and f.normal.z > .99999 for f in planes)
+break_ids = set(group(panel, 'feature:break'))
+bm = bmesh.new(); bm.from_mesh(panel.data); bm.edges.ensure_lookup_table()
+break_edges = [e for e in bm.edges if all(v.index in break_ids for v in e.verts)]
+assert break_edges and all(not e.smooth for e in break_edges)
+assert all(e.is_manifold and .5 < e.calc_face_angle() < 1.3 for e in break_edges)
+bm.free()
 for section in ('section:0', 'section:1', 'section:2'):
     row = [panel.data.vertices[i].co.copy() for i in group(panel, section)]
-    for start, end in ((0, 8), (10, 18)):
-        chord = row[end] - row[start]
-        distances = [(p-row[start]).cross(chord).length/chord.length
-                     for p in row[start+1:end]]
-        assert max(distances) > .008
-    assert row[9].z > max(row[0].z, row[18].z) + .1
-    assert row[19].z < row[18].z - .11
+    roll = [p for p in row if .0999 <= p.z <= .1801]
+    chord = roll[-1] - roll[0]
+    assert max((p-roll[0]).cross(chord).length/chord.length for p in roll) > .005
+    assert row[-1].z < .006  # Only the free return was deepened in the example.
 widths = [max(panel.data.vertices[i].co.x for i in group(panel, 'section:'+str(j)))
           for j in range(3)]
-assert max(widths)-min(widths) > .15
-crest = [panel.data.vertices[i].co.copy() for i in group(panel, 'feature:crest')]
-assert max(p.z for p in crest)-min(p.z for p in crest) > .05
-assert max(p.x for p in crest)-min(p.x for p in crest) > .09
+assert max(widths)-min(widths) > .1
+assert any(f.use_smooth for f in panel.data.polygons)
+assert all(not f.use_smooth for f in panel.data.polygons
+           if min(panel.data.vertices[i].co.z for i in f.vertices) < .01)
+
+# Another part has a different profile family, rather than a scaled copy.
+assert band.data != panel.data
+assert len([g for g in band.vertex_groups if g.name.startswith('feature:')]) == 2
+assert len([g for g in panel.vertex_groups if g.name.startswith('feature:')]) == 5
+band_row = [band.data.vertices[i].co.copy() for i in group(band, 'section:0')]
+assert max(p.z for p in band_row)-min(p.z for p in band_row) > .1
 
 basis = [v.co.copy() for v in panel.data.vertices]
 def evaluated():
@@ -403,22 +418,24 @@ n = len(basis)
 assert len(points) == 2*n
 assert all((a-b).length < 1e-6 for a,b in zip(points[:n], basis))
 distances = [(a-b).length for a,b in zip(points[:n], points[n:])]
-assert abs(min(distances)-.0099) < 1e-6
-assert abs(max(distances)-.018) < 1e-6
+assert all(abs(d-.012) < 1e-6 for d in distances)
 for vertex, outer, inner in zip(panel.data.vertices, points[:n], points[n:]):
     assert (inner-outer).dot(vertex.normal) < 0
 
-# Changing wall thickness must leave the authored exterior and its crown intact.
-wall.thickness = .012
+# Changing wall thickness leaves the broad field, break and local curve intact.
+wall.thickness = .009
 thinner = evaluated()
 assert all((a-b).length < 1e-6 for a,b in zip(thinner[:n], basis))
-assert max((a-b).length for a,b in zip(thinner[n:], points[n:])) > .005
+assert max((a-b).length for a,b in zip(thinner[n:], points[n:])) > .0029
 bpy.ops.wm.save_as_mainfile(filepath='section-guide.blend')
 bpy.ops.wm.open_mainfile(filepath='section-guide.blend', load_ui=False, use_scripts=False)
-panel = bpy.data.objects['Shaped panel']
+panel = bpy.data.objects['Faceted cover']
 assert panel.modifiers['Inward wall'].offset == -1
-assert panel.modifiers['Inward wall'].vertex_group == 'Wall taper'
 assert all((a-v.co).length < 1e-6 for a,v in zip(basis, panel.data.vertices))
+assert any(e.use_edge_sharp for e in panel.data.edges)
+assert any(f.use_smooth for f in panel.data.polygons)
+assert any(not f.use_smooth for f in panel.data.polygons)
+assert bpy.data.objects['Curved band'].modifiers['Band wall'].offset == -1
 """)
 
     def test_native_relief_crosses_fold_and_preserves_outer_faces_and_adjacent_joint(self):

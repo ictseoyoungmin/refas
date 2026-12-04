@@ -89,8 +89,10 @@ class CapabilityTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in search(query="음각")["matches"]],
                          ["host-face-relief", "engrave-path"])
         for query, key in (("folded host", "host-face-relief"), ("공유 경계", "host-face-relief"),
-                           ("flat face", "planar-cage"), ("삼각형", "planar-cage")):
+                           ("삼각형", "planar-cage")):
             self.assertEqual([r["id"] for r in search(query=query)["matches"]], [key])
+        self.assertEqual({r["id"] for r in search(query="flat face")["matches"]},
+                         {"direct-cage", "planar-cage", "surface-patch", "section-surface"})
         sculpt = search(route_id="sculpt-brush")["matches"][0]
         self.assertIn("world-space", sculpt["prerequisites"])
         self.assertIn("not evaluated", sculpt["limitations"])
@@ -114,6 +116,24 @@ class CapabilityTests(unittest.TestCase):
         # Fitting remains discoverable for its own intent; it is not the only
         # result when the author needs to construct the independent shell.
         self.assertIn("support-pads", {r["id"] for r in search(query="독립 외피")["matches"]})
+
+    def test_angular_shells_expose_distinct_construction_choices(self):
+        for query in ("armor", "angular plate", "planar plate", "flat plate", "crease",
+                      "planar shell", "angular shell", "curved panel", "thin shell",
+                      "각진 장갑", "평면 패널", "각진 외피", "평면 외피"):
+            matches = {row["id"] for row in search(query=query)["matches"]}
+            self.assertTrue({"direct-cage", "surface-patch", "section-surface"} <= matches, query)
+
+    def test_reference_landmarks_find_explicit_camera_plane_controls(self):
+        for query in ("image landmark", "pixel plane", "source view", "이미지 기준점", "카메라 평면"):
+            matches = {row["id"]: row for row in search(query=query)["matches"]}
+            self.assertIn("reference-space", matches, query)
+            route = matches["reference-space"]
+            self.assertEqual({call["name"] for call in route["callables"]},
+                             {"reference_space.image_to_plane", "reference_space.project_to_image"})
+            self.assertIn("image_size", route["callables"][0]["signature"])
+            self.assertIn("plane_normal", route["callables"][0]["signature"])
+            self.assertIn("no camera calibration", route["limitations"])
 
     def test_copied_cli_reads_current_signature_without_site_packages(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -22,25 +22,27 @@ construction. Increasing density alone does not change the intended shape.
 
 Read the primary load path or main volume, the secondary planes that turn or cut it, and the tertiary edge treatment in that order. Locate a crease by its start, bend and termination on the surrounding faces. Check the direction of their normals under oblique light. Use a faceted transition where a panel is pressed, a fuller blend where a casting thickens into a mounting boss, or a flat land and cutter radius where a pocket is machined, when the visible evidence supports that interpretation. A line that changes with the light may be a reflection. A painted boundary can use a material assignment on continuous geometry.
 
-Shape both the feature and the surrounding face. For a narrow ridge between
-broad curved shoulders, author the shoulders with Bezier handles and reserve
-straight spans for the intended facets or return. `build_sections` interpolates
-between those profiles; more station samples or smooth shading do not curve a
-straight transverse span. The assembly example shows these choices together.
+Shape both the feature and the surrounding face. Keep the extent and orientation
+of a broad planar field, the location of its next break and the section of a
+curved region independently editable. In `build_sections`, use `LINEAR` spans
+for straight sections and `BEZIER` handles for the curves actually observed.
+Straight transverse spans can still form a twisted field if successive sections
+do not share a plane. Check the resulting faces, not just the segment labels.
+The assembly example combines broad planes, an angular break and a curved return.
 
-For a curved rigid shell, read longitudinal bow and transverse crown separately.
-Put controls across the face as well as around its outline. A perimeter inset
-joined to one broad n-gon creates an edge shoulder but leaves no interior row
-to shape. Three transverse points create two facets unless a deliberate surface
-construction curves them. Keep intended facets where the source shows them;
-do not replace every shoulder with the same rounded profile.
+Read longitudinal and transverse shape separately. Place interior controls at
+changes of slope and where a curved field needs them. A perimeter inset joined
+to one broad n-gon can describe a flat field but cannot shape a curved interior.
+Three transverse points create two facets unless a deliberate construction
+curves them. Keep those facets when they describe the source. Define a different
+profile layout for another part when its outline or face regions differ.
 
 Separate outer-face shape, material thickness, mounting offset and edge bevel.
 Design the outer face and return, then set wall thickness inward where the
 outside silhouette must stay fixed. A thick-looking edge may be a folded return
 around a thin wall. Size the bevel to that edge, not to the panel's overall
 width. Inspect the two ends and an interior section under grazing light. Fit a
-rigid shell through its selected supports while retaining its own crown; a
+rigid shell through its selected supports while retaining its own face shape; a
 single carrier envelope plus offsets cannot express independent part sections.
 
 Construct the carrier and skin in compatible sections. A whole-body blockout
@@ -64,7 +66,7 @@ construction nor part-first assembly is compulsory.
 | Whole silhouette or broad proportion | Cage edit, `sculpt_brush` GRAB, native lattice | Combined silhouette and depth |
 | Rounded transition, raised mass or flattened area | SMOOTH, DRAW, INFLATE, FLATTEN | Evaluated curvature and nearby surfaces |
 | Corresponding sections and moving ridges/channels | `build_sections`, then native feature-group edits | Section shape, rail curvature and overshoot |
-| Curved plate, camber or returned shell | Authored interior cage rows or `build_sections` with curved spans | Longitudinal bow, transverse crown, wall thickness and stand-off separately |
+| Plate faces, angular breaks or curved returns | Authored cage faces or `build_sections` with deliberate straight/curved spans | Face extent and direction, longitudinal shape, thickness and stand-off separately |
 | Integral fold, rib or recess across a bent skin | Cut the host cage along the boundary and edit the connected faces as a region (assembly guide) | Shared rim, interior return, side section |
 | Explicit outline or shared boundary network | Shared cage vertices or `build_surface` boundaries | Continuity, corners and thickness |
 | Through-opening or arbitrary prepared cut | `boolean_form` DIFFERENCE | Actual walls, openings and manifoldness |
@@ -76,6 +78,49 @@ Use a production revision before a destructive remesh, applied Boolean or
 topology replacement. A dense mesh alone cannot supply the missing shape.
 Refine or remesh when the current cage cannot support the intended feature;
 UVs, weights and shape keys need explicit transfer if topology changes.
+
+## Place reference landmarks in a chosen plane
+
+Start with the whole outline, the widest section, the centers and rims of major
+openings, and the corners of the largest plates. Compare their projections at
+one image scale before adding small panels. A point placed correctly in the
+image can still have wrong depth; inspect a second view and the resulting
+cross-sections. With several original views, each camera is a separate
+hypothesis and the same 3D feature must answer their projections together.
+
+`reference_space.image_to_plane` intersects an image ray with an independently
+chosen world plane. Use an existing Blender perspective or orthographic camera
+representing the source view, the original full image dimensions, and explicit
+plane origin/normal. It does not find the camera or infer the plane. This small
+synthetic example places a rectangular opening in the plane `z=0`:
+
+```python
+import bpy
+from reference_space import image_to_plane, project_to_image
+
+# source_camera already represents the chosen source view. These synthetic
+# pixels illustrate the mapping; measure the actual outline in the original.
+image_size = (1000, 750)
+bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = image_size
+mouth_pixels = [(380, 330), (610, 330), (610, 470), (380, 470)]
+mouth = [image_to_plane(source_camera, p, image_size=image_size,
+                        plane_origin=(0, 0, 0), plane_normal=(0, 0, 1))
+         for p in mouth_pixels]
+# Use mouth as the shared rim of the host opening and its adjoining faces.
+projected = [project_to_image(source_camera, p, image_size=image_size)
+             for p in mouth]
+```
+
+Pixels use top-left image-edge coordinates; add `.5` yourself when starting
+from integer pixel-center indices. Use the full uncropped camera image with
+matching aspect, including pixel aspect; proportional resizing is supported.
+The construction plane is a depth choice, not the carrier's surface. Place
+other sections on their own planes or edit the resulting ordinary 3D points.
+Trace visible silhouette corners, plate breaks and aperture rims together;
+do not derive every exterior panel by offsetting one body envelope. Forward
+projection reports coordinates, including points outside the image, without
+judging likeness. Re-render the combined masses and openings under the chosen
+camera before repeating a successful detail across the asset.
 
 ## Reshape the whole or a masked region
 
