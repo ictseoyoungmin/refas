@@ -15,6 +15,12 @@ copied Python skill can run without Node. The 2.3.2 package contains
 `mesh_form.py`, `reference_space.py` and the focused form guide. Source-bound copied execution and
 publication status are recorded in [work status](../WORK_STATUS.md).
 
+The repository-only [minimal authoring entry](experiments/minimal-authoring-entry.md)
+preserves the exact 423-word startup input used in the guide/feedback experiment.
+It is not installed or substituted for the production `SKILL.md`. Its consumers
+are experiment preparation and reproduction; removing it loses that comparison
+input without affecting native runtime calls or package membership.
+
 ## Relationship map
 
 Solid arrows mean an import, command or process invocation. Dotted arrows mean
