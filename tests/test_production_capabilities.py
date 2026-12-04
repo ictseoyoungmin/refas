@@ -143,10 +143,23 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn("reference-space", matches, query)
             route = matches["reference-space"]
             self.assertEqual({call["name"] for call in route["callables"]},
-                             {"reference_space.image_to_plane", "reference_space.project_to_image"})
+                             {"reference_space.image_to_plane", "reference_space.project_to_image",
+                              "reference_space.triangulate_landmark"})
             self.assertIn("image_size", route["callables"][0]["signature"])
             self.assertIn("plane_normal", route["callables"][0]["signature"])
             self.assertIn("no camera calibration", route["limitations"])
+
+    def test_multiview_landmarks_find_native_coordinates_with_explicit_limits(self):
+        for query in ("multiview landmark", "triangulate", "다중뷰 기준점", "대응점"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["reference-space"])
+            calls = {call["name"]: call for call in rows[0]["callables"]}
+            call = calls["reference_space.triangulate_landmark"]
+            self.assertIn("max_reprojection_error", call["signature"])
+            self.assertIn("min_ray_angle_degrees", call["signature"])
+            self.assertIn("same physical feature", rows[0]["limitations"])
+            self.assertIn("silhouette", rows[0]["limitations"])
+            self.assertEqual(call["authoringImport"], "from reference_space import triangulate_landmark")
 
     def test_copied_cli_reads_current_signature_without_site_packages(self):
         with tempfile.TemporaryDirectory() as folder:

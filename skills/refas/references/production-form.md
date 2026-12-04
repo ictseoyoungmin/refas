@@ -79,6 +79,102 @@ topology replacement. A dense mesh alone cannot supply the missing shape.
 Refine or remesh when the current cage cannot support the intended feature;
 UVs, weights and shape keys need explicit transfer if topology changes.
 
+## Connect multiple views to native form controls
+
+Keep the views in one world frame. Use identifiable common anchors to choose
+each camera's pose, scale and framing; a rendered model is not another original
+view. Use a separate caller-created scene for each differently shaped image
+frame. Set that scene's render aspect to its image and pass it with the camera;
+the coordinate helpers do not change the active scene or its resolution.
+
+Choose the observation that actually constrains the form:
+
+| Observation | Coordinate operation | Geometry consumer |
+| --- | --- | --- |
+| The same physical corner or junction is identifiable in multiple views | `triangulate_landmark` with explicit camera interpretations and pixel tolerance | Existing cage vertex, shared boundary or section control |
+| Width or height at a chosen station; matching surface point is unknown | `image_to_plane` on a suitable view-facing plane, then read the constrained coordinate | Separate left/right, upper/lower section controls |
+| The feature is hidden or views disagree | Retain an explicit depth/shape hypothesis and inspect another view | Author the unresolved section; do not label it measured |
+
+Silhouette extrema in different views are generally different surface points.
+Do not triangulate them as a pair. For a tapered seat or housing, locate the same
+longitudinal stations, read width in the top view and profile height in the side
+view, then design the transverse face between those constraints. A width and a
+height do not determine its crown, crease or wall thickness. Keep narrow and
+wide regions at their observed stations instead of uniformly scaling one
+generic profile. Use the original material/crease boundaries to separate broad
+faces and recesses; a modeled cap or marking is not evidence for a source point.
+
+For axis-aligned side/top views, a side plane such as `Y=0` yields profile
+heights and a top plane such as `Z=constant` yields widths. Combine those
+independent coordinates at explicitly associated longitudinal stations. A
+transverse `X=constant` section plane is parallel to those orthographic rays and
+cannot locate their image points by ray-plane intersection. The chosen planes
+and station associations remain modeling assumptions, not recovered depth.
+
+`reference_space.triangulate_landmark` accepts observations containing `camera`,
+`pixel`, `image_size` and optional `scene`. It returns a plain `point`, per-view
+`reprojection_errors` in input order, their `max_reprojection_error`, world
+`ray_distances`, the strongest acute `ray_angle_degrees`, and
+`quantization_error` from storing the solved point in Blender precision. It
+minimizes unweighted squared perpendicular world distances to the camera rays,
+not pixel reprojection error. The reported residuals are measured from the
+returned point. Excess pixel error, insufficient angular separation or a point
+behind a camera raises `ValueError` without changing scene data.
+
+Choose the pixel tolerance from observation uncertainty at the supplied image
+size. Do not raise it simply to admit incompatible views. Small residuals only
+show agreement with those cameras and correspondences; they do not validate
+camera calibration or hidden shape. Recompute the points after changing either.
+
+This executable synthetic example moves a shared crease in an ordinary cage.
+Its two source frames have different aspects. The pixel pairs describe the same
+two crease endpoints; they are not a default profile or source-camera solution:
+
+```python
+import bpy
+from mathutils import Vector
+from reference_space import triangulate_landmark
+from local_edit import edit_region
+
+def source_frame(name, size, location):
+    scene = bpy.data.scenes.new(name)
+    scene.render.resolution_x, scene.render.resolution_y = size
+    scene.render.resolution_percentage = 100
+    camera = bpy.data.objects.new(name, bpy.data.cameras.new(name))
+    scene.collection.objects.link(camera)
+    camera.location = location
+    camera.rotation_euler = (-Vector(location)).to_track_quat('-Z', 'Y').to_euler()
+    camera.data.type, camera.data.sensor_fit = 'ORTHO', 'HORIZONTAL'
+    camera.data.ortho_scale = 4.0
+    return dict(camera=camera, image_size=size, scene=scene)
+
+side = source_frame('Source side', (800, 600), (0, -6, 0))
+front = source_frame('Source front', (600, 600), (6, 0, 0))
+observed = [((400, 240), (360, 255)), ((400, 360), (360, 345))]
+solved = [triangulate_landmark(
+    [dict(side, pixel=a), dict(front, pixel=b)], max_reprojection_error=.01)
+    for a, b in observed]
+
+data = bpy.data.meshes.new('Crease cage')
+data.from_pydata([(-.5, 0, -.3), (-.5, 0, .3), (0, 0, .3),
+                  (0, 0, -.3), (.5, 0, .3), (.5, 0, -.3)], [],
+                 [(0, 3, 2, 1), (3, 5, 4, 2)])
+data.update()
+cage = bpy.data.objects.new('Crease cage', data)
+bpy.context.scene.collection.objects.link(cage)
+edit_region(cage, region=[2, 3],
+            handles={2: solved[0]['point'], 3: solved[1]['point']},
+            max_displacement=.5)
+```
+
+The other four cage vertices remain fixed. Both faces use the same moved
+crease vertices. These coordinates can also populate authored profiles for
+`surface_patch.build_sections` in the assembly guide. Use ordinary native edits
+when the cage does not meet `edit_region`'s static/unparented contract. Neither
+path retains a live reference binding. Save a revision, inspect the combined
+form in the original views and a depth-revealing view, and revise the responsible
+sections before adding small fittings.
+
 ## Place reference landmarks in a chosen plane
 
 Establish the whole outline, widest sections and opening rims in a common
