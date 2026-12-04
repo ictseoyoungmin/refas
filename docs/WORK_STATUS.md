@@ -2,6 +2,10 @@
 
 ## Current resumption point
 
+Active [#508](https://github.com/ictseoyoungmin/refas/issues/508) makes the existing native-cage authoring route executable from source baseline `59fcd1052a5f03907494620485fd224aed5ff068`. The form guide authors a synthetic curved field, shared crease and actual aperture with ordinary Blender mesh data, selected edge crease weights and retained Subdivision/Solidify. Discovery routes relevant English/Korean tasks to that example; the startup entry, runtime APIs, installed file count and package version remain unchanged. Exact native execution and a fresh one-run sportbike comparison are in progress; no visual improvement is accepted yet. Working assets stay outside Git, and #456 retains its original whole-reference criteria.
+
+## Merged multiview native controls
+
 Unreleased [#506](https://github.com/ictseoyoungmin/refas/issues/506) adds explicit multiview landmark coordinates consumed by existing native cage/section editing, with source baseline `cf87e9ac72539780f0807508e7a93f41360ad4f5`. [PR #507](https://github.com/ictseoyoungmin/refas/pull/507) records integration and current CI. The optional point solver reports actual returned-point reprojection residuals and leaves source cameras, depth interpretations and correspondence choices authored. No new generator, installed module, persistent binding or mandatory entry sequence was added; published 2.3.2 is unchanged.
 
 Original R-07 inspection found no verified same-physical-point tank/saddle correspondence. Its width extrema and side heights therefore remain separate observations on view-facing planes, combined at explicitly associated longitudinal stations. The guide now explains why transverse station planes parallel to orthographic rays cannot be used for ray-plane intersection. The earlier four-way results remain frozen; a directed section correction is not attributed to an unused triangulation call.
