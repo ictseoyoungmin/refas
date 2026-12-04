@@ -3,9 +3,166 @@
 Use this guide for segmented mechanisms, armor and manufactured parts with
 visible joints. Begin with the reference's complete assembly and proportions.
 
-Sections: scale and hierarchy; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
+Sections: mating parts from one datum; scale and hierarchy; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
 motion hierarchy; surface attachments; useful poses; delivered animation;
 local component revisions.
+
+## Construct mating parts from one datum
+
+Identify both contacting faces, the receiving opening and the common axis before
+adding hardware. Design the two exterior silhouettes independently; derive their
+mating dimensions from the same boundary or frame. This small synthetic hinge
+uses a U-shaped fork, a separately shaped hub and an unthreaded headed pin. Its
+cheek clearance and real through-bores are explicit. A closed face with a dark
+panel, or a pin aligned beside an uncut solid, would not make this joint.
+
+Run this complete construction block in an empty production scene. The fork's
+inner cheeks are at `±(hub_width / 2 + clearance)`; the hub's side faces are at
+`±hub_width / 2`, measured in one native `Joint datum` frame. Both retain their
+own outer X/Z profile. One ordinary cylinder cuts the two fork arms and the hub
+on that frame's Y axis; the pin passes through all three bores, with its head
+bearing on the outside cheek. The frame can be placed obliquely in the assembly.
+
+```python
+import bpy
+import math
+from mathutils import Matrix, Vector
+
+hub_width, clearance = .46, .024
+outer = .55
+axis = Vector((0, 0, 0))  # Datum-local X/Z position; direction remains datum Y.
+mouth = hub_width / 2 + clearance
+
+def mesh(name, vertices, faces):
+    data = bpy.data.meshes.new(name + " mesh")
+    data.from_pydata(vertices, [], faces)
+    data.update()
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+# A single closed U-shaped cage, including the bridge behind the open mouth.
+outline = [(-.8, -outer), (.42, -outer), (.42, -mouth),
+           (-.44, -mouth), (-.44, mouth), (.42, mouth),
+           (.42, outer), (-.8, outer)]
+n = len(outline)
+vertices = [(x, y, z) for z in (-.32, .32) for x, y in outline]
+faces = [tuple(reversed(range(n))), tuple(range(n, 2*n))]
+faces += [(i, (i+1) % n, (i+1) % n+n, i+n) for i in range(n)]
+fork = mesh("Datum fork", vertices, faces)
+cheeks = fork.vertex_groups.new(name="mating:cheeks")
+cheeks.add([i for i, (_, y, _) in enumerate(vertices)
+            if abs(abs(y)-mouth) < 1e-6], 1, 'REPLACE')
+
+# This independent outline can be reshaped without changing the mating planes.
+profile = [(-.27, -.18), (-.20, -.26), (.16, -.26), (.34, -.15),
+           (1.15, -.11), (1.25, .07), (1.12, .23), (.22, .24),
+           (-.17, .27), (-.27, .16)]
+n = len(profile)
+vertices = [(x, y, z) for y in (-hub_width/2, hub_width/2)
+            for x, z in profile]
+faces = [tuple(range(n)), tuple(reversed(range(n, 2*n)))]
+faces += [(i, i+n, (i+1) % n+n, (i+1) % n) for i in range(n)]
+hub = mesh("Datum hub", vertices, faces)
+hub.vertex_groups.new(name="mating:sides").add(list(range(2*n)), 1, 'REPLACE')
+hub.data.transform(Matrix.Translation(-axis))
+hub.location = axis  # Native rotation origin coincides with the bores.
+
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.10, depth=2*outer+.2,
+    location=axis, rotation=(math.pi/2, 0, 0))
+bore = bpy.context.object
+bore.name = "Datum bore"
+bore["refas_role"] = "construction"
+bore.hide_render = True
+bore.display_type = 'WIRE'
+bore.hide_set(True)
+for obj in (fork, hub):
+    cut = obj.modifiers.new("Shared through bore", 'BOOLEAN')
+    cut.operation, cut.solver, cut.object = 'DIFFERENCE', 'EXACT', bore
+    bevel = obj.modifiers.new("Edge finish", 'BEVEL')
+    bevel.width, bevel.segments = .012, 3
+
+# One closed stepped pin: its shoulder is exactly on the outer fork face.
+n = 48
+rings = [(-outer-.055, .15), (-outer, .15),
+         (-outer, .083), (outer+.035, .083)]
+vertices = [(r*math.cos(2*math.pi*i/n), y, r*math.sin(2*math.pi*i/n))
+            for y, r in rings for i in range(n)]
+faces = [tuple(range(n)), tuple(reversed(range(3*n, 4*n)))]
+faces += [(k*n+i, (k+1)*n+i, (k+1)*n+(i+1) % n, k*n+(i+1) % n)
+          for k in range(3) for i in range(n)]
+pin = mesh("Datum pin", vertices, faces)
+pin.location = axis
+datum = bpy.data.objects.new("Joint datum", None)
+bpy.context.collection.objects.link(datum)
+for obj in (fork, hub, bore, pin):
+    obj.parent = datum
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+datum.location = (.3, -.2, .4)
+datum.rotation_euler = (.24, -.31, .18)
+bpy.context.view_layer.update()
+```
+
+Save this run as a native revision. In a **separate run opening that revision**,
+resolve every object by name. The following ordinary edit widens the hub, revises
+the receiving opening and shifts the common bore/pin axis. It changes only the
+named mating planes and dependencies; X/Z exterior edits remain intact. Reuse
+the saved Boolean modifiers, mesh datablocks and groups. Use the neutral child
+transforms above; restore a posed hub first. The datum may have another rigid
+rotation and translation, with unit scale and the same identity parent inverses.
+
+```python
+import bpy
+from mathutils import Matrix, Vector
+
+fork = bpy.data.objects["Datum fork"]
+hub = bpy.data.objects["Datum hub"]
+bore = bpy.data.objects["Datum bore"]
+pin = bpy.data.objects["Datum pin"]
+datum = bpy.data.objects["Joint datum"]
+hub_width, clearance = .50, .020
+axis = Vector((.025, 0, .012))
+bpy.context.view_layer.update()
+
+for obj, group_name, half_width in (
+    (hub, "mating:sides", hub_width/2),
+    (fork, "mating:cheeks", hub_width/2+clearance),
+):
+    group = obj.vertex_groups[group_name].index
+    to_datum = datum.matrix_world.inverted() @ obj.matrix_world
+    inverse = to_datum.inverted()
+    for vertex in obj.data.vertices:
+        if any(g.group == group and g.weight > 0 for g in vertex.groups):
+            point = to_datum @ vertex.co
+            point.y = half_width if point.y > 0 else -half_width
+            vertex.co = inverse @ point
+    obj.data.update()
+
+# Move the pivot without moving the independently edited exterior.
+shift = axis-hub.location
+hub.data.transform(Matrix.Translation(-shift))
+hub.location = axis
+bore.location = axis
+pin.location = axis
+bpy.context.view_layer.update()
+```
+
+Change one input at a time to inspect the boundary, gap and axis separately.
+Check both inner cheeks and the pin shoulder, temporarily hide the pin to see
+through the actual bores, then restore it. Rotate the hub about local Y through
+a small useful pose and restore its neutral rotation. The cutter stays on that
+axis; all three bores must remain concentric and the hub must clear the bridge.
+Compare fixed whole and close views before and after each retained change.
+
+This recipe covers parallel planar cheeks, straight bores and small axis shifts
+inside the available material. It does not add a controller, infer mating pairs
+from arbitrary meshes or automatically refit after other edits. The head seats
+one end; a removable pin's far-end retention remains undesigned. There are no
+bearing inserts, threads, load or manufacturing claims. Its reproducible native
+edit demonstrates this local construction, not general reconstruction quality
+or fidelity to a user's reference. For a folded skin overlap, use the paired
+shell constructor below; for independent support caps on sloping lands, use
+[support fitting](#seat-the-pads-of-an-independently-shaped-shell).
 
 ## Shape both sides of an overlap
 
@@ -61,8 +218,11 @@ For the three-station pair above, move only the middle station and revise its
 wall thicknesses, overlap and clearance:
 
 ```python
+import bpy
 from surface_patch import edit_lapped_shells
 
+cover = bpy.data.objects["Folded cover"]
+seat = bpy.data.objects["Receiving panel"]
 report = edit_lapped_shells(
     cover, seat, sections=[1], lip=[(.5, .10, .11)],
     cover_thickness=.03, seat_thickness=.03,

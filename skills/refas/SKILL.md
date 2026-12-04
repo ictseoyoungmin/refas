@@ -11,33 +11,42 @@ Create an editable 3D asset that answers the user's visual and practical require
 
 Inspect the complete original reference before modeling. Establish the intended use and any required movement from the user's request. Use existing decisions; ask only for missing information that would materially change the asset. Separate source-visible shape from inferred depth and engineered choices. Generated views and model renders are working aids, not new observations of the original.
 
-Read internal lines as carefully as the outline. Follow a highlight across a turn, a T-junction where one part hides another, or a revealing change of section. Decide which marks describe continuous skin, a crease, a real gap or only lighting/material. Keep ambiguous depth provisional.
+Read internal lines as carefully as the outline: highlights through turns, T-junctions, widest sections, openings and broad-face breaks. Distinguish continuous skin, creases, gaps and material marks. Establish a provisional source camera and common scene frame, then put these observations into editable cage vertices, profiles or section controls. A construction plane chooses depth for selected points; it does not make an entire panel flat. Keep adjoining faces on the same spatial crease. With several views, compare widths and profile depths at corresponding landmarks; retain conflicting projections and hidden depth as explicit interpretations.
 
-Translate visible features into geometry you can actually edit: the whole outline, widest sections, opening centers and rims, major plate corners, and the lines where broad faces change direction. Establish a provisional source camera and a common scene frame. Shape connected cross-sections of the whole so adjoining faces, openings and supports agree on depth, then refine their spatial anchors with image landmarks. Put those choices into the points, profiles or cage vertices that control the form and render the combined result. The form guide maps image points onto chosen section/face planes; camera and hidden depth remain hypotheses. Correct a visible discrepancy through its responsible controls; let that need determine the technique.
+## Choose useful authoring support
 
-A construction plane chooses depth for selected points; it does not establish that an entire panel is flat. Preserve the same 3D crease between adjoining faces, and derive a cover's seat, underside and deliberate clearance from their shared interface. Keep independent exterior shapes while coordinating the depths of mating boundaries and supports. Several unrelated planes can reproduce image outlines while leaving the assembled parts floating or intersecting.
-
-Resolve primary volume, proportions and negative spaces before small decoration. Inspect a neutral material from source-relevant angles. A smooth envelope needs additional sections or a different cage when it cannot express a defining ridge, hollow or return; more polygons or smoothing cannot supply that missing design. Keep defining surface transitions visible in the geometry. Return to broad proportions whenever the assembled result loses the reference's shape or appeal.
-
-Choose a construction that exposes the shape controls the part needs. Native mesh edits, sculpting, curves, lattices, subdivision, section surfaces and shared-boundary patches are available choices. Mix them when useful and change the construction when its controls cannot express the reference.
-
-For a jointed or layered asset, establish the whole load-bearing outline. Read front widths and profile depths at the same landmarks. Carry the bends in the line from body to foot or tip, the mass on either side, and the empty spaces between links into the geometry. Use the detailed views to resolve which surface passes in front. If views disagree, keep their projections separate and state the chosen interpretation.
-
-Construct one defining junction at the intended viewing distance before repeating it across the asset. Shape the two adjoining sections and their visible support together. Trace both ends and the direction of the free edge in the source crop. Read how much of the far contour remains visible and where it reappears. Put the lip, receiving surface and revealed strip into that cross-section. Check its neutral clay image beside the source crop, then turn or bend it to inspect depth. If the axis lines up but the assembly looks skinny or disconnected, reshape those sections together. Return to the whole asset at the same camera scale. Compare a second identity-defining region, such as the prow or a recessed opening, before repeating small fittings.
-
-Choose each part's shape from the observed outline and cross-sections. A housing may thicken around a bore, a shield may combine broad planes with a folded edge, and a slide may retain a straight bearing strip. Identify where each face is flat, turns at a crease or curves continuously; the part's name does not decide this. Shape those characteristic sections before instancing hardware. Shared geometry suits homologous parts. Reusing one section across unlike parts needs visible support in the source.
-
-Trace the skin edge-on before choosing a fit. A **flush hatch** follows the surrounding skin across its opening and bears on a land cut into the housing. A **proud rigid shell** has its own outline, face regions, thickness and free return. Author those from the reference and fit only its pads or flange to the carrier. A **flexible marking** can conform across its area. Inspect each end and the middle from an oblique angle to see where contact begins and daylight returns.
-
-Give the interior the controls its faces need. Keep a broad planar field planar, place a deliberate break where its direction changes, and add handles or cage rows where the surface actually curves. Separate longitudinal and transverse shape; neither a raised perimeter nor smooth normals supplies missing interior geometry. Choose face shape, material thickness, stand-off and edge bevel separately. A dark reveal may show a return wall or clearance rather than a thick plate. Keep each shell's characteristic section while shaping its carrier to fit underneath. An early body blockout is provisional: reduce or recess it where the finished panel's inner wall needs room. Check the evaluated layers together at their ends, bends and broad interiors; a carrier crossing the outer face can look like a dark paint patch. The section example in `references/production-assemblies.md` combines broad planes, an angular break and a limited curved return, alongside a separately shaped curved part.
-
-Build a recess from one mouth boundary, its side walls and floor or visible interior. Start its cutter outside all material entering the Boolean and extend it through the intended empty depth; a rim placed behind that skin leaves an exterior cap unless the cut reaches it. Keep later shells, supports and trim outside this aperture or give them compatible openings. Shape continuous folds with shared vertices. Spend edges at bends, silhouette breaks, UV boundaries and deformation. A flat rigid rectangle may stay one quad. Keep coating, chips and shallow markings on the surface texture. Temporarily hide repeated fittings, lights and markings to judge whether the remaining masses still identify the design. If an opening reads as a stripe or the limb as a chain of blocks, reopen the host or paired sections in the previous revision before adding detail.
-
-Locate axes and test a rough sweep early. On a new model, set final pivots and weights after the paired forms read correctly. On an existing asset, preserve explicitly required rig compatibility and use a separate revision to try a necessary pivot or proportion change. Inspect a loaded stance and a transition pose when movement forms part of the handoff.
-
-## Build and continue the native asset
+Before the first construction script, choose controls for the main form and any defining junction. These catalogue queries locate executable examples and exact helper signatures, prerequisites and limits. Use them when choosing or changing a construction; read only the matching section. Ordinary `bpy` remains a first-class choice.
 
 Paths are relative to the installed skill root. Use the entry script's absolute path from another directory. Store the project outside the skill.
+
+```bash
+python3 scripts/produce.py authoring-capabilities --query "mating parts"
+```
+
+| Intended edit | Short query | Guide section |
+| --- | --- | --- |
+| Shape the primary volume and its face transitions | `sparse cage` or `interpolate sections` | [Native cage](references/production-form.md#shape-a-sparse-native-cage) or [corresponding sections](references/production-assemblies.md#interpolate-corresponding-sections) |
+| Construct two parts' supports, mating faces or fasteners | `mating parts` | [Construct mating parts from one datum](references/production-assemblies.md#construct-mating-parts-from-one-datum) |
+| Revise a saved cover and its receiving edge together | `edit paired interface` | [Saved paired interface](references/production-assemblies.md#edit-a-saved-paired-interface) |
+| Place or retain rigid hardware on a host surface | `attachment` | [Rigid surface mounting](references/production-assemblies.md#mount-rigid-details-on-the-actual-surface) |
+
+Use `image landmark` for source-camera coordinates, `bridge` for existing cage boundaries, and `hinge` for both mating construction and motion hierarchy. Search uses all supplied terms; shorten a failed query or omit `--query` to list the installed routes. Helpers serve the chosen geometry edit; they do not interpret the reference for you.
+
+## Shape the whole and its defining junctions
+
+Resolve primary volume, proportions and negative spaces before decoration. For linked parts, carry the bends, masses and empty spaces from body to tip into the whole outline. Choose native mesh edits, sculpting, curves, lattices, subdivision, section surfaces or shared-boundary patches for the controls the shape needs. Change construction when it cannot express a defining ridge, hollow or return; more polygons or smoothing cannot supply that design. Give each part its own observed planar, angular or curved sections. Reuse geometry for homologous parts, with visible support for any broader reuse.
+
+Construct both sides of a junction from a shared contact frame, boundary or axis. Identify the receiving face, the contacting face, their support into each part and the intended clearance or contact. Keep the parts' exterior shapes independent while coordinating those mating features. A **flush hatch** shares its housing's skin and bears on a cut land; a **proud rigid shell** keeps its own faces and free return while its pads or flange fit the carrier; a **flexible marking** may conform across its area. When the interface changes, revise the affected receiving faces and supports with it. Parenting or aligned axes alone do not construct those surfaces.
+
+Build one defining junction at the intended viewing distance before repeating fittings. Shape both adjoining sections and their visible support together. Trace the near lip and where the far contour disappears and returns; include the receiving surface and revealed strip in the section. Compare neutral clay with the source crop, then turn or bend the assembly to inspect depth. If it looks skinny or disconnected despite an aligned axis, reshape the sections together. Return to the whole at the same camera scale and compare a second defining region, such as the prow or a recessed opening.
+
+Keep broad planar fields planar and add interior controls where the surface changes direction or curves. Separate longitudinal shape, transverse shape, wall thickness, stand-off and bevel. A dark edge may be a return or clearance. Shape the carrier behind the finished shell's inner wall, recessing a provisional blockout where needed. Inspect ends, bends and broad interiors together; a carrier crossing an outer face can resemble a paint patch. The [section example](references/production-assemblies.md#interpolate-corresponding-sections) retains distinct planar, angular and curved regions.
+
+Build a recess from its mouth, walls and floor or visible interior. Begin a Boolean cutter outside all entering material and extend it through the intended empty depth; later shells, supports and trim need compatible openings. Use shared vertices for continuous folds. Spend edges at bends, silhouette breaks, UV boundaries and deformation; a flat rigid rectangle may remain one quad. Keep chips and shallow markings in the surface texture. Hide repeated fittings and markings temporarily: if the masses lose the design or an opening reads as a stripe, correct the host or paired sections before adding detail.
+
+Locate axes and test a rough sweep early. Set final pivots and weights after the paired forms read correctly. On an existing asset, preserve explicitly required rig compatibility and try necessary pivot or proportion changes in a separate revision. Inspect a loaded stance and transition pose when movement is required.
+
+## Build and continue the native asset
 
 ```bash
 python3 scripts/produce.py doctor
@@ -74,20 +83,10 @@ python3 scripts/produce.py restore --root PROJECT --revision REVISION_ID
 
 Use temporary `inspect --root PROJECT --object NAME` queries for a bounded scene question. Add topology details or motion frames only when needed. Use `verify` when checking recorded artifact integrity; hashes and topology counts do not judge resemblance or usability.
 
-## Use an operation guide when the geometry needs it
-
-Choose the intended geometry edit before looking up a helper. The catalogue returns exact callable signatures, prerequisites and guide sections:
-
-```bash
-python3 scripts/produce.py authoring-capabilities --query "bridge"
-```
-
-Read the matching section, not every guide. Ordinary `bpy` remains a first-class choice even when a helper exists; use the helper only for the edit it improves.
+## Other operation guides
 
 | Current need | Guide |
 | --- | --- |
-| Whole volume, sculpting, cuts, grooves and unions | `references/production-form.md` |
-| Overlapping shells from one lip, integral folds, joint supports, corresponding sections and attachments | `references/production-assemblies.md` |
 | Cloth transitions, folds and garment construction | `references/production-garments.md` |
 | Fixed comparison views and source-view interpretation | `references/production-review.md` |
 | Mesh defects, retopology, optimization and output compatibility | `references/production-topology.md` |

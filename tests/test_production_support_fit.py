@@ -122,15 +122,166 @@ def exercise(folder):
         assert min((v.co - Vector(p)).length for v in delivered.data.vertices) < 2e-6
 
 
+def exercise_relationships(folder, case):
+    import bpy
+    from mathutils import Euler, Matrix, Vector
+    from support_fit import seat_support_faces
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    def make(name, points, faces):
+        data = bpy.data.meshes.new(name)
+        data.from_pydata(points, [], faces)
+        data.update()
+        obj = bpy.data.objects.new(name, data)
+        bpy.context.collection.objects.link(obj)
+        return obj
+
+    shell = make('Pad', [(-.5,-.5,0),(.5,-.5,0),(.5,.5,0),(-.5,.5,0),
+                         (-.5,-.5,1),(.5,-.5,1),(.5,.5,1),(-.5,.5,1)],
+                 [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+    host = make('Land', [(-2,-2,2),(-2,2,2),(2,2,2),(2,-2,2)], [(0,1,2,3)])
+
+    if case == 'independent parents':
+        # Different nonuniform parent frames describe the same world-space pad
+        # and land. Their unchanged frames must remain supported.
+        frames = [((3,-2,1),(.2,-.3,.4),(1.2,.8,1.1)),
+                  ((-1,2,-3),(-.3,.2,-.1),(.7,1.4,.9))]
+        for obj, (position, rotation, scale) in zip((shell, host), frames):
+            parent = bpy.data.objects.new(obj.name + ' frame', None)
+            bpy.context.collection.objects.link(parent)
+            parent.matrix_world = (Matrix.Translation(position) @
+                Euler(rotation).to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1)))
+            obj.parent = parent
+            bpy.context.view_layer.update()
+            inverse = obj.matrix_world.inverted()
+            for vertex in obj.data.vertices:
+                vertex.co = inverse @ vertex.co
+            obj.data.update()
+    elif case == 'dependent land':
+        # Keep the land initially at z=2, but make its frame follow the cap.
+        host.parent = shell
+        host.parent_type = 'VERTEX_3'
+        host.parent_vertices = (4,5,6)
+        bpy.context.view_layer.update()
+        host.matrix_parent_inverse = host.matrix_world.inverted()
+    elif case == 'driven source frame':
+        # A native mesh-data driver changes the source frame after cap writes.
+        curve = shell.driver_add('location', 2)
+        variable = curve.driver.variables.new()
+        variable.name = 'cap_height'
+        variable.type = 'SINGLE_PROP'
+        target = variable.targets[0]
+        target.id_type = 'MESH'
+        target.id = shell.data
+        target.data_path = 'vertices[4].co[2]'
+        curve.driver.expression = 'cap_height - 1'
+    elif case == 'driven land cage':
+        # Mesh-ID targets leave both object matrices unchanged while moving
+        # the receiving face. Restoring the source must also settle the land.
+        for i in range(4):
+            curve = host.data.driver_add('vertices[%d].co' % i, 2)
+            variable = curve.driver.variables.new()
+            variable.name = 'cap_height'
+            variable.type = 'SINGLE_PROP'
+            target = variable.targets[0]
+            target.id_type = 'MESH'
+            target.id = shell.data
+            target.data_path = 'vertices[4].co[2]'
+            curve.driver.expression = 'cap_height + 1'
+    elif case == 'driven source cage':
+        curve = shell.data.driver_add('vertices[4].co', 2)
+        curve.driver.expression = '1'
+    elif case == 'disabled nodes':
+        modifier = host.modifiers.new('Disabled construction', 'NODES')
+        modifier.show_viewport = modifier.show_render = False
+    elif case == 'independent parent nodes':
+        parent = make('Independent parent', [(0,0,0),(1,0,0),(0,1,0)], [(0,1,2)])
+        parent.modifiers.new('Unrelated construction', 'NODES')
+        host.parent = parent
+    elif case == 'ordinary source parent':
+        # Object parenting depends on the source transform, which this cage
+        # edit does not move. Unlike vertex parenting, this is a stable fit.
+        host.parent = shell
+    else:
+        raise AssertionError(case)
+    bpy.context.view_layer.update()
+
+    def coordinates(obj):
+        return tuple(tuple(vertex.co) for vertex in obj.data.vertices)
+
+    def state(obj):
+        return (coordinates(obj), tuple(tuple(row) for row in obj.matrix_world),
+                obj.data.as_pointer(), obj.parent, obj.parent_type, tuple(obj.parent_vertices),
+                tuple(tuple(face.vertices) for face in obj.data.polygons),
+                tuple((m.as_pointer(), m.show_viewport, m.show_render) for m in obj.modifiers))
+
+    before = tuple(state(obj) for obj in (shell, host))
+    before_world = [shell.matrix_world @ vertex.co for vertex in shell.data.vertices]
+    errors = {'dependent land': 'world frame', 'driven source frame': 'world frame',
+              'driven land cage': 'receiving cage', 'driven source cage': 'proposed support cage'}
+    try:
+        fitted = seat_support_faces(shell, host, face_pairs=[(1,0)],
+                                    direction=(0,0,1), max_travel=2)
+    except ValueError as error:
+        if case not in errors:
+            raise
+        assert errors[case] in str(error), str(error)
+        bpy.context.view_layer.update()
+        assert tuple(state(obj) for obj in (shell, host)) == before
+        for owner in (shell, shell.data, host.data):
+            if owner.animation_data:
+                assert all(curve.driver.is_valid for curve in owner.animation_data.drivers)
+    else:
+        assert case not in errors, 'unstable support fit was silently accepted'
+        assert fitted == (4,5,6,7)
+        bpy.context.view_layer.update()
+        assert coordinates(shell)[:4] == before[0][0][:4]
+        assert state(host) == before[1]
+        assert state(shell)[1:] == before[0][1:]
+        for i in fitted:
+            point = shell.matrix_world @ shell.data.vertices[i].co
+            expected = Vector((before_world[i].x, before_world[i].y, 2))
+            assert (point - expected).length < 1e-5, (tuple(point), tuple(expected))
+
+
 @unittest.skipUnless(os.environ.get('REFAS_BLENDER_TESTS') == '1' and BLENDER, 'native Blender opt-in')
 class SupportFitTests(unittest.TestCase):
-    def test_rigid_crown_with_two_independently_sloped_lands(self):
+    def probe(self, function, *args):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             script = root/'run.py'
             script.write_text('from pathlib import Path\nimport sys\nsys.path.insert(0,' +
                               repr(str(ROOT/'skills/refas/scripts/production')) + ')\n' +
-                              inspect.getsource(exercise) + '\nexercise(Path(' + repr(work) + '))\n')
+                              inspect.getsource(function) + '\n' + function.__name__ +
+                              '(Path(' + repr(work) + ')' + ''.join(', ' + repr(arg) for arg in args) + ')\n')
             run = subprocess.run([BLENDER,'-b','--factory-startup','-t','1','--python-exit-code','1',
                                   '--python',str(script)],capture_output=True,text=True,timeout=100)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    def test_rigid_crown_with_two_independently_sloped_lands(self):
+        self.probe(exercise)
+
+    def test_independent_nonuniform_parent_frames_remain_supported(self):
+        self.probe(exercise_relationships, 'independent parents')
+
+    def test_vertex_parented_land_rolls_back_after_native_update(self):
+        self.probe(exercise_relationships, 'dependent land')
+
+    def test_driven_source_frame_rolls_back_after_native_update(self):
+        self.probe(exercise_relationships, 'driven source frame')
+
+    def test_mesh_driven_land_rolls_back_source_and_receiving_cage(self):
+        self.probe(exercise_relationships, 'driven land cage')
+
+    def test_mesh_driven_source_preserves_original_cage_after_rejection(self):
+        self.probe(exercise_relationships, 'driven source cage')
+
+    def test_disabled_geometry_nodes_remain_supported(self):
+        self.probe(exercise_relationships, 'disabled nodes')
+
+    def test_independent_mesh_parent_with_nodes_remains_supported(self):
+        self.probe(exercise_relationships, 'independent parent nodes')
+
+    def test_ordinary_host_parent_to_source_remains_supported(self):
+        self.probe(exercise_relationships, 'ordinary source parent')
