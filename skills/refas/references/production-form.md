@@ -81,46 +81,67 @@ UVs, weights and shape keys need explicit transfer if topology changes.
 
 ## Place reference landmarks in a chosen plane
 
-Start with the whole outline, the widest section, the centers and rims of major
-openings, and the corners of the largest plates. Compare their projections at
-one image scale before adding small panels. A point placed correctly in the
-image can still have wrong depth; inspect a second view and the resulting
-cross-sections. With several original views, each camera is a separate
-hypothesis and the same 3D feature must answer their projections together.
+Establish the whole outline, widest sections and opening rims in a common
+spatial layout before refining individual plate corners. Put adjoining faces
+and their support into compatible sections. Image rays constrain projection;
+they do not determine depth, planarity or contact. A construction plane can
+locate a section through several surfaces rather than flatten a complete part.
+With several original views, the same 3D feature must answer their projections
+together; each camera and hidden depth remains a provisional interpretation.
 
-`reference_space.image_to_plane` intersects an image ray with an independently
+`reference_space.image_to_plane` intersects an image ray with an explicitly
 chosen world plane. Use an existing Blender perspective or orthographic camera
-representing the source view, the original full image dimensions, and explicit
-plane origin/normal. It does not find the camera or infer the plane. This small
-synthetic example places a rectangular opening in the plane `z=0`:
+representing the source view, the full image dimensions and a plane anchored
+to the intended section or interface. It does not find the camera or infer the
+plane. This synthetic fold places one broad face in `z=0`, then constrains the
+adjoining face to pass through the same spatial crease:
 
 ```python
 import bpy
+from mathutils import Vector
 from reference_space import image_to_plane, project_to_image
 
-# source_camera already represents the chosen source view. These synthetic
-# pixels illustrate the mapping; measure the actual outline in the original.
+# source_camera represents a provisional source view. These synthetic pixels
+# and face directions illustrate the construction, not a default part shape.
 image_size = (1000, 750)
 bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = image_size
-mouth_pixels = [(380, 330), (610, 330), (610, 470), (380, 470)]
-mouth = [image_to_plane(source_camera, p, image_size=image_size,
-                        plane_origin=(0, 0, 0), plane_normal=(0, 0, 1))
-         for p in mouth_pixels]
-# Use mouth as the shared rim of the host opening and its adjoining faces.
-projected = [project_to_image(source_camera, p, image_size=image_size)
-             for p in mouth]
+face_plane = dict(plane_origin=(0, 0, 0), plane_normal=(0, 0, 1))
+crease = [Vector(image_to_plane(source_camera, p, image_size=image_size, **face_plane))
+          for p in [(440, 300), (440, 500)]]
+along = (crease[1] - crease[0]).normalized()
+across = Vector((.6, 0, -.8))  # Authored direction into the adjoining face.
+side_plane = dict(plane_origin=crease[0], plane_normal=along.cross(across))
+left = [image_to_plane(source_camera, p, image_size=image_size, **face_plane)
+        for p in [(340, 300), (340, 500)]]
+right = [image_to_plane(source_camera, p, image_size=image_size, **side_plane)
+         for p in [(540, 300), (540, 500)]]
+
+mesh = bpy.data.meshes.new('Shared crease cage')
+mesh.from_pydata([left[0], crease[0], crease[1], left[1], right[0], right[1]],
+                 [], [(0, 3, 2, 1), (1, 2, 5, 4)])
+mesh.update()
+fold = bpy.data.objects.new('Folded face', mesh)
+bpy.context.scene.collection.objects.link(fold)
+wall = fold.modifiers.new('Inward wall', 'SOLIDIFY')
+wall.thickness, wall.offset = .025, -1
+projected = [project_to_image(source_camera, p, image_size=image_size) for p in crease]
 ```
+
+Both faces reuse the crease vertices. Choose another section or face direction
+where the reference bends; a whole panel can contain several planar and curved
+regions. For separate components, keep independent vertices and derive the
+seam, lap or bearing from the shared interface. A flush cover comes from its
+receiving footprint; a proud cover retains its own exterior and connects at
+selected supports. Neither needs an unrelated plane for each mating surface.
 
 Pixels use top-left image-edge coordinates; add `.5` yourself when starting
 from integer pixel-center indices. Use the full uncropped camera image with
 matching aspect, including pixel aspect; proportional resizing is supported.
-The construction plane is a depth choice, not the carrier's surface. Place
-other sections on their own planes or edit the resulting ordinary 3D points.
-Trace visible silhouette corners, plate breaks and aperture rims together;
-do not derive every exterior panel by offsetting one body envelope. Forward
-projection reports coordinates, including points outside the image, without
-judging likeness. Re-render the combined masses and openings under the chosen
-camera before repeating a successful detail across the asset.
+Keep the independently authored exterior while fitting its selected contacts;
+do not derive every panel by offsetting one carrier envelope. Forward projection
+reports coordinates, including points outside the image, without judging
+likeness. Compare the combined masses and openings under the chosen camera;
+a roundtrip of the same lifted points only confirms the coordinate conversion.
 
 ## Reshape the whole or a masked region
 
@@ -177,16 +198,30 @@ or `INTERSECT` to retain their overlap. Blender's native Exact Boolean stays
 editable. The target cage, object identity, parent and existing layers survive;
 the evaluated topology can change.
 
+Construct an opening's empty volume from outside the outermost evaluated
+material spanning its mouth through the intended tunnel or cavity depth.
+Derive the host mouth, rim and tunnel from one aperture boundary. A cutter
+starting at an independently placed rim can leave a solid cap ahead of it;
+include the host's actual outer extent along the cut direction. Give every
+later shell, support or trim crossing that empty volume a compatible opening,
+or shape it outside the aperture.
+
 ```python
 import bpy
+from mathutils import Vector
 from mesh_form import boolean_form
 
-# Prepare a closed solid crossing the intended opening. Place and size it
-# against the actual body rather than guessing from a front view alone.
-bpy.ops.mesh.primitive_cube_add(size=1, location=(1.15, 0, 0.15))
+# Synthetic through-opening along world Y; X/Z place its authored mouth.
+# A blind pocket instead ends at its deliberately chosen interior floor.
+bpy.context.view_layer.update()
+evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+ys = [(evaluated.matrix_world @ Vector(corner)).y for corner in evaluated.bound_box]
+front, back = min(ys), max(ys)
+margin = .02  # World units; extend beyond both evaluated outer faces.
+bpy.ops.mesh.primitive_cube_add(size=1, location=(1.15, (front + back) / 2, .15))
 cutter = bpy.context.object
 cutter.name = 'OpeningCutter'
-cutter.scale = (0.45, 2.0, 0.35)
+cutter.scale = (.45, back - front + 2 * margin, .35)
 boolean_form(body, 'Opening', operand=cutter, operation='DIFFERENCE')
 ```
 
