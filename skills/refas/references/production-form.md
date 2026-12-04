@@ -191,6 +191,14 @@ for point in panel.data.vertices:
 panel.data.update()
 ```
 
+When several controls need different displacements and the intervening vertices
+should move with them, use the [joint local edit](production-assemblies.md#edit-several-local-targets-with-a-fixed-surrounding-cage)
+on the saved cage. It retains this Subdivision/Solidify stack and selected
+creases; choose a region that leaves the intended crease, rim and attachments
+outside it. Targets address basis vertices, not points on the evaluated skin.
+Subdivision can move that skin beyond the edited region, so inspect the broad
+field and its neighbouring boundaries after the edit.
+
 Choose a different cage layout when the next part has different face regions,
 returns or openings. Section surfaces, boundary patches, sculpting and ordinary
 unsmoothed faces remain useful alternatives; this example adds no fixed method

@@ -112,13 +112,18 @@ def _static(obj, label):
 
 def _shell_modifier(obj):
     types = [m.type for m in obj.modifiers]
-    if types != [kind for kind in ('SOLIDIFY', 'BEVEL', 'WEIGHTED_NORMAL') if kind in types]:
-        raise ValueError('source supports optional Solidify, Bevel and Weighted Normal in that order without duplicates')
+    if types != [kind for kind in ('SUBSURF', 'SOLIDIFY', 'BEVEL', 'WEIGHTED_NORMAL') if kind in types]:
+        raise ValueError('source supports optional Subdivision, Solidify, Bevel and Weighted Normal in that order without duplicates')
     if any(m.show_viewport != m.show_render for m in obj.modifiers):
         raise ValueError('source modifiers must have matching viewport/render visibility')
-    if not types or types[0] != 'SOLIDIFY':
+    if types and types[0] == 'SUBSURF':
+        m = obj.modifiers[0]
+        if (not m.show_viewport or not m.show_render or m.subdivision_type != 'CATMULL_CLARK'
+                or m.levels <= 0 or m.levels != m.render_levels):
+            raise ValueError('source Subdivision must be enabled Catmull-Clark with equal positive viewport/render levels')
+    if 'SOLIDIFY' not in types:
         return None
-    m = obj.modifiers[0]
+    m = obj.modifiers[types.index('SOLIDIFY')]
     if (not m.show_viewport or not m.show_render
             or m.solidify_mode != 'EXTRUDE' or not m.use_rim or m.use_rim_only or m.vertex_group
             or m.thickness_clamp != 0 or not math.isfinite(m.thickness) or m.thickness <= 0
@@ -362,12 +367,15 @@ def edit_region(mesh, *, region, handles, max_displacement, distances=(), shell_
     region indices to absolute world targets. Bounds use ``{name,min,max}`` plus:
     ``distances``: ``vertices=(a,b)``; ``shell_pairs``: source ``vertex=i``;
     ``obstacles``: ``object``, sample ``vertices``, world ``direction``.
-    Optional plain Solidify, Bevel and Weighted Normal are retained in that
-    order, each at most once, with matching viewport/render visibility.
-    Solidify must remain enabled. Shell pairs use its verified prefix before
-    Bevel/Weighted Normal; final finish margins require separate inspection.
+    Optional Subdivision, plain Solidify, Bevel and Weighted Normal are retained
+    in that order, each at most once, with matching viewport/render visibility.
+    Subdivision must be enabled Catmull-Clark with equal positive levels;
+    Solidify must remain enabled. Shell pairs require no Subdivision and use
+    the verified Solidify prefix before Bevel/Weighted Normal.
     A failed constraint rejects this proposal, not all possible feasible edits.
-    Frozen exterior refers to the cage, not neighboring evaluated shell normals.
+    Handles, distance pairs and ray origins refer to the basis cage. Only its
+    exterior coordinates are frozen: an evaluated surface may move beyond the
+    region and need not pass through handles. Inspect final finishes separately.
     ``trueResiduals`` describe the ideal linear solve; ``maxRealizationError``
     separately bounds every stored region point against that solved proposal.
     """
@@ -426,6 +434,8 @@ def edit_region(mesh, *, region, handles, max_displacement, distances=(), shell_
         name, low, high = _bound(spec, ('vertex',))
         shells.append((name, low, high, _index(spec['vertex'], n, name)))
     if shells:
+        if mesh.modifiers and mesh.modifiers[0].type == 'SUBSURF':
+            raise ValueError('shell pairs are unsupported with Subdivision; basis-to-shell correspondence is not preserved')
         if solidify is None:
             raise ValueError('shell pairs require the supported Solidify modifier')
         _shell_points(mesh, matrix)
@@ -458,7 +468,7 @@ def edit_region(mesh, *, region, handles, max_displacement, distances=(), shell_
         committed = True
         return {'object': mesh.name, 'regionVertices': len(selected), 'handleCount': len(targets),
                 'iterations': iterations, 'trueResiduals': residuals, **report,
-                'scope': 'frozen source cage; Solidify pairs before finishes; finite named pair/ray samples only; no final finish, global thickness or collision guarantee'}
+                'scope': 'frozen basis cage only; Solidify pairs without Subdivision before finishes; finite named cage pair/ray samples only; no evaluated surface, final finish, global thickness or collision guarantee'}
     finally:
         if not committed:
             for i in selected:
