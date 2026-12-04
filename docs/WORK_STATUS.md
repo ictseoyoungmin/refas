@@ -2,7 +2,13 @@
 
 ## Current resumption point
 
-Unreleased development is tracked in [#504](https://github.com/ictseoyoungmin/refas/issues/504): a native edit of an existing compatible paired interface, with selected world-space boundary and dimension changes. The published baseline is `8d147952d78e042482ae668476337aefb4cb1ba0` (**2.3.2**). No new release or general source-fidelity acceptance follows from this implementation.
+Active unreleased development is tracked in [#506](https://github.com/ictseoyoungmin/refas/issues/506): explicit multiview landmark coordinates consumed by existing native cage/section editing, with source baseline `cf87e9ac72539780f0807508e7a93f41360ad4f5`. The optional point solver reports actual reprojection residuals and leaves source cameras, depth interpretations and correspondence choices authored. No new generator, persistent binding or mandatory entry sequence is planned.
+
+Original R-07 inspection found no verified same-physical-point tank/saddle correspondence. Its width extrema and side heights therefore remain separate section-plane observations. A directed native saddle continuation will use those controls; the added triangulation is exercised separately on explicit common landmarks. Keep the earlier four-way results frozen and do not attribute a section-plane correction to an unused triangulation call. Source-bound visual acceptance and verification are pending.
+
+## Merged paired-interface editing and R-07 diagnostic
+
+Unreleased [#504](https://github.com/ictseoyoungmin/refas/issues/504) merged through [#505](https://github.com/ictseoyoungmin/refas/pull/505): a native edit of an existing compatible paired interface, with selected world-space boundary and dimension changes. The published baseline is `8d147952d78e042482ae668476337aefb4cb1ba0` (**2.3.2**). No new release or general source-fidelity acceptance follows from this implementation.
 
 A separate R-07 motorcycle experiment freezes that baseline's tools and detailed guides. Four fresh workers vary only the startup guide (2,014 versus 423 words) and access to one early side/front/top render event. Each receives the same source image, 30-minute cap and two successful authoring stages. Final outputs are reviewed after freezing; one trial per condition is diagnostic evidence, not a general performance estimate. The new interface edit is evaluated separately after those trials, so it cannot confound their comparison. Working assets and full protocol remain outside Git.
 
