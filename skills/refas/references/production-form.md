@@ -19,6 +19,10 @@ required boundaries and sharp features while evaluating the resulting surface.
 See `production-assemblies.md` for executable examples. If the surface folds,
 distorts a feature or gives uneven reflections, revise its controls or change
 construction. Increasing density alone does not change the intended shape.
+For a concave panel or an opening, the [shared-boundary example](production-assemblies.md#create-surfaces-from-outlines-and-sections)
+constructs the surrounding faces, fold and returned wall together, then seats a
+rigid foot on the resulting host. Place the opening corners and face junctions
+before choosing the patch layout.
 
 Read the primary load path or main volume, the secondary planes that turn or cut it, and the tertiary edge treatment in that order. Locate a crease by its start, bend and termination on the surrounding faces. Check the direction of their normals under oblique light. Use a faceted transition where a panel is pressed, a fuller blend where a casting thickens into a mounting boss, or a flat land and cutter radius where a pocket is machined, when the visible evidence supports that interpretation. A line that changes with the light may be a reflection. A painted boundary can use a material assignment on continuous geometry.
 
