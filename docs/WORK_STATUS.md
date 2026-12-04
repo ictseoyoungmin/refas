@@ -2,26 +2,19 @@
 
 ## Current resumption point
 
-The production source targets **2.3.1**. The [release record](https://github.com/ictseoyoungmin/refas/issues/499) tracks exact-main publication, the fresh first-build comparison and downloaded-package installation. [#498](https://github.com/ictseoyoungmin/refas/issues/498) fixes discovery of independent curved-shell authoring and removes the fixed method preference. Existing projects and helper signatures require no migration. The [2.3.0 record](https://github.com/ictseoyoungmin/refas/issues/496) retains the previous release and walking-fortress evidence. General reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), native diagnostic rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and measured cost/timing [#436](https://github.com/ictseoyoungmin/refas/issues/436) remain open.
+The production source targets **2.3.2**. [Implementation #501](https://github.com/ictseoyoungmin/refas/issues/501) corrects reference-controlled initial form authoring, and [release #502](https://github.com/ictseoyoungmin/refas/issues/502) tracks exact-main publication and downloaded-package installation. Existing native projects need no migration. The original 2.2.1 / 2.3.0 / AnyMachine comparison and both 2.3.1 candidates remain frozen outside Git.
 
-The later armored-housing comparison used one independent first build each for
-2.2.1, 2.3.0 and AnyMachine, with common render settings and frozen native files.
-The user rejected all three for source fidelity and preferred AnyMachine
-relatively. The 2.3.0 panels exposed broad unshaped face interiors and planar
-dorsal facets; 2.2.1 had real curvature but inherited a common carrier section.
-Some later shells also entered an already-cut opening. Original blind scores
-and artifacts remain unchanged; their close aggregate scores do not clear
-these visible failures. The 2.3.1 scope is a bounded discovery/guidance correction,
-with actual native and fresh-agent evidence recorded in #498/#499.
+The user rejected the final 2.3.1 armor housing for fundamental likeness and over-rounded surfaces. Its exact script repeated crowned sections across unlike parts and derived their exterior from a common carrier. Longitudinal interpolation was LINEAR and there was no Subdivision modifier; these did not cause the bulges. The prior discovery/guidance patch and successful package verification therefore do not establish visual improvement.
 
-The first 2.3.1 candidate trial adopted independently curved section shells but
-buried portions of them in its provisional carrier. Actual cross-section probes
-confirmed that some outer faces crossed the body, despite a valid individual
-mesh and successful export. That output is retained as rejected visual evidence.
-The revised guidance therefore treats the body blockout as provisional and
-checks the finished inner wall, carrier and free gap together, including broad
-interiors and points between authored rows. The next independent build and the
-release verdict are recorded separately in #498/#499; no earlier output is edited.
+The 2.3.2 correction makes planar/angular/curved authoring choices equally discoverable, replaces the universal crown-shaped example with distinct section families, and supplies optional camera/image-to-chosen-plane controls for observed landmarks. The author still chooses camera and inferred depth. Actual fresh first-build results, any rejected candidates and independent before/after conclusions are recorded in #501/#502; no synthetic test is a source-fidelity certificate.
+
+The first 2.3.2 development trial is also rejected and retained outside Git. It placed unlike plate outlines on unrelated image-fitting planes, producing floating upper plates and an incoherent front assembly; its aperture cutter stopped behind the host's exterior cap. A blind reviewer preferred the frozen 2.3.1 baseline despite that baseline's already-rejected resemblance. A supplemental render from the trial's own source camera retained these defects. The correction therefore includes shared spatial interface/section depth, a two-face shared-crease example, and cavity extent from outside the host at the Boolean's insertion stage. This is an authoring correction, not a demonstrated projection-math defect. Subsequent evidence must identify the revised skill separately from this failed input and preserve the negative result.
+
+The final corrected-package first-build also failed source-fidelity review. Two independent anonymous reviewers ranked it below both the rejected 2.3.1 and original AnyMachine A, citing floating top plates, coarse facets and excessive gaps; all candidates remained insufficiently faithful. The authored prow roof and mirrored cheek used different spatial rails, while the section helper correctly emitted the requested cage. This distinguishes the source of the geometric error but does not establish that the new guidance reliably improves initial authoring. Keep this result and its original verdict frozen.
+
+A separate directed continuation uses the same installed package, copied native revision history, explicit shared-rail/seat corrections and actual render feedback. Its observed result is recorded in #501/#502, without replacing the first-shot experiment or attributing native-edit improvements to an unused new helper. The accepted source scope is explicit coordinate controls, corrected construction examples and discovery; initial and general source fidelity remain unproven.
+
+General reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), native diagnostic rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and measured cost/timing [#436](https://github.com/ictseoyoungmin/refas/issues/436) remain open under the explicit follow-up milestone. The [2.3.1 release record](https://github.com/ictseoyoungmin/refas/issues/499) retains prior publication and negative visual findings.
 
 ## Verified 2.2.1 baseline
 

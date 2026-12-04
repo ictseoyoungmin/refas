@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.3.1.** The package, Python entry and plugin metadata share
+**Package version: 2.3.2.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -13,9 +13,9 @@ published versions and their verified installation archives. Follow the
 [2.0 evidence ledger](docs/development/refas-2-progress.md) and
 [work status](docs/WORK_STATUS.md) for the demonstrated scope.
 
-For a raised shell, shape its crown, transverse sections and returns from the reference. The optional `seat_support_faces` operation fits its modeled stand-offs to their individual lands. A flush hatch can share a cut in its housing. An overlap can be built from one mating lip. Coating wear and markings can be painted into an editable host UV image. See the [assembly guide](skills/refas/references/production-assemblies.md) and [surface finish example](skills/refas/references/production-form.md#paint-a-surface-finish-on-the-host).
+For a raised shell, shape its outline, broad faces, angular breaks and curved regions from the reference. Keep its exterior independent of the receiving body while coordinating adjoining faces and supports through their shared spatial interface. A flush hatch can share a cut in its housing, and an overlap can be built from one mating lip. The [assembly guide](skills/refas/references/production-assemblies.md) demonstrates distinct planar and curved sections. The [form guide](skills/refas/references/production-form.md#place-reference-landmarks-in-a-chosen-plane) maps image landmarks into explicitly chosen camera/plane coordinates without inferring depth, and constructs neighboring face directions from one 3D crease.
 
-The [2.3.1 release record](https://github.com/ictseoyoungmin/refas/issues/499) tracks publication, the whole-object comparison and isolated installation. This version packages 31 installed skill files and 35 files overall. The [2.3.0 release record](https://github.com/ictseoyoungmin/refas/issues/496) preserves the previous version's verification. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
+The [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) tracks publication, the whole-object comparison and isolated installation. This version packages 32 installed skill files and 36 files overall. The [2.3.1 release record](https://github.com/ictseoyoungmin/refas/issues/499) preserves its verification and rejected source-form result. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
 
 ## Build, inspect, improve
 
@@ -24,8 +24,10 @@ proportions and main volumes, then refines the necessary openings, edges and
 details. Inspect real output from useful angles and return to the main forms
 whenever they need correction. Choose native mesh/cage edits, sculpting, curves,
 modifiers, section surfaces or shared-boundary patches according to the shape
-controls needed. A curved plate needs longitudinal and transverse controls
-inside its perimeter. Shape its crown and return separately from wall thickness,
+controls needed. Place the main mass, openings and major plate boundaries in a
+source-relevant view, then define each part's broad faces and changes of direction.
+Curved regions need controls inside their perimeter; planar regions and creases
+retain their own spans. Keep face shape separate from wall thickness,
 mounting clearance and bevel. Change construction when its controls cannot
 express the intended form; no modeling method takes precedence.
 
@@ -76,18 +78,18 @@ unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
 Use the versioned GitHub Release archive
-[refas-2.3.1.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.1/refas-2.3.1.tgz)
-and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.1/refas-2.3.1.tgz.sha256).
+[refas-2.3.2.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.2/refas-2.3.2.tgz)
+and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.2/refas-2.3.2.tgz.sha256).
 Verify the archive before installing it:
 
 ```bash
-sha256sum --check refas-2.3.1.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.3.1.tgz
+sha256sum --check refas-2.3.2.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.3.2.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
 
-These are GitHub Release assets, not an assertion that version 2.3.1 is present
+These are GitHub Release assets, not an assertion that version 2.3.2 is present
 in the npm registry. The archive contains the production launcher and skill;
 user models, renders, recovery archives and the retained 1.x runtime are excluded.
 
@@ -108,7 +110,7 @@ To build the same installation format from a source checkout:
 
 ```bash
 npm pack
-npm install --prefix /absolute/new/refas-install ./refas-2.3.1.tgz
+npm install --prefix /absolute/new/refas-install ./refas-2.3.2.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```

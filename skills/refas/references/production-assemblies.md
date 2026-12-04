@@ -71,7 +71,7 @@ Compare the whole casing and the same grazing crop in solid color and geometric 
 
 ## Seat the pads of an independently shaped shell
 
-Trace the defining cross-sections of a raised shroud and the line of its free edge in the reference. Shape its outer face and crown first, using the section example below or another construction that gives the needed controls. Carry the crown into a returned wall. Place short stand-offs on its inner surface where support is visible or needed for the intended motion. An apparent dark line can be the wall turning away, a shadow gap that reappears after a pad, or the mouth of an actual opening. An edge-on view and a section through the support resolve different questions.
+Trace the defining cross-sections of a raised shroud and the line of its free edge in the reference. Shape its outer faces and their transitions first, using the section example below or another construction that gives the needed controls. Shape the returned wall separately from the broad face. Place short stand-offs on its inner surface where support is visible or needed for the intended motion. An apparent dark line can be the wall turning away, a shadow gap that reappears after a pad, or the mouth of an actual opening. An edge-on view and a section through the support resolve different questions.
 
 To seat existing stand-offs, select each terminal cap on the shell and its corresponding planar land on the carrier. In this example the cage has two independently placed pads facing local down. Polygon numbers come from the author's cages. Rotate the approach vector into world coordinates when the object is rotated.
 
@@ -159,16 +159,19 @@ between source vertices; verify the resulting shell in required poses.
 Use `surface_patch.build_sections` when successive cross-sections and
 corresponding features such as a crest, a hollow or an edge describe the form.
 A native cage, curves or sculpting can supply those controls as well; choose
-by the shape and the next edit. For a curved armor plate, carry the outer
-face's crown through its interior and vary the width, camber and return along
-its length. A raised perimeter around one large polygon has no interior
-controls for this curvature. A carrier surface can locate contacts without
-determining every plate's exterior.
+by the shape and the next edit. Locate the major outline corners and the
+boundaries of broad faces before sampling. Each part needs its own section
+layout: a flat field, angular side and rolled edge differ from a continuously
+curved band. A carrier surface can locate contacts without determining those
+exterior faces. Use the form guide's image-to-plane mapping when explicit
+source-view landmarks help place the initial sections.
 
 Author each section with `LINEAR` (two points) or `BEZIER` (four
 points) segments. Every section must have the same segment count and order;
 put the same feature at the same segment junction even when its position moves.
-Do not flatten a defining ridge into a generic smooth cross-section.
+This correspondence applies within one surface; a different part can need a
+different segment layout. Preserve both broad face regions and the line where
+their directions change.
 
 `parameters` gives one strictly increasing station value per section; it need
 not be a coordinate axis. `profile_divisions` gives one positive interval count
@@ -179,61 +182,72 @@ without arc-length resampling or a separate grid/indexing implementation.
 ```python
 from surface_patch import build_sections
 
-# Synthetic outer skin: curved shoulders, a narrow crest and an inward return.
-# Choose all positions and handle directions from the source for a real asset.
-def profile(y, width, crest_x, crest_z, rim_z):
-    inner = (0, y, .20)
-    left = (crest_x-.03, y, crest_z-.03)
-    crest = (crest_x, y, crest_z)
-    right = (crest_x+.03, y, crest_z-.03)
-    rim, edge = (width, y, rim_z), (width-.05, y, rim_z-.10)
-    return [
-        ('BEZIER', (inner, (.08, y, .20),
-                    (left[0]-.08, y, left[2]-.08), left)),
-        ('LINEAR', (left, crest)),
-        ('LINEAR', (crest, right)),
-        ('BEZIER', (right, (right[0]+.08, y, right[2]-.08),
-                    (.90*width, y, rim_z), rim)),
-        ('LINEAR', (rim, edge)),
-    ]
+# Synthetic cover: broad plane, sloping side, small rolled turn, straight return.
+# Author the coordinates from the reference for a real part.
+sections = [
+    [('LINEAR', ((-.42, 0, .32), (.22, 0, .32))),
+     ('LINEAR', ((.22, 0, .32), (.42, 0, .18))),
+     ('BEZIER', ((.42, 0, .18), (.45, 0, .159), (.47, 0, .13), (.47, 0, .10))),
+     ('LINEAR', ((.47, 0, .10), (.47, 0, .02)))],
+    [('LINEAR', ((-.56, .45, .32), (.34, .45, .32))),
+     ('LINEAR', ((.34, .45, .32), (.54, .45, .18))),
+     ('BEZIER', ((.54, .45, .18), (.57, .45, .159), (.59, .45, .13), (.59, .45, .10))),
+     ('LINEAR', ((.59, .45, .10), (.59, .45, .02)))],
+    [('LINEAR', ((-.46, 1, .32), (.26, 1, .32))),
+     ('LINEAR', ((.26, 1, .32), (.46, 1, .18))),
+     ('BEZIER', ((.46, 1, .18), (.49, 1, .159), (.51, 1, .13), (.51, 1, .10))),
+     ('LINEAR', ((.51, 1, .10), (.51, 1, .02)))],
+]
+panel = build_sections('Faceted cover', sections=sections,
+    parameters=[0, .45, 1], profile_divisions=[1, 1, 5, 1],
+    section_divisions=[2, 2], interpolation='LINEAR',
+    feature_names=['inner', 'break', 'roll-start', 'roll-end', 'edge'])
 
-panel = build_sections('Shaped panel',
-    sections=[profile(0, .44, .18, .34, .20),
-              profile(.35, .60, .28, .39, .18),
-              profile(1, .50, .26, .33, .22)],
-    parameters=[0, .35, 1], profile_divisions=[8, 1, 1, 8, 1],
-    section_divisions=[4, 6],
-    feature_names=['inner', 'crest-in', 'crest', 'crest-out', 'rim', 'edge'])
+# Smooth only the rolled faces. Retain the deliberate break as an ordinary
+# sharp edge selection; broad planes and straight returns keep flat shading.
+for face in panel.data.polygons:
+    face.use_smooth = all(.0999 <= panel.data.vertices[i].co.z <= .1801
+                         for i in face.vertices)
+crease = panel.vertex_groups['feature:break'].index
+crease_ids = {v.index for v in panel.data.vertices
+              if any(g.group == crease for g in v.groups)}
+for edge in panel.data.edges:
+    if all(i in crease_ids for i in edge.vertices):
+        edge.use_edge_sharp = True
 
-# The same ordinary group edit works after saving and reopening the mesh.
-# Deepen the return without changing the shoulder/crest junctions.
+# Deepen only the free return. The broad face and its break stay in place.
 edge = panel.vertex_groups['feature:edge'].index
 for vertex in panel.data.vertices:
     if any(g.group == edge for g in vertex.groups):
         vertex.co.z -= .015
 panel.data.update()
-
-# Wall thickness is independent of the outer crown and the depth of the return.
-# This inward wall tapers from .018 to .0099 along the panel's local Y axis.
-taper = panel.vertex_groups.new(name='Wall taper')
-for vertex in panel.data.vertices:
-    taper.add([vertex.index], 1-.45*vertex.co.y, 'REPLACE')
 wall = panel.modifiers.new('Inward wall', 'SOLIDIFY')
-wall.thickness, wall.offset = .018, -1
-wall.vertex_group, wall.thickness_vertex_group = taper.name, 0
+wall.thickness, wall.offset = .012, -1
 wall.use_even_offset = False
+
+# A different part has its own curved section, not another copy of the cover.
+band = build_sections('Curved band', sections=[
+    [('BEZIER', ((-1, 0, .05), (-1, 0, .24), (-.72, 0, .24), (-.72, 0, .05)))],
+    [('BEZIER', ((-1.05, .65, .07), (-1.05, .65, .29), (-.74, .65, .29), (-.74, .65, .07)))],
+], parameters=[0, .65], profile_divisions=[8], section_divisions=[2],
+   interpolation='LINEAR', feature_names=['left', 'right'])
+for face in band.data.polygons:
+    face.use_smooth = True
+band_wall = band.modifiers.new('Band wall', 'SOLIDIFY')
+band_wall.thickness, band_wall.offset = .01, -1
+band_wall.use_even_offset = False
 ```
 
-The two broad shoulders use `BEZIER`; only the narrow crest flanks and inward
-return are straight. These transverse handles shape each broad face; the
-three stations shape its lengthwise rise, taper and moving crest. The handles
-beside `crest-in` and `crest-out` align with the adjoining flank directions.
-The crest and rim deliberately change direction. Use smooth shading on the
-curved shoulders and sharp edges at intended creases after the geometry reads
-correctly. A bevel rounds an edge; it does not supply a missing broad crown.
+The cover's broad field remains in one plane while its outline changes at the
+middle station. The sloping face turns at `break`; only the small roll uses
+curved handles. Linear longitudinal interpolation retains the authored change
+of direction. The band uses a different profile and real transverse curvature.
+These are synthetic choices, not a default armor template. Select smooth/sharp
+shading from the authored regions after the geometry reads correctly. Size any
+later bevel to the edge; it should not consume the broad face or move its break.
 
-The wall extends inward from this independently authored exterior. Its taper
-does not flatten the crown or shorten the returned wall. Inspect the rim and
+The wall extends inward from this independently authored exterior. Its thickness
+does not change the broad face or the return's depth. Inspect the rim and
 the underside at both ends and the middle before placing it on a carrier.
 Fit the intended pads or flange, then inspect the free gap; area-wide projection
 would replace this exterior with the carrier's shape. Where a panel crosses

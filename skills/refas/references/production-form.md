@@ -22,25 +22,27 @@ construction. Increasing density alone does not change the intended shape.
 
 Read the primary load path or main volume, the secondary planes that turn or cut it, and the tertiary edge treatment in that order. Locate a crease by its start, bend and termination on the surrounding faces. Check the direction of their normals under oblique light. Use a faceted transition where a panel is pressed, a fuller blend where a casting thickens into a mounting boss, or a flat land and cutter radius where a pocket is machined, when the visible evidence supports that interpretation. A line that changes with the light may be a reflection. A painted boundary can use a material assignment on continuous geometry.
 
-Shape both the feature and the surrounding face. For a narrow ridge between
-broad curved shoulders, author the shoulders with Bezier handles and reserve
-straight spans for the intended facets or return. `build_sections` interpolates
-between those profiles; more station samples or smooth shading do not curve a
-straight transverse span. The assembly example shows these choices together.
+Shape both the feature and the surrounding face. Keep the extent and orientation
+of a broad planar field, the location of its next break and the section of a
+curved region independently editable. In `build_sections`, use `LINEAR` spans
+for straight sections and `BEZIER` handles for the curves actually observed.
+Straight transverse spans can still form a twisted field if successive sections
+do not share a plane. Check the resulting faces, not just the segment labels.
+The assembly example combines broad planes, an angular break and a curved return.
 
-For a curved rigid shell, read longitudinal bow and transverse crown separately.
-Put controls across the face as well as around its outline. A perimeter inset
-joined to one broad n-gon creates an edge shoulder but leaves no interior row
-to shape. Three transverse points create two facets unless a deliberate surface
-construction curves them. Keep intended facets where the source shows them;
-do not replace every shoulder with the same rounded profile.
+Read longitudinal and transverse shape separately. Place interior controls at
+changes of slope and where a curved field needs them. A perimeter inset joined
+to one broad n-gon can describe a flat field but cannot shape a curved interior.
+Three transverse points create two facets unless a deliberate construction
+curves them. Keep those facets when they describe the source. Define a different
+profile layout for another part when its outline or face regions differ.
 
 Separate outer-face shape, material thickness, mounting offset and edge bevel.
 Design the outer face and return, then set wall thickness inward where the
 outside silhouette must stay fixed. A thick-looking edge may be a folded return
 around a thin wall. Size the bevel to that edge, not to the panel's overall
 width. Inspect the two ends and an interior section under grazing light. Fit a
-rigid shell through its selected supports while retaining its own crown; a
+rigid shell through its selected supports while retaining its own face shape; a
 single carrier envelope plus offsets cannot express independent part sections.
 
 Construct the carrier and skin in compatible sections. A whole-body blockout
@@ -64,7 +66,7 @@ construction nor part-first assembly is compulsory.
 | Whole silhouette or broad proportion | Cage edit, `sculpt_brush` GRAB, native lattice | Combined silhouette and depth |
 | Rounded transition, raised mass or flattened area | SMOOTH, DRAW, INFLATE, FLATTEN | Evaluated curvature and nearby surfaces |
 | Corresponding sections and moving ridges/channels | `build_sections`, then native feature-group edits | Section shape, rail curvature and overshoot |
-| Curved plate, camber or returned shell | Authored interior cage rows or `build_sections` with curved spans | Longitudinal bow, transverse crown, wall thickness and stand-off separately |
+| Plate faces, angular breaks or curved returns | Authored cage faces or `build_sections` with deliberate straight/curved spans | Face extent and direction, longitudinal shape, thickness and stand-off separately |
 | Integral fold, rib or recess across a bent skin | Cut the host cage along the boundary and edit the connected faces as a region (assembly guide) | Shared rim, interior return, side section |
 | Explicit outline or shared boundary network | Shared cage vertices or `build_surface` boundaries | Continuity, corners and thickness |
 | Through-opening or arbitrary prepared cut | `boolean_form` DIFFERENCE | Actual walls, openings and manifoldness |
@@ -76,6 +78,70 @@ Use a production revision before a destructive remesh, applied Boolean or
 topology replacement. A dense mesh alone cannot supply the missing shape.
 Refine or remesh when the current cage cannot support the intended feature;
 UVs, weights and shape keys need explicit transfer if topology changes.
+
+## Place reference landmarks in a chosen plane
+
+Establish the whole outline, widest sections and opening rims in a common
+spatial layout before refining individual plate corners. Put adjoining faces
+and their support into compatible sections. Image rays constrain projection;
+they do not determine depth, planarity or contact. A construction plane can
+locate a section through several surfaces rather than flatten a complete part.
+With several original views, the same 3D feature must answer their projections
+together; each camera and hidden depth remains a provisional interpretation.
+
+`reference_space.image_to_plane` intersects an image ray with an explicitly
+chosen world plane. Use an existing Blender perspective or orthographic camera
+representing the source view, the full image dimensions and a plane anchored
+to the intended section or interface. It does not find the camera or infer the
+plane. This synthetic fold places one broad face in `z=0`, then constrains the
+adjoining face to pass through the same spatial crease:
+
+```python
+import bpy
+from mathutils import Vector
+from reference_space import image_to_plane, project_to_image
+
+# source_camera represents a provisional source view. These synthetic pixels
+# and face directions illustrate the construction, not a default part shape.
+image_size = (1000, 750)
+bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = image_size
+face_plane = dict(plane_origin=(0, 0, 0), plane_normal=(0, 0, 1))
+crease = [Vector(image_to_plane(source_camera, p, image_size=image_size, **face_plane))
+          for p in [(440, 300), (440, 500)]]
+along = (crease[1] - crease[0]).normalized()
+across = Vector((.6, 0, -.8))  # Authored direction into the adjoining face.
+side_plane = dict(plane_origin=crease[0], plane_normal=along.cross(across))
+left = [image_to_plane(source_camera, p, image_size=image_size, **face_plane)
+        for p in [(340, 300), (340, 500)]]
+right = [image_to_plane(source_camera, p, image_size=image_size, **side_plane)
+         for p in [(540, 300), (540, 500)]]
+
+mesh = bpy.data.meshes.new('Shared crease cage')
+mesh.from_pydata([left[0], crease[0], crease[1], left[1], right[0], right[1]],
+                 [], [(0, 3, 2, 1), (1, 2, 5, 4)])
+mesh.update()
+fold = bpy.data.objects.new('Folded face', mesh)
+bpy.context.scene.collection.objects.link(fold)
+wall = fold.modifiers.new('Inward wall', 'SOLIDIFY')
+wall.thickness, wall.offset = .025, -1
+projected = [project_to_image(source_camera, p, image_size=image_size) for p in crease]
+```
+
+Both faces reuse the crease vertices. Choose another section or face direction
+where the reference bends; a whole panel can contain several planar and curved
+regions. For separate components, keep independent vertices and derive the
+seam, lap or bearing from the shared interface. A flush cover comes from its
+receiving footprint; a proud cover retains its own exterior and connects at
+selected supports. Neither needs an unrelated plane for each mating surface.
+
+Pixels use top-left image-edge coordinates; add `.5` yourself when starting
+from integer pixel-center indices. Use the full uncropped camera image with
+matching aspect, including pixel aspect; proportional resizing is supported.
+Keep the independently authored exterior while fitting its selected contacts;
+do not derive every panel by offsetting one carrier envelope. Forward projection
+reports coordinates, including points outside the image, without judging
+likeness. Compare the combined masses and openings under the chosen camera;
+a roundtrip of the same lifted points only confirms the coordinate conversion.
 
 ## Reshape the whole or a masked region
 
@@ -132,18 +198,55 @@ or `INTERSECT` to retain their overlap. Blender's native Exact Boolean stays
 editable. The target cage, object identity, parent and existing layers survive;
 the evaluated topology can change.
 
+Construct an opening's empty volume from outside the outermost material at
+the Boolean's insertion point through the intended tunnel or cavity depth.
+Derive the host mouth, rim and tunnel from one aperture boundary. A cutter
+starting at an independently placed rim can leave a solid cap ahead of it;
+include the evaluated modifier prefix's outer extent along the cut direction.
+Later bevels can shrink those bounds, so measuring the final stack can miss
+material that the Boolean actually receives. Give every
+later shell, support or trim crossing that empty volume a compatible opening,
+or shape it outside the aperture.
+
 ```python
 import bpy
+from mathutils import Vector
 from mesh_form import boolean_form
 
-# Prepare a closed solid crossing the intended opening. Place and size it
-# against the actual body rather than guessing from a front view alone.
-bpy.ops.mesh.primitive_cube_add(size=1, location=(1.15, 0, 0.15))
+# New through-opening along world Y; X/Z place its authored mouth.
+# A blind pocket instead ends at its deliberately chosen interior floor.
+if body.modifiers.get('Opening') is not None:
+    raise ValueError('Use an unused feature name; re-edit the existing cutter at its saved slot.')
+modifiers = list(body.modifiers)
+index = len(modifiers)
+while index and modifiers[index - 1].type in {'BEVEL', 'WEIGHTED_NORMAL', 'TRIANGULATE'}:
+    index -= 1
+before = modifiers[index].name if index < len(modifiers) else None
+visibility = [(m, m.show_viewport, m.show_render) for m in modifiers[index:]]
+try:
+    for modifier, _, _ in visibility:
+        modifier.show_viewport = modifier.show_render = False
+    bpy.context.view_layer.update()
+    evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    ys = [(evaluated.matrix_world @ Vector(corner)).y for corner in evaluated.bound_box]
+finally:
+    for modifier, viewport, render in visibility:
+        modifier.show_viewport, modifier.show_render = viewport, render
+    bpy.context.view_layer.update()
+front, back = min(ys), max(ys)
+margin = .02  # World units; extend beyond both faces of the measured prefix.
+bpy.ops.mesh.primitive_cube_add(size=1, location=(1.15, (front + back) / 2, .15))
 cutter = bpy.context.object
 cutter.name = 'OpeningCutter'
-cutter.scale = (0.45, 2.0, 0.35)
-boolean_form(body, 'Opening', operand=cutter, operation='DIFFERENCE')
+cutter.scale = (.45, back - front + 2 * margin, .35)
+boolean_form(body, 'Opening', operand=cutter, operation='DIFFERENCE', before=before)
 ```
+
+This new-feature example measures the prefix before the trailing finish and
+passes that same insertion boundary explicitly; without a finish it appends.
+For a re-edit, keep the existing feature's owned cutter and saved slot. Measure
+the prefix before that Boolean, excluding it and every later modifier, then
+revise the retained cutter instead of rerunning this creation snippet.
 
 The operand becomes an enabled construction mesh with `hide_render=True`.
 It remains in the native scene and drives the Boolean; production framing and

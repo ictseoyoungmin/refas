@@ -30,6 +30,7 @@ export const PRODUCTION_SKILL_FILES = Object.freeze([
   'scripts/production/surface_binding.py',
   'scripts/production/surface_mount.py',
   'scripts/production/surface_patch.py',
+  'scripts/production/reference_space.py',
   'scripts/production/surface_finish.py',
   'scripts/production/seated_cover.py',
   'scripts/production/support_fit.py',

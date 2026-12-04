@@ -2,6 +2,17 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
+## 2.3.2 — 2026-12-04
+
+Release record [#502](https://github.com/ictseoyoungmin/refas/issues/502); implementation [#501](https://github.com/ictseoyoungmin/refas/issues/501). Existing helper calls, native projects, revision history and delivery remain compatible.
+
+- Correct initial-form guidance that overemphasized crowned shells. Establish the main mass, openings and major plate boundaries, then preserve each part's broad faces, angular breaks and source-supported curved regions. Keep exterior design independent of the receiving carrier while coordinating adjoining faces, seats and supports through shared spatial interfaces. Keep wall thickness, stand-off and bevel separate.
+- Replace the repeated crowned example with distinct synthetic mixed planar/angular/curved sections. Existing section and shared-boundary constructors keep their algorithms and native editability; no universal panel shape or fixed modeling-method priority is introduced.
+- Add optional `reference_space.image_to_plane` and `project_to_image` authoring controls using Blender's native camera projection and an explicitly chosen world plane. Support full-frame PERSP/ORTHO cameras, image aspect and camera shifts. The helper does not calibrate a camera, infer depth or create a mesh.
+- Demonstrate neighboring face directions sharing a 3D crease instead of extruding unrelated image outlines. Construct an opening's empty volume from outside the host at the Boolean's insertion stage through its intended depth; explain how to keep later shells and supports outside that aperture.
+- Make planar, angular and curved shell intents discover applicable cage, patch and section alternatives in English and Korean. Route image landmarks to the explicit camera/plane controls.
+- Package 32 installed skill files and 36 files overall. The release record tracks native helper checks, visual evidence and public downloaded-package verification separately. The final corrected-package first-build failed source-fidelity review; its frozen result is retained. A separate directed continuation uses explicit geometry corrections and render feedback and does not establish improved first-shot or general reconstruction fidelity. Broader fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and timing/cost [#436](https://github.com/ictseoyoungmin/refas/issues/436) retain their own evidence.
+
 ## 2.3.1 — 2026-12-04
 
 Release record [#499](https://github.com/ictseoyoungmin/refas/issues/499). Existing helper signatures, native projects, revision history and exports remain compatible.
