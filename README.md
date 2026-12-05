@@ -207,6 +207,14 @@ explicitly authored receivers and supports. `--query "steering"` or
 constructs support, cuts every named receiver and keys the moving member.
 Native controls and cutter/receiver relationships remain editable after saving.
 
+For a lens or screen surrounded by shaped bodywork, use
+`authoring-capabilities --query "integrated enclosure"`. The
+[native enclosure example](skills/refas/references/production-form.md#compose-an-enclosure-around-an-inset)
+builds the host around a real opening, with returning walls, a receiving seat
+and a fitted insert. Its outer form, aperture and inset depth have separate
+editable controls. Working motion does not establish the exterior's likeness;
+review the enclosing form again after changing movement clearance.
+
 Both `run` and `deliver` accept `--animation-mode actions|scene`. The default
 `actions` retains existing action/NLA export behavior. `scene` samples supported
 evaluated transforms over the authored playback range into one synchronized
