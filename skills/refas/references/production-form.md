@@ -232,9 +232,15 @@ priority or automatic reference interpretation.
 Use this construction when a lens, display or glazing belongs inside a shaped
 housing. Resolve the enclosing crown, shoulders, side depth and lower return
 together; a colored plate on a low wedge does not supply those surfaces. Read
-which surrounding face covers each insert edge in the reference. Keep the
+which surrounding face covers each insert edge in the reference. An exposed
+upper edge can stay free while the lower and side edges seat inside a rising
+surround; separate objects do not imply a gap around the entire insert. Keep the
 receiving opening in that face network, then place the separate insert behind
-its lip. A lamp needs its socket volume even when its emissive border is thin.
+its lip. A lamp needs its socket volume and the visible extent of its optical
+face. Retain the source's lens or emitting-area outline; reducing it to a bright
+line does not recover an eye-shaped face. Inspect that face through the complete
+mouth from the intended views: a clear axis alone can miss obstruction by a
+lip, trim or support.
 
 This synthetic sensor enclosure has independent three-dimensional body rails,
 a recessed front optic and a sloping roof window. It is a construction example,
@@ -243,6 +249,8 @@ a crown; use more authored controls where the source instead curves. The front
 cheeks, optical mouth, bearing ledge and deep floor share actual cage edges. The
 roof's omitted faces continue into a return and a seat. The two inserts remain
 separate objects with fitted boundaries. Dimensions below are chosen in metres.
+The optic's 4 mm rim adjustment moves each corner along its declared inward
+direction; it does not specify a uniform 4 mm clearance from every mouth edge.
 
 ```python
 import bpy, bmesh, math

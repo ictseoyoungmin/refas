@@ -115,7 +115,7 @@ ordinary native composition: independent outer transitions and feature mouth,
 shared returning walls, receiving seat and a fitted insert. Its saved-mesh edits
 change cheeks and pocket depth, then move the mouth, walls, seat, floor and
 insert together while retaining the outside cage and upper glazing.
-This changes authoring guidance, not runtime geometry generation. Removing it
+The entry separates free/seated insert edges and ends the first construction run at primary bodies and openings, so a visible form edit precedes repeated detail. This changes authoring guidance, not runtime geometry generation. Removing it
 requires updating the SKILL/README links, catalogue anchor, copied-guide proof
 and discovery tests; existing saved assets and helper APIs remain independent.
 The direct-cage, host-face-relief and planar-cage catalogue entries lead to ordinary Blender recipes. The form guide's direct-cage example authors a real aperture and selected edge/vertex creases on a sparse mesh with native Subdivision followed by inward Solidify; its ordinary saved-cage edit needs no generator. The folded-host recipe operates on the authored cage through BMesh. The assembly and mesh guides own its construction and density decisions. Copied-guide tests exercise the actual rim, planar leaf, curved field and moving neighbour.
