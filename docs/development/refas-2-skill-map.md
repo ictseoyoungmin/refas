@@ -14,6 +14,9 @@ copied Python skill can run without Node. The 2.3.2 package contains
 **32 installed skill files / 36 package files**, including `sculpt.py`,
 `mesh_form.py`, `reference_space.py` and the focused form guide. Source-bound copied execution and
 publication status are recorded in [work status](../WORK_STATUS.md).
+The unreleased functional-joint addition includes `joint.py`, bringing the
+current source to **33 installed skill files / 37 package files** without
+changing the published version or introducing a project schema.
 
 The repository-only [minimal authoring entry](experiments/minimal-authoring-entry.md)
 preserves the exact 423-word startup input used in the guide/feedback experiment.
@@ -111,17 +114,45 @@ The direct-cage, host-face-relief and planar-cage catalogue entries lead to ordi
 The catalogue reads installed helper signatures without importing Blender or
 running a project; it reports the bare imports used by native author scripts.
 
-The early SKILL intent table also routes mating-part construction to the
-assembly guide before an author writes the first scene script. Its
-`mating-parts` entry is an ordinary Blender recipe, not a new solver or API.
-The recipe uses a shared interface datum for fork cheeks, hub sides, an
-additional receiving body and every bore along their common passage. The
-receiving body's support has a fixed base; the saved axis/span edit updates
-the supported end, all named bore targets and pin endpoints while retaining
-independently edited exterior profiles. It resolves saved objects explicitly
-for continuation. Removing it affects the entry links,
-English/Korean task discovery and copied-guide native execution; existing
-helper calls and saved meshes remain available.
+The early SKILL intent table routes mating-part and motion construction to
+`joint.py` through the assembly guide and existing catalogue. The supported
+joint example authors support geometry, seats its cap with `support_fit`,
+cuts every named receiver including an additional casing, then binds and
+keys the moving member. `cut_axial_passage` composes the existing
+`mesh_form.boolean_form` with one receiver-owned cutter per body;
+`bind_joint` creates an oriented rest frame and local motion controller.
+The author still supplies receiving/support bodies and meaningful membership.
+Saved native controls do not depend on a Python handler or on this import.
+
+The earlier shared-datum recipe remains available for explicitly coordinated
+axis/span revisions: its fixed-base support, receiving faces and pin endpoints
+change together while independently edited exteriors remain. Removing either
+example affects its guide links and copied-guide execution tests. Removing
+`joint.py` additionally breaks new author imports, callable discovery and
+package membership, but saved native meshes, modifiers and controls remain
+ordinary Blender data.
+
+```mermaid
+flowchart TD
+    Intent["SKILL and capability queries"] -. "functions and example" .-> Author["Authoring script"]
+    Author --> Joint["joint.py"]
+    Joint --> Cut["mesh_form.boolean_form"]
+    Cut --> Bore["Receiver-owned cutter and Boolean"]
+    Joint --> Control["Rest frame and motion Empty"]
+    Bore --> Native["Saved editable assembly"]
+    Control --> Native
+    Native --> Worker["Worker scene animation export"]
+    Worker --> Clip["Sampled GLB clip"]
+```
+
+The optional `animation_mode` argument flows through `produce.py` and
+`project.py` to `blender_worker.export_scene`. `actions` retains prior
+exporter options; `scene` samples supported evaluated transforms over the
+authored playback range into one clip. The choice is recorded per execution.
+Removing scene mode affects CLI/API callers, run metadata, the delivery
+guides and native/imported playback regressions. It does not alter joint
+construction, supply interactive engine controls or bake changing Boolean
+topology, light/material states or arbitrary physics.
 
 Feature-path and shoulder queries route to the existing native-cage,
 corresponding-section and connected-opening examples. Their interior feature
@@ -197,13 +228,14 @@ Paths in the first column are relative to `skills/refas/`.
 | [scripts/production/surface_finish.py](../../skills/refas/scripts/production/surface_finish.py) | Paints ordered UV polygons into RGB channels on an existing Blender image. | Form guide, capability catalogue and author scripts use this import. Saved textures and geometry stand alone. See the [packed image and GLB regression](../../tests/test_production_surface_finish.py). |
 | [scripts/production/sculpt.py](../../skills/refas/scripts/production/sculpt.py) | Optional `sculpt_brush`: edits an ordinary basis cage in world space with GRAB/DRAW/INFLATE/SMOOTH/FLATTEN, selected influence and symmetry. Author scripts choose brush intent and inputs; it does not sample an inverse posed/evaluated surface or enter an interactive sculpt-mode session. | Keep operation signatures, mask/symmetry semantics, native data and outside-region preservation, failure recovery, form-guide/discovery routes and package membership aligned. Removal breaks author imports; saved cage edits remain ordinary Blender geometry. Copied/native tests and fresh saved-native edits cover the admitted scope. |
 | [scripts/production/mesh_form.py](../../skills/refas/scripts/production/mesh_form.py) | Optional `boolean_form` and `engrave_path`: create/revise a named native Boolean and explicit construction operand while retaining the target cage. Shares mesh/numeric input checks with `surface_mount.py`; worker construction handling retains controls and exports the evaluated asset. | Keep operand ownership, same-feature re-edit, modifier order, failure cleanup, native continuation, final-output exclusion, form-guide/discovery and package checks aligned. Removing `surface_mount.py` also breaks this import. Saved native modifiers remain editable, but new-face UVs/deformation topology and global thickness are not guaranteed. |
+| [scripts/production/joint.py](../../skills/refas/scripts/production/joint.py) | Optional `cut_axial_passage` and `bind_joint` authoring imports. Compose owned native Boolean passages across explicit receivers and rigid rest-frame/motion controls for disjoint moving roots; retain cage data and neutral world placement with operation-level rollback. Catalogue and assembly example consume both functions. | Keep finite passage checks, minimum radius semantics, cutter rigidity, receiver/moving membership, nested frames, slider direction, limits, saved continuation and rollback aligned with focused native tests. Removal affects author scripts, catalogue AST reads, the installed complete example and distribution allowlist. Saved native Booleans, parents, constraints and keyframes evaluate without the helper. It does not infer supports or certify collisions/loads. |
 | [scripts/production/recess.py](../../skills/refas/scripts/production/recess.py) | Optional Blender authoring: construct/revise one named convex blind recess with an editable construction cutter and Boolean. Uses shared surface selection and verifies sampled floor/wall geometry. | Removal affects catalogue/guide imports, package allowlist and native recess tests; existing ordinary cutter/Boolean scenes remain editable. Keep static solid and sampled-thickness limits separate from cloth openings and global wall certification. |
 | [scripts/production/boundary_bridge.py](../../skills/refas/scripts/production/boundary_bridge.py) | Optional native topology edit between explicit existing open chains or closed loops. Stages Blender's bridge or explicit cyclic faces with native LINEAR/SURFACE edge-ring subdivision; verifies correspondence, shared edges and source-data preservation. | Keep catalogue, assembly/garment usage, package entry and actual Blender tests aligned. Removing it breaks author-script imports, including the closed-loop keyword; accepted results remain ordinary editable cages. Object identity survives, mesh datablock replacement is explicit, and evaluated margins can change through retained modifiers. |
 | [scripts/production/surface_project.py](../../skills/refas/scripts/production/surface_project.py) | Optional native Project fitting of prepared component masks, with first-hit, actual residual/displacement and failure recovery observations. Author scripts discover it through the catalogue and assembly guide. | Keep discovery, native layer examples, package allowlist and actual Blender tests aligned. Removal breaks author-script imports; saved mesh/masks and ordinary Shrinkwrap remain editable. It does not prepare geometry or replace a general constrained deformer. |
 | [scripts/production/local_edit.py](../../skills/refas/scripts/production/local_edit.py) | Optional joint displacement edit with explicit region/absolute targets and frozen outside basis cage. Preserves optional enabled Catmull-Clark Subdivision → plain Solidify → Bevel → Weighted Normal. Shell pairs require no Subdivision and observe the verified Solidify prefix with exception-safe finish visibility restoration. Author scripts choose finite cage-pair/ray bounds; conflicts restore coordinates. | Keep discovery, assembly examples, the form-guide continuation link, package allowlist and copied-skill/native tests aligned. Removing it breaks author-script imports but leaves saved meshes and modifiers editable. Preserve crease/UV/group data and modifier state; evaluated skin need not pass through handles or stay fixed outside the region. No inverse surface fit or global thickness/collision proof is implied. |
 | [scripts/production/surface_binding.py](../../skills/refas/scripts/production/surface_binding.py) | Optional numeric authoring API for binding and transporting a section on an explicitly chosen host triangle. No core module automatically calls it. | Search documented and retained author-script imports, not only core imports. Removing it retires the supported surface-attachment recipe and its tests. |
 | [scripts/production/thickness_field.py](../../skills/refas/scripts/production/thickness_field.py) | Optional stdlib graph operation approximating the greatest permitted thickness field under explicit upper, lower, pin and edge-gradient bounds. Author scripts choose whether and how to apply it. | Keep the assembly recipe, catalogue, package allowlist and numeric/native tests consistent. A field PASS does not certify evaluated shell clearance or wearing. Removing it affects retained author-script imports, not normal worker startup. |
-| [scripts/production/capabilities.py](../../skills/refas/scripts/production/capabilities.py) | Read-only `authoring-capabilities` catalogue; CLI calls it, AST reads helper signatures, and task keywords route to guide paths/anchors, prerequisites and native author imports. Mating/fastener/joint queries reach two-sided construction; wall-thickness queries reach the native geometric-wall recipe alongside the numeric field and directed interface edit; hinge queries also expose motion parenting, and attachment queries include rigid surface mounting. Unmatched queries retain an empty result with next-step guidance. | Keep route names, callables, input summaries and actual guide headings aligned with catalogue/copied-CLI checks. Distinguish ordinary bpy recipes from callable APIs. Preserve guide filesystem paths. Removal also retires the CLI route and SKILL discovery instruction; ordinary modeling does not depend on it. |
+| [scripts/production/capabilities.py](../../skills/refas/scripts/production/capabilities.py) | Read-only `authoring-capabilities` catalogue; CLI calls it, AST reads helper signatures, and task keywords route to guide paths/anchors, prerequisites and native author imports. Mating/fastener/joint queries expose passage and joint callables; steering, wheel-spin and suspension queries expose native motion binding. Wall-thickness and attachment intents retain their separate geometry/mount routes. Unmatched queries retain an empty result with next-step guidance. | Keep route names, callables, input summaries and actual guide headings aligned with catalogue/copied-CLI checks. Distinguish ordinary bpy recipes from callable APIs. Preserve guide filesystem paths. Removal also retires the CLI route and SKILL discovery instruction; ordinary modeling does not depend on it. |
 | [scripts/production/asset_import.py](../../skills/refas/scripts/production/asset_import.py) | Shares the GLB container/resource check with `run --input-glb` through a lazy project import. The `import-v1` command also uses it to capture archived bytes and call the current project path. | Both ordinary GLB editing and saved-project adoption depend on this file. Coordinate their commands, input capture, guide and tests; keep stored migration formats compatible. It is not removable solely because no 1.x migration is planned. |
 
 ## Guidance and discovery

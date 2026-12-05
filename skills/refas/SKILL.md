@@ -9,7 +9,7 @@ Create an editable 3D asset that answers the user's visual and practical require
 
 ## Turn the reference into editable form
 
-Inspect the complete original reference before modeling. Establish the intended use and any required movement from the user's request. Use existing decisions; ask only for missing information that would materially change the asset. Separate source-visible shape from inferred depth and engineered choices. Generated views and model renders are working aids, not new observations of the original.
+Inspect the complete original reference before modeling. Establish the intended use and basic functions from the user's request and the visible mechanism: a motorcycle needs steering and independently rotating wheels; visible telescoping legs, swingarms, levers or actuators need a deliberate movement decision. Identify fixed bodies, moving members, receiving/support geometry and useful travel before repeated detail. Keep hidden mechanism layout and chosen limits distinct from source observations. Use existing decisions; ask only for missing information that would materially change the asset. Generated views and model renders are working aids, not new observations of the original.
 
 Read internal lines as carefully as the outline: highlights through turns, T-junctions, widest sections, openings and broad-face breaks. Distinguish continuous skin, creases, gaps and material marks. Establish a provisional source camera and common scene frame, then put these observations into editable cage vertices, profiles or section controls. A construction plane chooses depth for selected points; it does not make an entire panel flat. Keep adjoining faces on the same spatial crease. With several views, compare widths and profile depths at corresponding landmarks; retain conflicting projections and hidden depth as explicit interpretations.
 
@@ -28,7 +28,8 @@ python3 scripts/produce.py authoring-capabilities --query "mating parts"
 | Shape the primary volume and independently placed face transitions | `feature path` or `shoulder rail` | [Native cage](references/production-form.md#shape-a-sparse-native-cage) or [corresponding sections](references/production-assemblies.md#interpolate-corresponding-sections) |
 | Move a shoulder without changing the outside outline or aperture | `opening shoulder` or `개구부 어깨` | [Connected surface fields](references/production-assemblies.md#create-surfaces-from-outlines-and-sections) |
 | Give an independently shaped skin a material wall | `wall thickness` or `곡면 두께` | [Inward native wall](references/production-assemblies.md#give-an-authored-skin-an-inward-wall) |
-| Construct mating faces and revise all receiving parts along an axis | `mating parts` or `관통 경로` | [Complete receiving path](references/production-assemblies.md#construct-mating-parts-from-one-datum) |
+| Construct supported joints and real passages through every named receiver | `mating parts` or `관통 경로` | [Supported native joint](references/production-assemblies.md#construct-a-supported-native-joint) |
+| Give nested parts independent rotation or sliding motion | `steering`, `wheel spin` or `서스펜션` | [Functional assembly](references/production-assemblies.md#design-the-function-with-the-form) |
 | Revise a saved cover and its receiving edge together | `edit paired interface` | [Saved paired interface](references/production-assemblies.md#edit-a-saved-paired-interface) |
 | Place or retain rigid hardware on a host surface | `attachment` | [Rigid surface mounting](references/production-assemblies.md#mount-rigid-details-on-the-actual-surface) |
 
@@ -46,7 +47,7 @@ Keep broad planar fields planar and add interior controls where the surface chan
 
 Build a recess from its mouth, walls and floor or visible interior. Begin a Boolean cutter outside all entering material and extend it through the intended empty depth; later shells, supports and trim need compatible openings. Use shared vertices for continuous folds. Spend edges at bends, silhouette breaks, UV boundaries and deformation; a flat rigid rectangle may remain one quad. Keep chips and shallow markings in the surface texture. Hide repeated fittings and markings temporarily: if the masses lose the design or an opening reads as a stripe, correct the host or paired sections before adding detail.
 
-Locate axes and test a rough sweep early. Set final pivots and weights after the paired forms read correctly. On an existing asset, preserve explicitly required rig compatibility and try necessary pivot or proportion changes in a separate revision. Inspect a loaded stance and transition pose when movement is required.
+Build a supported moving junction and test its rough sweep with the primary forms. A shaft needs space through every crossed receiver and adjacent casing; a fastener needs a backing seat; a moving rotor needs a slot in its fixed caliper. Bind explicit moving members only after those surfaces exist. Exercise independent and combined motions at intermediate positions while shaping the surrounding shell. On an existing asset, preserve required rig compatibility and try necessary pivot or proportion changes in a separate revision.
 
 ## Build and continue the native asset
 
@@ -102,6 +103,6 @@ Export for the requested handoff or a specific export investigation:
 python3 scripts/produce.py deliver --root PROJECT
 ```
 
-`deliver` exports the current native without rerunning its script. Use `run --outputs delivery` when a final edit and export belong together. Read the topology/project guide for explicit curve or lattice conversion, modifiers and animation limits. Keep an editable source and inspect the reopened export, affected connections and any required movement in the intended consumer.
+`deliver` exports the current native without rerunning its script. Use `run --outputs delivery` when a final edit and export belong together. Use `--animation-mode scene` for a synchronized sample of the authored scene range when dependent transforms need it; the default `actions` retains action/NLA delivery. Read the topology/project guide for conversion and animation limits. Reopen the native, operate its independent controls and inspect the export's intermediate playback and affected connections. Native controls, portable clips and interactive engine behavior are separate handoff capabilities.
 
 Hand off one selected native/export pair, necessary source resources and useful review images. Keep recovery history in the working project. Report reference fit, asset condition and actual target use separately, with remaining visible defects and untested behavior. A prototype should remain described as a prototype; a relative improvement over a poor candidate does not establish source fidelity.

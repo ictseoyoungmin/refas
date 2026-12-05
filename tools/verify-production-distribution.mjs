@@ -36,6 +36,7 @@ export const PRODUCTION_SKILL_FILES = Object.freeze([
   'scripts/production/support_fit.py',
   'scripts/production/sculpt.py',
   'scripts/production/mesh_form.py',
+  'scripts/production/joint.py',
   'scripts/production/recess.py',
   'scripts/production/boundary_bridge.py',
   'scripts/production/surface_project.py',

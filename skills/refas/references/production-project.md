@@ -187,6 +187,31 @@ python3 scripts/produce.py deliver --root PROJECT
 
 `deliver` exports the current native without rerunning an edit script. Use `run --outputs delivery` when a final edit and export belong together. Delivery saves native and GLB and defaults to `hero,side`; explicit `--views` or a review specification controls requested renders. `doctor --check-export` checks exporter capabilities and its guarded skin-weight path, not asset quality or engine readiness.
 
+`--animation-mode actions` is the existing default: export the authored actions
+and NLA organization. For dependent rigid transforms or a synchronized scene
+performance, use:
+
+```bash
+python3 scripts/produce.py deliver --root PROJECT --animation-mode scene
+```
+
+Scene mode samples the evaluated scene at every frame of its authored playback
+range into one clip. It retains the native controls and uses Blender's scene
+animation exporter with object splitting disabled. Choose the mode on each
+`run` or `deliver`; it is recorded with that execution, not retained as the next
+command's default. This preserves driver/constraint-derived object transforms,
+not arbitrary animated Boolean topology, curves, physics or material/light
+properties. A receiver-owned cutter can move rigidly with its host; a cutter
+that changes the host's shape still needs a supported deformation representation.
+
+Inspect the actual imported duration and intermediate poses. The bounded
+Blender 4.3.2 regressions use an integral frame rate (`fps_base=1`); a fractional
+rate needs an independent seconds-based check because exporter and importer
+timing errors can cancel in a same-tool round trip. Give a wheel intermediate
+rotation keys/samples; identical 0° and 360° orientations alone do not preserve
+a turn. Portable clip playback does not supply independent runtime input
+controls, and the ordinary geometry round-trip check does not verify playback.
+
 Hand off one selected native/export pair and the necessary scripts, textures and source resources, with only useful review images. Keep recovery history in the working project rather than creating checkpoint archives for each turn. Report the selected revision, useful changes and remaining findings concisely in chat or one summary; keep large logs and full diagnostic arrays for a concrete debugging need. Preserve existing assets and history.
 
 Review three separate questions:

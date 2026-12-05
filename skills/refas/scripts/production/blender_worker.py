@@ -868,7 +868,9 @@ def require_static_mount(part):
                                else [dependency])
 
 
-def export_scene(out):
+def export_scene(out, animation_mode="actions"):
+    if animation_mode not in ("actions", "scene"):
+        raise ValueError("animation mode must be actions or scene")
     require_delivery_geometry()
     scene = bpy.context.scene
     objects = list(scene.objects)
@@ -912,6 +914,12 @@ def export_scene(out):
     bpy.context.view_layer.objects.active = next((obj for obj in selected if obj.type == "MESH"), None)
     has_skins = any(obj.type == "MESH" and any(m.type == "ARMATURE" and m.object
                     for m in obj.modifiers) for obj in selected)
+    animation_options = {}
+    if animation_mode == "scene":
+        # Evaluate native drivers/constraints together over the authored playback
+        # range. Only the derived GLB is sampled; the saved controls stay native.
+        animation_options.update(export_animation_mode="SCENE", export_anim_scene_split_object=False,
+                                 export_force_sampling=True, export_frame_step=1)
     with preserve_positive_skin_weights(has_skins):
         result = bpy.ops.export_scene.gltf(filepath=str(out / "asset.glb"), export_format="GLB",
                                           use_selection=True, export_cameras=False, export_lights=False,
@@ -920,7 +928,8 @@ def export_scene(out):
                                           export_optimize_animation_size=False,
                                           export_optimize_animation_keep_anim_armature=True,
                                           export_all_influences=True,
-                                          export_texcoords=True, export_normals=True, export_materials="EXPORT")
+                                          export_texcoords=True, export_normals=True, export_materials="EXPORT",
+                                          **animation_options)
     if "FINISHED" not in result:
         raise RuntimeError("GLB export did not finish")
 
@@ -1156,6 +1165,8 @@ def validate_job(job):
         raise ValueError("operation must be edit, inspect, query, preflight or compare")
     if job.get("outputProfile", "delivery") not in {"native", "delivery"}:
         raise ValueError("outputProfile must be native or delivery")
+    if job.get("animationMode", "actions") not in ("actions", "scene"):
+        raise ValueError("animationMode must be actions or scene")
     for field in ("protectedObjects", "queryObjects"):
         names = job.get(field)
         if names is not None and (not isinstance(names, list) or any(not isinstance(name, str) or not name for name in names)
@@ -1263,6 +1274,7 @@ def execute(job):
     if job["operation"] == "edit":
         profile = job.get("outputProfile", "delivery")
         result["outputProfile"] = profile
+        result["animationMode"] = job.get("animationMode", "actions")
         protected_names = job.get("protectedObjects", [])
         exact_objects(protected_names, "protectedObjects")
         if protected_names:
@@ -1281,7 +1293,7 @@ def execute(job):
         before = inventory()
         bpy.ops.wm.save_as_mainfile(filepath=str(out / "scene.blend"), check_existing=False, compress=False)
         if profile == "delivery":
-            export_scene(out)
+            export_scene(out, result["animationMode"])
         bpy.ops.wm.open_mainfile(filepath=str(out / "scene.blend"), load_ui=False, use_scripts=False)
         source = inventory()
         if before["fingerprint"] != source["fingerprint"]:

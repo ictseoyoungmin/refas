@@ -52,8 +52,9 @@ class CapabilityTests(unittest.TestCase):
                       "접합면", "받침면", "맞물림", "체결", "조립"):
             rows = search(query=query)["matches"]
             self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
-            self.assertEqual(rows[0]["environment"], "Ordinary bpy recipe")
-            self.assertEqual(rows[0]["callables"], [])
+            self.assertEqual(rows[0]["environment"], "Blender Python")
+            self.assertEqual([call["name"] for call in rows[0]["callables"]],
+                             ["joint.cut_axial_passage", "joint.bind_joint"])
         for query in ("hinge", "힌지"):
             self.assertEqual({row["id"] for row in search(query=query)["matches"]},
                              {"mating-parts", "native-motion"}, query)
@@ -82,7 +83,7 @@ class CapabilityTests(unittest.TestCase):
             (("opening shoulder", "개구부 어깨"), "surface-patch",
              "create-surfaces-from-outlines-and-sections"),
             (("receiving path", "pin length", "관통 경로", "축 길이"), "mating-parts",
-             "construct-mating-parts-from-one-datum"),
+             "construct-a-supported-native-joint"),
         )
         for queries, expected, anchor in tasks:
             for query in queries:
@@ -126,8 +127,8 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn(row["guideAnchor"], anchors, row["id"])
             self.assertTrue(row["prerequisites"].strip(), row["id"])
         motion = search(route_id="native-motion")["matches"][0]
-        self.assertEqual(motion["environment"], "Ordinary bpy recipe")
-        self.assertEqual(motion["callables"], [])
+        self.assertEqual(motion["environment"], "Blender Python")
+        self.assertEqual([call["name"] for call in motion["callables"]], ["joint.bind_joint"])
         bridge = search(query="wheel arch")["matches"][0]
         self.assertIn("existing", bridge["prerequisites"])
         self.assertIn("Does not generate wheel openings", bridge["limitations"])
@@ -139,6 +140,23 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn("omit --query", result["hint"])
         self.assertNotIn("hint", search())
         self.assertNotIn("hint", search(query="decal"))
+
+    def test_functional_intents_find_real_native_controls_and_receiving_contract(self):
+        for query in ("steering", "wheel spin", "suspension", "slider", "조향",
+                      "바퀴 회전", "서스펜션", "레버"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["native-motion"], query)
+            call = rows[0]["callables"][0]
+            self.assertEqual(call["authoringImport"], "from joint import bind_joint")
+            for argument in ("moving", "fixed", "origin", "axis", "kind", "limits"):
+                self.assertIn(argument, call["signature"])
+            self.assertIn("receiving/support geometry", rows[0]["limitations"])
+        route = search(route_id="mating-parts")["matches"][0]
+        call = route["callables"][0]
+        self.assertEqual(call["authoringImport"], "from joint import cut_axial_passage")
+        for argument in ("receivers", "origin", "axis", "radius", "span"):
+            self.assertIn(argument, call["signature"])
+        self.assertIn("no inferred supports", route["limitations"])
 
     def test_whole_form_tasks_expose_preparation_and_native_limits(self):
         for query in ("car body", "차체 윤곽"):
@@ -304,7 +322,10 @@ class CapabilityTests(unittest.TestCase):
                                     ("shoulder rail", "section-surface"),
                                     ("개구부 어깨", "surface-patch"),
                                     ("관통 경로", "mating-parts"),
-                                    ("축 길이", "mating-parts")):
+                                    ("축 길이", "mating-parts"),
+                                    ("steering", "native-motion"),
+                                    ("바퀴 회전", "native-motion"),
+                                    ("서스펜션", "native-motion")):
                 result = subprocess.run([*cli, "--query", query], cwd=root, env=env,
                                         text=True, capture_output=True, timeout=20)
                 self.assertEqual(result.returncode, 0, result.stderr)
