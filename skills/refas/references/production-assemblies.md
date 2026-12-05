@@ -34,6 +34,10 @@ a caliper body needs a rotor slot; a visible fastener needs material behind
 its mounting face. Make bearing/contact faces and free clearances explicit.
 Intentional seated contact differs from a solid housing passing through the
 moving part. Do not exclude a whole mechanism from interference inspection.
+After adding neighboring castings, adjusters or trim, trace the passage through
+the evaluated assembly with only its intended pin/shaft omitted from the view
+or ray query. Add any newly crossed body to the receiving edit. Check bearing
+collar shoulders against the hub's actual receiving recess as well as the bore.
 
 Test independent controls and useful combinations while the primary forms
 are still sparse. Steering plus fork compression and wheel rotation reveals
@@ -142,6 +146,11 @@ before adding motion keys or transform dependencies. Select disjoint moving
 roots and actual fixed receiver meshes. For nesting, include the downstream
 joint's **frame** once among the upstream moving roots, with its descendants
 left attached. Do not also bind those descendants a second time.
+For ordinary rigid attachments and actuator endpoint Empties, use the
+[keep-world parenting example](#keep-the-neutral-world-pose-when-parenting).
+Refresh the dependency graph before reading a newly positioned child or
+parent's world matrix; a correctly aimed tracking frame cannot repair a mesh
+that was attached at the wrong local position.
 
 After reopening, retrieve `bpy.data.objects['Blade rotation']` and edit or
 keyframe that native channel. Change an existing action's keys if the action
