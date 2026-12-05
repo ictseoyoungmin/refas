@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.3.2.** The package, Python entry and plugin metadata share
+**Package version: 2.4.0.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -15,7 +15,7 @@ published versions and their verified installation archives. Follow the
 
 For a raised shell, shape its outline, broad faces, angular breaks and curved regions from the reference. Keep its exterior independent of the receiving body while coordinating adjoining faces and supports through their shared spatial interface. A flush hatch can share a cut in its housing, and an overlap can be built from one mating lip. The [assembly guide](skills/refas/references/production-assemblies.md) demonstrates distinct planar and curved sections. The [form guide](skills/refas/references/production-form.md#place-reference-landmarks-in-a-chosen-plane) maps image landmarks into explicitly chosen camera/plane coordinates without inferring depth, and constructs neighboring face directions from one 3D crease.
 
-The [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) tracks publication, the whole-object comparison and isolated installation. This version packages 32 installed skill files and 36 files overall. The [2.3.1 release record](https://github.com/ictseoyoungmin/refas/issues/499) preserves its verification and rejected source-form result. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
+The [2.4.0 release record](https://github.com/ictseoyoungmin/refas/issues/526) tracks the authoring correction, source-bound visual evidence, publication and downloaded-package installation. This version packages 33 installed skill files and 37 files overall. The [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) preserves its verified archive and rejected source-form evidence. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
 
 ## Build, inspect, improve
 
@@ -37,6 +37,21 @@ profile and a moving link keeps its own pivot and clearance. A rigid planar
 field can stay one quad wherever its perimeter and surface data allow it.
 The installed catalogue routes these edits and the assembly guide shows the
 native region operation.
+
+The [enclosure example](skills/refas/references/production-form.md#compose-an-enclosure-around-an-inset)
+uses interior cage controls for curvature in both directions, alongside
+deliberate planar fields and creases. Its real opening, receiving walls, seat
+and insert share the relevant boundaries through a saved native edit. Exterior
+shape, wall thickness and support geometry remain distinct authoring decisions.
+
+Design basic and source-visible functions with the form. The
+[supported-joint example](skills/refas/references/production-assemblies.md#construct-a-supported-native-joint)
+connects explicitly named receivers and moving members through authored axes.
+`joint.cut_axial_passage` cuts the declared receiving path, and `joint.bind_joint`
+preserves neutral placement while supplying native revolute or slider controls.
+Build the support geometry and exercise relevant combined poses, including
+steering and independent wheel rotation for a motorcycle. Saved controls and
+scene-animation delivery provide different handoff capabilities.
 
 The native form operations provide spatial cage brushes, editable
 mesh difference/union/intersection, and path-based engraving. They complement
@@ -78,18 +93,18 @@ unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
 Use the versioned GitHub Release archive
-[refas-2.3.2.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.2/refas-2.3.2.tgz)
-and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.3.2/refas-2.3.2.tgz.sha256).
+[refas-2.4.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.0/refas-2.4.0.tgz)
+and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.0/refas-2.4.0.tgz.sha256).
 Verify the archive before installing it:
 
 ```bash
-sha256sum --check refas-2.3.2.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.3.2.tgz
+sha256sum --check refas-2.4.0.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.4.0.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
 
-These are GitHub Release assets, not an assertion that version 2.3.2 is present
+These are GitHub Release assets, not an assertion that version 2.4.0 is present
 in the npm registry. The archive contains the production launcher and skill;
 user models, renders, recovery archives and the retained 1.x runtime are excluded.
 
@@ -110,7 +125,7 @@ To build the same installation format from a source checkout:
 
 ```bash
 npm pack
-npm install --prefix /absolute/new/refas-install ./refas-2.3.2.tgz
+npm install --prefix /absolute/new/refas-install ./refas-2.4.0.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```

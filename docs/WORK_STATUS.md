@@ -1,6 +1,16 @@
 # RefAs work status
 
-## Current resumption point — enclosing form and insets
+## Current resumption point — reference-form release 2.4.0
+
+[#526](https://github.com/ictseoyoungmin/refas/issues/526) owns the installed authoring-guidance and production-release boundary, scope `repository`, from main `65a8a00ba6e651204c7e4c330058d125801c0513`. The user authorized original-reference improvements through the next release. The version is 2.4.0 because the accumulated source since published 2.3.2 adds optional authoring APIs and scene-animation delivery; the new form-guide correction does not require another runtime helper.
+
+The prior enclosure example and applied front joined the relevant boundaries but left broad fields as a few straight spans. Independent raw-reference review identifies the long forward head, flat cheek/lower lip, oversized side slab and constant-section fender as visible form defects. The source sheet is uncalibrated: image-derived proportions are intervals and hidden curvature remains an interpretation. Working connections and motion do not accept that exterior.
+
+The correction composes independently authored broad-face curvature and selected angular transitions with a real inset's walls and receiving seat. Native build/save/reopen/edit, an installed-skill fresh task and a directed reference-bound model continuation supply distinct evidence. The earlier failed fresh models and accepted functional baseline remain available. Keep source-form judgments separate from geometric fit, native controls, portable playback and package installation.
+
+The recoverable native baseline is `07ee6c65f2ad428784f8df50f339b704`, SHA-256 `579a343f82f7e0e5208555f62fc6abf70853cddd5ea129b64d6c3aa0222cf4b1`. Current candidate, actual visual findings, required gates and final exact-head CI are recorded with #526 and its PR before acceptance. Publication uses the existing exact-main manual workflow, followed by a real public-download installation check. Metadata alone is not publication. Whole-reference #456 retains its original criteria; no model/render/recovery bytes enter Git.
+
+## Merged enclosing form and insets
 
 [#524](https://github.com/ictseoyoungmin/refas/issues/524), implemented through [PR #525](https://github.com/ictseoyoungmin/refas/pull/525), follows the user-rejected front at source `31e5ec73ab47998f6da8736bd8aafafcad0612d7`. Its boundary is installed authoring guidance and an executable native example, scope `repository`. The earlier functional acceptance did not accept the shallow five-section nose, separate screen leaf or applied lamp plates. Native inspection also found a self-crossing prow and reflected socket winding that sent the material walls in different directions.
 

@@ -14,9 +14,10 @@ copied Python skill can run without Node. The 2.3.2 package contains
 **32 installed skill files / 36 package files**, including `sculpt.py`,
 `mesh_form.py`, `reference_space.py` and the focused form guide. Source-bound copied execution and
 publication status are recorded in [work status](../WORK_STATUS.md).
-The unreleased functional-joint addition includes `joint.py`, bringing the
-current source to **33 installed skill files / 37 package files** without
-changing the published version or introducing a project schema.
+The 2.4.0 release candidate includes the functional-joint addition `joint.py`,
+bringing the current source to **33 installed skill files / 37 package files**
+without introducing a project schema. Its publication status is recorded in
+the work status linked above.
 
 The repository-only [minimal authoring entry](experiments/minimal-authoring-entry.md)
 preserves the exact 423-word startup input used in the guide/feedback experiment.
@@ -111,13 +112,20 @@ running the author's ordinary `bpy` script. This makes documented helper
 imports available without requiring repository-only code.
 
 The integrated-enclosure route connects task language to the form guide's
-ordinary native composition: independent outer transitions and feature mouth,
-shared returning walls, receiving seat and a fitted insert. Its saved-mesh edits
-change cheeks and pocket depth, then move the mouth, walls, seat, floor and
-insert together while retaining the outside cage and upper glazing.
+ordinary native composition: curved cheek fields with independent longitudinal
+and transverse controls, deliberate planar fields and geometric breaks, shared
+returning walls, receiving seat and a fitted insert. Selected native creases retain the authored receiving boundaries while
+uncreased field interiors have actual camber. Complex Solidify forms the
+material cage before Subdivision; the inserts fit its evaluated seating planes
+rather than assuming nominal cage coordinates remain exact. Its saved-mesh edits change camber, a break and pocket depth, then move
+the mouth, walls, seat, floor and insert together while retaining the outside
+cage and upper glazing. The exact-block native regression observes evaluated
+curvature, planes, seats and native continuation; these are construction claims,
+not a reference-likeness result.
 The entry separates free/seated insert edges and ends the first construction run at primary bodies and openings, so a visible form edit precedes repeated detail. This changes authoring guidance, not runtime geometry generation. Removing it
 requires updating the SKILL/README links, catalogue anchor, copied-guide proof
-and discovery tests; existing saved assets and helper APIs remain independent.
+and discovery tests, including `tests/test_production_enclosure.py`; existing
+saved assets and helper APIs remain independent.
 The direct-cage, host-face-relief and planar-cage catalogue entries lead to ordinary Blender recipes. The form guide's direct-cage example authors a real aperture and selected edge/vertex creases on a sparse mesh with native Subdivision followed by inward Solidify; its ordinary saved-cage edit needs no generator. The folded-host recipe operates on the authored cage through BMesh. The assembly and mesh guides own its construction and density decisions. Copied-guide tests exercise the actual rim, planar leaf, curved field and moving neighbour.
 
 The catalogue reads installed helper signatures without importing Blender or
