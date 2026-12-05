@@ -70,10 +70,10 @@ def snapshot(path):
     assert bm.calc_volume(signed=True)>0
     bm.free()
 
-    # Observe the actual evaluated material, including return corners and rims.
+    # Observe material corners/rims, including crossings away from a shared vertex.
     positions=np.asarray(points,dtype=float);indices=np.asarray(triangles,dtype=int)
     for a,b in tree.overlap(tree):
-        if a>=b or set(triangles[a])&set(triangles[b]):
+        if a>=b:
             continue
         witness=strict_crossing(positions[indices[a]],positions[indices[b]])
         assert witness is None, ('material self-crossing',a,b,witness)

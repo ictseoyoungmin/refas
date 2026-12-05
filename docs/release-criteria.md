@@ -16,8 +16,11 @@ and saved edits preserve its selected flat/curved regions, real opening and
 receiving relationship. Inspect the original reference beside actual model
 output for the applied form correction. A fresh installed-skill task provides
 separate authoring evidence; neither its success nor a directed repair proves
-general reconstruction quality. Keep the whole-reference acceptance in #456
-separate from bounded function, fit and export observations.
+general reconstruction quality. The final fresh pair receives split blind
+preferences and both results remain below source-fidelity acceptance. Keep
+whole-reference #456 separate from bounded function, fit and export observations;
+it, rendering #448 and timing/cost #436 remain open under follow-up milestone
+[2.5.0](https://github.com/ictseoyoungmin/refas/milestone/14).
 
 Run the required repository gates, current PR checks and exact-main full CI.
 The existing publisher still requires the current full main SHA, explicit
