@@ -96,8 +96,9 @@ integral crease; keep a separate boundary where the source shows a gap.
 
 The example below is one synthetic folded panel, not a profile to repeat across
 different parts. Its negative-Y field is planar, its positive-Y field has
-independently authored width and height changes, and the shared Y=0 rail is a
-deliberate break. One omitted quad forms a real opening. The selected crease
+independently authored width and height changes, and a separately placed shared
+rail is a deliberate break. Its six positions do not follow a fixed fraction
+of the outside width. One omitted quad forms a real opening. The selected crease
 weights retain that break, and vertex creases retain the opening's corners;
 the curved outside rail is
 left free to round. Shape a rounded opening with appropriate perimeter controls
@@ -109,13 +110,13 @@ import bpy
 rows = [
     [(0.00,-.60,0), (0.00,-.42,0), (0.00,-.18,0), (0.00,0,0),
      (0.00,.16,.08), (0.00,.39,.13), (0.00,.60,.06)],
-    [(.22,-.63,0), (.22,-.42,0), (.22,-.18,0), (.22,0,0),
+    [(.22,-.63,0), (.22,-.42,0), (.22,-.18,0), (.22,.03,0),
      (.22,.19,.13), (.22,.44,.22), (.22,.66,.10)],
-    [(.58,-.65,0), (.58,-.42,0), (.58,-.18,0), (.58,0,0),
+    [(.58,-.65,0), (.58,-.42,0), (.58,-.18,0), (.58,.07,0),
      (.58,.21,.16), (.58,.48,.29), (.58,.70,.14)],
-    [(.96,-.62,0), (.96,-.42,0), (.96,-.18,0), (.96,0,0),
+    [(.96,-.62,0), (.96,-.42,0), (.96,-.18,0), (.96,.04,0),
      (.96,.19,.14), (.96,.43,.25), (.96,.65,.12)],
-    [(1.30,-.55,0), (1.30,-.39,0), (1.30,-.16,0), (1.30,0,0),
+    [(1.30,-.55,0), (1.30,-.39,0), (1.30,-.16,0), (1.30,.02,0),
      (1.30,.15,.09), (1.30,.35,.16), (1.30,.54,.07)],
     [(1.55,-.48,0), (1.55,-.34,0), (1.55,-.14,0), (1.55,0,0),
      (1.55,.12,.04), (1.55,.27,.07), (1.55,.44,.02)],
@@ -138,6 +139,7 @@ panel = bpy.data.objects.new('Folded panel', mesh)
 bpy.context.collection.objects.link(panel)
 
 ridge = {vertex(row, 3) for row in range(len(rows))}
+flat_leaf = {vertex(row, column) for row in range(len(rows)) for column in range(4)}
 rim = {vertex(2,1), vertex(3,1), vertex(3,2), vertex(2,2)}
 edge_faces = {edge.key: 0 for edge in mesh.edges}
 for polygon in mesh.polygons:
@@ -148,8 +150,7 @@ creases = mesh.attributes.new('crease_edge', 'FLOAT', 'EDGE')
 for edge in mesh.edges:
     ids = set(edge.vertices)
     angular_rim = ids <= rim
-    angular_border = edge_faces[edge.key] == 1 and all(
-        mesh.vertices[index].co.y <= 0 for index in edge.vertices)
+    angular_border = edge_faces[edge.key] == 1 and ids <= flat_leaf
     if ids <= ridge or angular_rim or angular_border:
         creases.data[edge.index].value = 1.0
         edge.use_edge_sharp = True
@@ -167,6 +168,7 @@ wall.use_even_offset = True
 controls = panel.vertex_groups.new(name='Curved field controls')
 controls.add([vertex(row,column) for row in (2,3) for column in (4,5)],
              1.0, 'REPLACE')
+panel.vertex_groups.new(name='Break rail').add(sorted(ridge), 1.0, 'REPLACE')
 ```
 
 After assigning vertex-group data, retrieve crease attributes again by name
@@ -191,11 +193,20 @@ clearance. A blind recess needs its own walls and floor instead of an omitted
 face. Other shells and decoration must leave a through-opening unobstructed.
 
 After saving and reopening the native, continue with ordinary vertex edits;
-there is no shape generator to rerun. For example, this moves only the four
-named interior controls, retaining the opening, crease data and modifiers:
+there is no shape generator to rerun. Move the interior break to new observed
+positions independently of the outside and opening, then adjust the curved
+field. The rail's end points stay fixed; its adjoining faces share the edit:
 
 ```python
+import bpy
+
 panel = bpy.data.objects['Folded panel']
+rail = panel.vertex_groups['Break rail'].index
+points = sorted((point for point in panel.data.vertices
+                 if any(weight.group == rail for weight in point.groups)),
+                key=lambda point: point.co.x)
+for point, y in zip(points, (0, .05, .115, .075, .03, 0), strict=True):
+    point.co.y = y
 group = panel.vertex_groups['Curved field controls'].index
 for point in panel.data.vertices:
     if any(weight.group == group for weight in point.groups):

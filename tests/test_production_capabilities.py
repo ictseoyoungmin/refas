@@ -73,6 +73,25 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn("compatible topology", rows[0]["prerequisites"])
             self.assertIn("global collision", rows[0]["limitations"])
 
+    def test_independent_features_and_complete_receiving_paths_are_discoverable(self):
+        tasks = (
+            (("feature path", "crease path", "절곡 경로"), "direct-cage",
+             "shape-a-sparse-native-cage"),
+            (("shoulder rail", "varying sections"), "section-surface",
+             "interpolate-corresponding-sections"),
+            (("opening shoulder", "개구부 어깨"), "surface-patch",
+             "create-surfaces-from-outlines-and-sections"),
+            (("receiving path", "pin length", "관통 경로", "축 길이"), "mating-parts",
+             "construct-mating-parts-from-one-datum"),
+        )
+        for queries, expected, anchor in tasks:
+            for query in queries:
+                rows = search(query=query)["matches"]
+                self.assertEqual([row["id"] for row in rows], [expected], query)
+                self.assertEqual(rows[0]["guideAnchor"], anchor)
+        mount = search(route_id="surface-mount")["matches"][0]
+        self.assertIn("does not construct receiving walls", mount["limitations"])
+
     def test_native_wall_intents_find_geometry_and_distinguish_numeric_fields(self):
         for query in ("wall thickness", "constant thickness", "Solidify", "normal offset",
                       "curved shell", "벽 두께", "곡면 두께", "일정 두께"):
@@ -280,7 +299,12 @@ class CapabilityTests(unittest.TestCase):
                                     ("shared interface", "mating-parts"),
                                     ("fastener", "mating-parts"),
                                     ("wall thickness", "native-shell"),
-                                    ("곡면 두께", "native-shell")):
+                                    ("곡면 두께", "native-shell"),
+                                    ("feature path", "direct-cage"),
+                                    ("shoulder rail", "section-surface"),
+                                    ("개구부 어깨", "surface-patch"),
+                                    ("관통 경로", "mating-parts"),
+                                    ("축 길이", "mating-parts")):
                 result = subprocess.run([*cli, "--query", query], cwd=root, env=env,
                                         text=True, capture_output=True, timeout=20)
                 self.assertEqual(result.returncode, 0, result.stderr)

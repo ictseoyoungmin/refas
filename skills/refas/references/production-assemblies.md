@@ -9,19 +9,21 @@ local component revisions.
 
 ## Construct mating parts from one datum
 
-Identify both contacting faces, the receiving opening and the common axis before
-adding hardware. Design the two exterior silhouettes independently; derive their
-mating dimensions from the same boundary or frame. This small synthetic hinge
-uses a U-shaped fork, a separately shaped hub and an unthreaded headed pin. Its
-cheek clearance and real through-bores are explicit. A closed face with a dark
-panel, or a pin aligned beside an uncut solid, would not make this joint.
+Identify the contacting faces, every body along the receiving path and the
+common axis before adding hardware. Design their exterior silhouettes
+independently; derive the bores, seats and supports from that shared datum.
+This synthetic hinge has a U-shaped fork, a separately shaped hub, an outboard
+receiver with a fixed-base support and an unthreaded headed pin. The same pin
+passes through the fork arms, hub and receiver. Cutting only the fork and hub
+would leave the receiver blocking the path even with perfectly aligned axes.
 
 Run this complete construction block in an empty production scene. The fork's
 inner cheeks are at `±(hub_width / 2 + clearance)`; the hub's side faces are at
-`±hub_width / 2`, measured in one native `Joint datum` frame. Both retain their
-own outer X/Z profile. One ordinary cylinder cuts the two fork arms and the hub
-on that frame's Y axis; the pin passes through all three bores, with its head
-bearing on the outside cheek. The frame can be placed obliquely in the assembly.
+`±hub_width / 2`, measured in one native `Joint datum` frame. The receiver starts
+at the positive outer cheek and has its own X/Z outline. Its support's upper
+land lies inside its lower face; the wider base stays fixed during the later
+span edit. The pin head bears on the negative outer cheek and its far end
+extends beyond the receiver. The frame can be placed obliquely in the assembly.
 
 ```python
 import bpy
@@ -29,7 +31,8 @@ import math
 from mathutils import Matrix, Vector
 
 hub_width, clearance = .46, .024
-outer = .55
+outer, receiver_width = .55, .18
+support_inset = .025
 axis = Vector((0, 0, 0))  # Datum-local X/Z position; direction remains datum Y.
 mouth = hub_width / 2 + clearance
 
@@ -41,6 +44,9 @@ def mesh(name, vertices, faces):
     bpy.context.collection.objects.link(obj)
     return obj
 
+def group(obj, name, indices):
+    obj.vertex_groups.new(name=name).add(list(indices), 1, 'REPLACE')
+
 # A single closed U-shaped cage, including the bridge behind the open mouth.
 outline = [(-.8, -outer), (.42, -outer), (.42, -mouth),
            (-.44, -mouth), (-.44, mouth), (.42, mouth),
@@ -50,9 +56,9 @@ vertices = [(x, y, z) for z in (-.32, .32) for x, y in outline]
 faces = [tuple(reversed(range(n))), tuple(range(n, 2*n))]
 faces += [(i, (i+1) % n, (i+1) % n+n, i+n) for i in range(n)]
 fork = mesh("Datum fork", vertices, faces)
-cheeks = fork.vertex_groups.new(name="mating:cheeks")
-cheeks.add([i for i, (_, y, _) in enumerate(vertices)
-            if abs(abs(y)-mouth) < 1e-6], 1, 'REPLACE')
+for name, plane in (("mating:cheeks", mouth), ("mating:outside", outer)):
+    group(fork, name, [i for i, (_, y, _) in enumerate(vertices)
+                       if abs(abs(y)-plane) < 1e-6])
 
 # This independent outline can be reshaped without changing the mating planes.
 profile = [(-.27, -.18), (-.20, -.26), (.16, -.26), (.34, -.15),
@@ -64,38 +70,64 @@ vertices = [(x, y, z) for y in (-hub_width/2, hub_width/2)
 faces = [tuple(range(n)), tuple(reversed(range(n, 2*n)))]
 faces += [(i, i+n, (i+1) % n+n, (i+1) % n) for i in range(n)]
 hub = mesh("Datum hub", vertices, faces)
-hub.vertex_groups.new(name="mating:sides").add(list(range(2*n)), 1, 'REPLACE')
+group(hub, "mating:sides", range(2*n))
 hub.data.transform(Matrix.Translation(-axis))
 hub.location = axis  # Native rotation origin coincides with the bores.
 
-bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.10, depth=2*outer+.2,
-    location=axis, rotation=(math.pi/2, 0, 0))
+# A third receiving body has a real bore and a load path into a separate base.
+profile = [(-.28, -.27), (.30, -.27), (.33, -.10),
+           (.24, .24), (-.10, .28), (-.29, .11)]
+n = len(profile)
+vertices = [(x, y, z) for y in (outer, outer+receiver_width) for x, z in profile]
+faces = [tuple(range(n)), tuple(reversed(range(n, 2*n)))]
+faces += [(i, i+n, (i+1) % n+n, (i+1) % n) for i in range(n)]
+receiver = mesh("Datum receiver", vertices, faces)
+group(receiver, "span:near", range(n))
+group(receiver, "span:far", range(n, 2*n))
+
+vertices = [(-.34,.47,-.90), (.34,.47,-.90), (.34,.81,-.90), (-.34,.81,-.90),
+            (-.18,outer+support_inset,-.27), (.18,outer+support_inset,-.27),
+            (.18,outer+receiver_width-support_inset,-.27),
+            (-.18,outer+receiver_width-support_inset,-.27)]
+faces = [(0,3,2,1), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)]
+support = mesh("Datum support", vertices, faces)
+group(support, "support:base", range(4))
+group(support, "span:near", [4, 5])
+group(support, "span:far", [6, 7])
+
+# The cutter covers the complete asymmetric stack, with margin at both ends.
+bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.10,
+    depth=2*outer+receiver_width+.2,
+    location=axis+Vector((0,receiver_width/2,0)), rotation=(math.pi/2,0,0))
 bore = bpy.context.object
 bore.name = "Datum bore"
 bore["refas_role"] = "construction"
 bore.hide_render = True
 bore.display_type = 'WIRE'
 bore.hide_set(True)
-for obj in (fork, hub):
+for obj in (fork, hub, receiver):
     cut = obj.modifiers.new("Shared through bore", 'BOOLEAN')
     cut.operation, cut.solver, cut.object = 'DIFFERENCE', 'EXACT', bore
+for obj in (fork, hub, receiver, support):
     bevel = obj.modifiers.new("Edge finish", 'BEVEL')
     bevel.width, bevel.segments = .012, 3
 
-# One closed stepped pin: its shoulder is exactly on the outer fork face.
+# One closed stepped pin: retain its radial shape while later revising each ring.
 n = 48
-rings = [(-outer-.055, .15), (-outer, .15),
-         (-outer, .083), (outer+.035, .083)]
+rings = [(-outer-.055,.15), (-outer,.15),
+         (-outer,.083), (outer+receiver_width+.035,.083)]
 vertices = [(r*math.cos(2*math.pi*i/n), y, r*math.sin(2*math.pi*i/n))
             for y, r in rings for i in range(n)]
 faces = [tuple(range(n)), tuple(reversed(range(3*n, 4*n)))]
 faces += [(k*n+i, (k+1)*n+i, (k+1)*n+(i+1) % n, k*n+(i+1) % n)
           for k in range(3) for i in range(n)]
 pin = mesh("Datum pin", vertices, faces)
+for k, name in enumerate(("head-back", "head-seat", "shaft-seat", "tip")):
+    group(pin, "span:"+name, range(k*n, (k+1)*n))
 pin.location = axis
 datum = bpy.data.objects.new("Joint datum", None)
 bpy.context.collection.objects.link(datum)
-for obj in (fork, hub, bore, pin):
+for obj in (fork, hub, receiver, support, bore, pin):
     obj.parent = datum
     obj.matrix_parent_inverse = Matrix.Identity(4)
 datum.location = (.3, -.2, .4)
@@ -104,64 +136,81 @@ bpy.context.view_layer.update()
 ```
 
 Save this run as a native revision. In a **separate run opening that revision**,
-resolve every object by name. The following ordinary edit widens the hub, revises
-the receiving opening and shifts the common bore/pin axis. It changes only the
-named mating planes and dependencies; X/Z exterior edits remain intact. Reuse
-the saved Boolean modifiers, mesh datablocks and groups. Use the neutral child
-transforms above; restore a posed hub first. The datum may have another rigid
-rotation and translation, with unit scale and the same identity parent inverses.
+resolve every object by name. This edit widens the hub and outer fork span,
+revises the receiver and support top, extends the cutter and both pin ends,
+and shifts the common bore/pin axis. Its named selections preserve independent
+X/Z exterior edits and the support's fixed base. The full receiving path stays
+open; changing the cutter alone would leave the pin short or its head floating.
+Reuse the saved meshes, groups and modifiers. Use the neutral child transforms
+above; restore a posed hub first. The datum may have another rigid rotation and
+translation, with unit scale and the same identity parent inverses.
 
 ```python
 import bpy
 from mathutils import Matrix, Vector
 
-fork = bpy.data.objects["Datum fork"]
-hub = bpy.data.objects["Datum hub"]
-bore = bpy.data.objects["Datum bore"]
-pin = bpy.data.objects["Datum pin"]
+fork, hub, receiver, support, bore, pin = [bpy.data.objects["Datum "+name]
+    for name in ("fork", "hub", "receiver", "support", "bore", "pin")]
 datum = bpy.data.objects["Joint datum"]
 hub_width, clearance = .50, .020
+outer, receiver_width = .63, .22
+support_inset = .025
 axis = Vector((.025, 0, .012))
 bpy.context.view_layer.update()
 
-for obj, group_name, half_width in (
-    (hub, "mating:sides", hub_width/2),
-    (fork, "mating:cheeks", hub_width/2+clearance),
-):
+def set_y(obj, group_name, value, signed=False):
     group = obj.vertex_groups[group_name].index
     to_datum = datum.matrix_world.inverted() @ obj.matrix_world
     inverse = to_datum.inverted()
     for vertex in obj.data.vertices:
         if any(g.group == group and g.weight > 0 for g in vertex.groups):
             point = to_datum @ vertex.co
-            point.y = half_width if point.y > 0 else -half_width
+            point.y = -value if signed and point.y < 0 else value
             vertex.co = inverse @ point
     obj.data.update()
 
-# Move the pivot without moving the independently edited exterior.
+set_y(hub, "mating:sides", hub_width/2, signed=True)
+set_y(fork, "mating:cheeks", hub_width/2+clearance, signed=True)
+set_y(fork, "mating:outside", outer, signed=True)
+for obj, inset in ((receiver, 0), (support, support_inset)):
+    set_y(obj, "span:near", outer+inset)
+    set_y(obj, "span:far", outer+receiver_width-inset)
+for name, y in (("head-back", -outer-.055), ("head-seat", -outer),
+                ("shaft-seat", -outer), ("tip", outer+receiver_width+.035)):
+    set_y(pin, "span:"+name, y)
+
+# Move the pivot without moving the independently edited hub exterior.
 shift = axis-hub.location
 hub.data.transform(Matrix.Translation(-shift))
 hub.location = axis
-bore.location = axis
+bore.location = axis+Vector((0,receiver_width/2,0))
+half_depth = (2*outer+receiver_width+.2)/2
+for vertex in bore.data.vertices:
+    vertex.co.z = half_depth if vertex.co.z > 0 else -half_depth
+bore.data.update()
 pin.location = axis
 bpy.context.view_layer.update()
 ```
 
-Change one input at a time to inspect the boundary, gap and axis separately.
-Check both inner cheeks and the pin shoulder, temporarily hide the pin to see
-through the actual bores, then restore it. Rotate the hub about local Y through
-a small useful pose and restore its neutral rotation. The cutter stays on that
-axis; all three bores must remain concentric and the hub must clear the bridge.
-Compare fixed whole and close views before and after each retained change.
+Change one input at a time to inspect the mouth, gap, span and axis separately.
+Hide the pin temporarily and look through **every** receiving body, including
+any adjacent casting. Check the head's seat, far-end reach and support's upper
+contact while its base stays fixed. Rotate the hub about local Y through a
+small useful pose and restore neutral rotation. Compare fixed whole and close
+views before and after each retained edit. Actual receiving walls, clearances
+and support contact matter; parenting, a body name or an aligned cylinder does
+not establish them. Surface mounting can place prepared hardware, but does not
+construct a missing receiver, housing wall or support.
 
-This recipe covers parallel planar cheeks, straight bores and small axis shifts
-inside the available material. It does not add a controller, infer mating pairs
-from arbitrary meshes or automatically refit after other edits. The head seats
-one end; a removable pin's far-end retention remains undesigned. There are no
-bearing inserts, threads, load or manufacturing claims. Its reproducible native
-edit demonstrates this local construction, not general reconstruction quality
-or fidelity to a user's reference. For a folded skin overlap, use the paired
-shell constructor below; for independent support caps on sloping lands, use
+This recipe covers parallel planar seats, straight bores and small axis/span
+changes inside the available material. The support base is fixed in the datum
+frame; the upper support changes shape with the receiving span. It does not
+infer participating bodies, add a controller or automatically refit after other
+edits. The pin's far-end retention remains undesigned. There are no bearing
+inserts, threads, load or manufacturing claims. This local construction does
+not establish general reconstruction quality or reference fidelity. For a
+folded skin overlap, use the paired shell constructor below; for independent
+support caps on sloping lands, use
 [support fitting](#seat-the-pads-of-an-independently-shaped-shell).
 
 ## Shape both sides of an overlap
@@ -559,29 +608,31 @@ from surface_patch import build_sections
 # Synthetic cover: broad plane, sloping side, small rolled turn, straight return.
 # Author the coordinates from the reference for a real part.
 sections = [
-    [('LINEAR', ((-.42, 0, .32), (.22, 0, .32))),
-     ('LINEAR', ((.22, 0, .32), (.42, 0, .18))),
+    [('LINEAR', ((-.42, 0, .32), (.20, 0, .32))),
+     ('LINEAR', ((.20, 0, .32), (.42, 0, .18))),
      ('BEZIER', ((.42, 0, .18), (.45, 0, .159), (.47, 0, .13), (.47, 0, .10))),
      ('LINEAR', ((.47, 0, .10), (.47, 0, .02)))],
-    [('LINEAR', ((-.56, .45, .32), (.34, .45, .32))),
-     ('LINEAR', ((.34, .45, .32), (.54, .45, .18))),
-     ('BEZIER', ((.54, .45, .18), (.57, .45, .159), (.59, .45, .13), (.59, .45, .10))),
-     ('LINEAR', ((.59, .45, .10), (.59, .45, .02)))],
-    [('LINEAR', ((-.46, 1, .32), (.26, 1, .32))),
-     ('LINEAR', ((.26, 1, .32), (.46, 1, .18))),
-     ('BEZIER', ((.46, 1, .18), (.49, 1, .159), (.51, 1, .13), (.51, 1, .10))),
-     ('LINEAR', ((.51, 1, .10), (.51, 1, .02)))],
+    [('LINEAR', ((-.56, .45, .32), (.30, .45, .32))),
+     ('LINEAR', ((.30, .45, .32), (.56, .45, .12))),
+     ('BEZIER', ((.56, .45, .12), (.60, .45, .089), (.64, .45, .08), (.64, .45, .045))),
+     ('LINEAR', ((.64, .45, .045), (.64, .45, -.035)))],
+    [('LINEAR', ((-.46, 1, .32), (.32, 1, .32))),
+     ('LINEAR', ((.32, 1, .32), (.44, 1, .235))),
+     ('BEZIER', ((.44, 1, .235), (.47, 1, .214), (.49, 1, .195), (.49, 1, .17))),
+     ('LINEAR', ((.49, 1, .17), (.49, 1, .025)))],
 ]
+profile_divisions = [1, 1, 5, 1]
 panel = build_sections('Faceted cover', sections=sections,
-    parameters=[0, .45, 1], profile_divisions=[1, 1, 5, 1],
+    parameters=[0, .45, 1], profile_divisions=profile_divisions,
     section_divisions=[2, 2], interpolation='LINEAR',
     feature_names=['inner', 'break', 'roll-start', 'roll-end', 'edge'])
 
 # Smooth only the rolled faces. Retain the deliberate break as an ordinary
 # sharp edge selection; broad planes and straight returns keep flat shading.
 for face in panel.data.polygons:
-    face.use_smooth = all(.0999 <= panel.data.vertices[i].co.z <= .1801
-                         for i in face.vertices)
+    # Face columns follow the declared profile intervals, even as height varies.
+    column = face.index % sum(profile_divisions)
+    face.use_smooth = sum(profile_divisions[:2]) <= column < sum(profile_divisions[:3])
 crease = panel.vertex_groups['feature:break'].index
 crease_ids = {v.index for v in panel.data.vertices
               if any(g.group == crease for g in v.groups)}
@@ -613,12 +664,31 @@ band_wall.use_even_offset = False
 ```
 
 The cover's broad field remains in one plane while its outline changes at the
-middle station. The sloping face turns at `break`; only the small roll uses
+middle station. The break's position, side slope, roll and return depth vary
+independently at each station. The sloping face turns at `break`; only the roll uses
 curved handles. Linear longitudinal interpolation retains the authored change
 of direction. The band uses a different profile and real transverse curvature.
 These are synthetic choices, not a default armor template. Select smooth/sharp
 shading from the authored regions after the geometry reads correctly. Size any
 later bevel to the edge; it should not consume the broad face or move its break.
+
+Save and reopen the native before the next block. These new break positions
+reshape both adjoining fields while retaining the outside rails, end profiles,
+roll and return. Edit the full sampled rail, including the intermediate rows;
+the vertex group is a selection, not a live section generator.
+
+```python
+import bpy
+
+panel = bpy.data.objects['Faceted cover']
+group = panel.vertex_groups['feature:break'].index
+rail = sorted((point for point in panel.data.vertices
+               if any(weight.group == group for weight in point.groups)),
+              key=lambda point: point.co.y)
+for point, x in zip(rail, (.20, .295, .39, .355, .32), strict=True):
+    point.co.x = x
+panel.data.update()
+```
 
 The wall extends inward from this independently authored exterior. Its inward offset
 does not change the broad face or the return's depth. The modifier value is not
@@ -688,8 +758,9 @@ dimensions; shrinking the whole outline toward its average point can make
 those regions cross. The following complete example authors one asymmetric
 window surround. Its left face is flat, its right face rises across a shared
 fold to an explicitly bowed outer rail, and its six-sided mouth continues into
-a returned wall. The three rails are independently specified; their
-correspondence describes this one shape.
+a returned wall. An interior shoulder separates the broad face from the slope
+down to the mouth. All four rails are independently specified; the shoulder is
+not interpolated at a fixed fraction of the outer-to-mouth distance.
 
 ```python
 import bpy
@@ -701,6 +772,8 @@ def line(a, b):
 
 outer = [(-.58,-.38,0), (0,-.42,0), (.62,-.36,.248),
          (.60,.40,.24), (0,.44,0), (-.62,.36,0)]
+shoulder = [(-.44,-.28,0), (0,-.30,0), (.42,-.25,.215),
+            (.40,.29,.20), (0,.33,0), (-.46,.27,0)]
 mouth = [(-.28,-.16,0), (0,-.18,0), (.25,-.12,.10),
          (.24,.18,.096), (0,.22,0), (-.30,.16,0)]
 throat = [(-.28,-.16,-.06), (0,-.18,-.06), (.25,-.12,.04),
@@ -709,20 +782,24 @@ edges, patches = {}, {}
 for i in range(6):
     j = (i + 1) % 6
     edges[f'outer:{i}'] = line(outer[i], outer[j])
+    edges[f'shoulder:{i}'] = line(shoulder[i], shoulder[j])
     edges[f'mouth:{i}'] = line(mouth[i], mouth[j])
     edges[f'throat:{i}'] = line(throat[i], throat[j])
-    edges[f'face:{i}'] = line(outer[i], mouth[i])
+    edges[f'face:{i}'] = line(outer[i], shoulder[i])
+    edges[f'inset:{i}'] = line(shoulder[i], mouth[i])
     edges[f'depth:{i}'] = line(mouth[i], throat[i])
 # Only this outside span curves; the matching mouth and throat stay straight.
 edges['outer:2'] = sample_profile([('BEZIER',
     (outer[2], (.72,-.12,.33), (.72,.18,.35), outer[3]))], divisions=[4])
-for rail, points in (('mouth', mouth), ('throat', throat)):
+for rail, points in (('shoulder', shoulder), ('mouth', mouth), ('throat', throat)):
     edges[f'{rail}:2'] = sample_profile([
         ('LINEAR', (points[2], points[3]))], divisions=[4])
 for i in range(6):
     j = (i + 1) % 6
     patches[f'face:{i}'] = ((f'outer:{i}', False), (f'face:{j}', False),
-                           (f'mouth:{i}', False), (f'face:{i}', False))
+                           (f'shoulder:{i}', False), (f'face:{i}', False))
+    patches[f'inset:{i}'] = ((f'shoulder:{i}', False), (f'inset:{j}', False),
+                            (f'mouth:{i}', False), (f'inset:{i}', False))
     patches[f'return:{i}'] = ((f'mouth:{i}', False), (f'depth:{j}', False),
                              (f'throat:{i}', False), (f'depth:{i}', False))
 surround = build_surface('Folded window surround', boundaries=edges, patches=patches)
@@ -748,13 +825,30 @@ place_on_surface(foot, surround,
     contact_points=footprint, clearance=.0005, max_distance=.30, max_gap=.0008)
 ```
 
-Each `mouth` edge belongs to both a face and a return wall; no face spans the
-aperture. The fold uses shared `face:1` and `face:4` edges. The return depth and
+Each `shoulder` edge belongs to the outside face and the inset face; each
+`mouth` edge belongs to an inset face and a return wall. No face spans the
+aperture. The fold uses shared `face:1`, `face:4` and adjoining `inset` edges. The return depth and
 material thickness are separate choices. Four quads express the bowed outside
 span while its mouth remains straight; the other planar fields stay sparse.
 The fold and this selected curvature need no Subdivision. Add samples or curved
 profiles where the observed surface turns continuously, retaining the same
 boundary samples on adjoining patches.
+
+After saving and reopening, move only the right shoulder. Both incident face
+fields follow the same vertices; the outer rail, aperture and returned wall
+stay fixed. The mounting foot sits on the unchanged left field.
+
+```python
+import bpy
+
+surround = bpy.data.objects['Folded window surround']
+group = surround.vertex_groups['boundary:shoulder:2'].index
+for point in surround.data.vertices:
+    if any(weight.group == group for weight in point.groups):
+        point.co.x += .025
+        point.co.z += .035
+surround.data.update()
+```
 
 The four boundaries determine the interior with Coons interpolation; their
 samples are not resampled, apart from Blender's native float32 mesh storage.
@@ -895,6 +989,10 @@ Use a short search range near the intended feature so a long ray does not
 consume the precision needed for a small gap. The helper samples the evaluated
 host, aligns the part and applies a rigid transform only when the declared
 contact samples meet the gap bounds.
+
+Construct the receiving wall, seat or fastener backing first; placement and
+binding do not create them. Use the [shared-datum example](#construct-mating-parts-from-one-datum)
+when the host still needs a receiving volume or a passage through several parts.
 
 Author the part with local +Z away from its mounting surface and local +X
 forward. Select at least three noncollinear contact points in one local XY

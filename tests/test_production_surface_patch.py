@@ -1,7 +1,9 @@
 """Profile intent and actual Blender construction from a separately copied skill."""
 import importlib.util
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -271,10 +273,10 @@ assert not set(group(separate,'patch:first')) & set(group(separate,'patch:second
 assert context()==before
 ''')
 
-    def guide_recipe(self, heading):
+    def guide_recipe(self, heading, block=0):
         text = (self.skill / 'references/production-assemblies.md').read_text()
         section = text.split('## ' + heading + '\n', 1)[1].split('\n## ', 1)[0]
-        return section.split('```python\n', 1)[1].split('\n```', 1)[0] + '\n'
+        return re.findall(r'```python\n(.*?)\n```', section, re.S)[block] + '\n'
 
     def test_lapped_guide_closes_real_shells_and_leaves_them_independently_editable(self):
         self.probe(self.guide_recipe('Shape both sides of an overlap') + """
@@ -400,7 +402,7 @@ def observe():
     surround = bpy.data.objects['Folded window surround']
     foot = bpy.data.objects['Mounting foot']
     bm = bmesh.new(); bm.from_mesh(surround.data); bm.verts.ensure_lookup_table()
-    for stem in ('mouth', 'face'):
+    for stem in ('mouth', 'face', 'shoulder', 'inset'):
         for i in range(6):
             selected = set(group(surround, 'boundary:'+stem+':'+str(i)))
             shared = [e for e in bm.edges if {v.index for v in e.verts} <= selected]
@@ -458,18 +460,25 @@ break_edges = [e for e in bm.edges if all(v.index in break_ids for v in e.verts)
 assert break_edges and all(not e.smooth for e in break_edges)
 assert all(e.is_manifold and .5 < e.calc_face_angle() < 1.3 for e in break_edges)
 bm.free()
+dimensions = []
 for section in ('section:0', 'section:1', 'section:2'):
-    row = [panel.data.vertices[i].co.copy() for i in group(panel, section)]
-    roll = [p for p in row if .0999 <= p.z <= .1801]
+    ids = set(group(panel, section))
+    row = [panel.data.vertices[i].co.copy() for i in ids]
+    def feature(name):
+        return panel.data.vertices[next(iter(ids & set(group(panel,'feature:'+name))))].co
+    start, end, edge = feature('roll-start'), feature('roll-end'), feature('edge')
+    roll = sorted((p for p in row if end.z-1e-6 <= p.z <= start.z+1e-6), key=lambda p:-p.z)
     chord = roll[-1] - roll[0]
     assert max((p-roll[0]).cross(chord).length/chord.length for p in roll) > .005
-    assert row[-1].z < .006  # Only the free return was deepened in the example.
+    dimensions.append((start.x-feature('break').x, start.z-end.z, end.z-edge.z))
+assert all(max(row[k] for row in dimensions)-min(row[k] for row in dimensions) > .01
+           for k in range(3)), 'section dimensions were copied between stations'
 widths = [max(panel.data.vertices[i].co.x for i in group(panel, 'section:'+str(j)))
           for j in range(3)]
 assert max(widths)-min(widths) > .1
 assert any(f.use_smooth for f in panel.data.polygons)
 assert all(not f.use_smooth for f in panel.data.polygons
-           if min(panel.data.vertices[i].co.z for i in f.vertices) < .01)
+           if any(i in set(group(panel,'feature:edge')) for i in f.vertices))
 
 # Another part has a different profile family, rather than a scaled copy.
 assert band.data != panel.data
@@ -514,6 +523,88 @@ assert any(f.use_smooth for f in panel.data.polygons)
 assert any(not f.use_smooth for f in panel.data.polygons)
 assert bpy.data.objects['Curved band'].modifiers['Band wall'].offset == -1
 """)
+
+    def test_guide_feature_edits_reopen_without_rebuilding_or_moving_outer_boundaries(self):
+        record = '''
+import json
+from pathlib import Path
+
+def snapshot():
+    bpy.context.view_layer.update()
+    result = {}
+    for obj in bpy.context.scene.objects:
+        row = dict(type=obj.type, matrix=[list(row) for row in obj.matrix_world],
+                   parent=obj.parent.name if obj.parent else None,
+                   properties=dict(obj.items()))
+        if obj.type == 'MESH':
+            mesh = obj.data
+            row.update(data=mesh.name, coordinates=[list(v.co) for v in mesh.vertices],
+                       edges=[list(e.vertices) for e in mesh.edges],
+                       faces=[list(f.vertices) for f in mesh.polygons],
+                       sharp=[e.use_edge_sharp for e in mesh.edges],
+                       smooth=[f.use_smooth for f in mesh.polygons],
+                       materials=[m.name for m in mesh.materials],
+                       uv=[[uv.name,[list(v.uv) for v in uv.data]] for uv in mesh.uv_layers],
+                       groups={g.name:[[v.index,w.weight] for v in mesh.vertices for w in v.groups
+                                       if w.group == g.index] for g in obj.vertex_groups},
+                       modifiers=[[getattr(m,key,None) for key in
+                                   ('name','type','thickness','offset','width','segments')]
+                                  for m in obj.modifiers])
+        result[obj.name] = row
+    return result
+'''
+        cases = [
+            ('Interpolate corresponding sections', 'Faceted cover', 'feature:break'),
+            ('Create surfaces from outlines and sections', 'Folded window surround',
+             'boundary:shoulder:2'),
+        ]
+        for heading, name, selection in cases:
+            with self.subTest(heading=heading):
+                initialize = f'''
+target = bpy.data.objects[{name!r}]
+uv = target.data.uv_layers.new(name='Authored UV')
+for i, point in enumerate(uv.data): point.uv = (i*.003, i*.007)
+target.data.materials.append(bpy.data.materials.new('Retained finish'))
+marker = bpy.data.objects.new('Unrelated native marker', None)
+bpy.context.collection.objects.link(marker)
+marker.location = (3, 2, 1)
+marker['note'] = 'keep the native marker'
+Path('feature-before.json').write_text(json.dumps(snapshot()))
+bpy.ops.wm.save_as_mainfile(filepath='feature-edit.blend')
+'''
+                self.probe(self.guide_recipe(heading) + record + initialize)
+                # A fresh Blender process has no construction variables or profile lists.
+                self.probe("bpy.ops.wm.open_mainfile(filepath='feature-edit.blend',load_ui=False,use_scripts=False)\n"
+                           + self.guide_recipe(heading, 1) + record + f'''
+target = bpy.data.objects[{name!r}]
+bm = bmesh.new(); bm.from_mesh(target.data)
+assert all(e.is_contiguous for e in bm.edges if e.is_manifold)
+assert all(f.area > 1e-8 for f in target.data.polygons)
+bm.free()
+bpy.ops.wm.save_as_mainfile(filepath='feature-edited.blend')
+Path('feature-after.json').write_text(json.dumps(snapshot()))
+''')
+                before = json.loads((self.root / 'feature-before.json').read_text())
+                after = json.loads((self.root / 'feature-after.json').read_text())
+                selected = {i for i, weight in before[name]['groups'][selection] if weight > 0}
+                old, new = before[name].pop('coordinates'), after[name].pop('coordinates')
+                self.assertEqual(before, after, 'native topology, layers, modifiers or unrelated data changed')
+                changed = {i for i, (a, b) in enumerate(zip(old, new))
+                           if any(abs(x-y) > 1e-7 for x, y in zip(a, b))}
+                if name == 'Faceted cover':
+                    order = sorted(selected, key=lambda i: old[i][1])
+                    self.assertEqual(changed, set(order[1:-1]))
+                    for i, x in zip(order, (.20, .295, .39, .355, .32)):
+                        self.assertAlmostEqual(new[i][0], x, places=6)
+                        self.assertEqual(new[i][1:], old[i][1:])
+                else:
+                    self.assertEqual(changed, selected)
+                    for i in selected:
+                        self.assertAlmostEqual(new[i][0]-old[i][0], .025, places=6)
+                        self.assertAlmostEqual(new[i][2]-old[i][2], .035, places=6)
+                        self.assertEqual(new[i][1], old[i][1])
+                self.assertTrue(changed)
+                self.assertTrue(all(old[i] == new[i] for i in range(len(old)) if i not in changed))
 
     def test_native_relief_crosses_fold_and_preserves_outer_faces_and_adjacent_joint(self):
         setup = """

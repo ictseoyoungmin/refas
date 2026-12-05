@@ -114,11 +114,40 @@ running a project; it reports the bare imports used by native author scripts.
 The early SKILL intent table also routes mating-part construction to the
 assembly guide before an author writes the first scene script. Its
 `mating-parts` entry is an ordinary Blender recipe, not a new solver or API.
-The recipe uses a shared interface datum for fork cheeks, hub sides and their
-real shared bore/pin, retains the two exterior designs, and resolves saved
-objects explicitly for continuation. Removing it affects the entry links,
+The recipe uses a shared interface datum for fork cheeks, hub sides, an
+additional receiving body and every bore along their common passage. The
+receiving body's support has a fixed base; the saved axis/span edit updates
+the supported end, all named bore targets and pin endpoints while retaining
+independently edited exterior profiles. It resolves saved objects explicitly
+for continuation. Removing it affects the entry links,
 English/Korean task discovery and copied-guide native execution; existing
 helper calls and saved meshes remain available.
+
+Feature-path and shoulder queries route to the existing native-cage,
+corresponding-section and connected-opening examples. Their interior feature
+controls are authored independently of the outside outline and aperture;
+continuations edit the saved shared vertices rather than reconstructing from
+fixed perimeter ratios. The form/assembly guides own those coordinates, while
+`surface_patch.py` still only performs the existing interpolation and boundary
+joining. Removing the examples affects discovery anchors and the copied-guide
+cage/surface tests, not any runtime API or installed-file count.
+
+```mermaid
+flowchart TD
+    Intent["SKILL intent table"] -. "short queries" .-> Catalogue["capabilities.py"]
+    Catalogue -. "feature path" .-> Cage["Native cage example"]
+    Catalogue -. "shoulder rail / opening shoulder" .-> Fields["Section and shared-boundary examples"]
+    Catalogue -. "receiving path / pin length" .-> Joint["Complete joint example"]
+    Cage --> Saved["Saved native mesh and controls"]
+    Fields --> Saved
+    Joint --> Saved
+    Saved --> Edit["Reopen and edit selected controls"]
+    Edit --> Review["Geometry observations and actual renders"]
+```
+
+Rigid mounting consumes already constructed contact geometry. Its catalogue
+limit and assembly-guide link now point authors to receiving-wall, seat and
+fastener-backing construction when those surfaces do not exist.
 
 Material-wall intents take the same discovery path through `native-shell` to
 an ordinary Solidify → Boolean → Bevel example. Its authored exterior, wall
