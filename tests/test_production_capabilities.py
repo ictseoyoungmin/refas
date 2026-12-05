@@ -251,7 +251,8 @@ class CapabilityTests(unittest.TestCase):
     def test_enclosing_insert_tasks_find_complete_native_composition(self):
         for query in ("integrated enclosure", "enclosing body", "recessed lamp",
                       "lens housing", "screen surround", "일체형 외피",
-                      "매입 부품", "스크린 둘레", "카울", "매입 램프"):
+                      "매입 부품", "스크린 둘레", "카울", "매입 램프",
+                      "curved enclosure", "cheek camber", "곡면 하우징"):
             rows = search(query=query)["matches"]
             self.assertEqual([row["id"] for row in rows], ["integrated-enclosure"], query)
             route = rows[0]
@@ -259,6 +260,7 @@ class CapabilityTests(unittest.TestCase):
             self.assertEqual(route["callables"], [])
             self.assertEqual(route["guideAnchor"], "compose-an-enclosure-around-an-inset")
             self.assertIn("receiving surfaces and insert together", route["limitations"])
+            self.assertIn("longitudinal/transverse", route["prerequisites"])
 
     def test_subdivision_edits_find_joint_basis_controls_and_limits(self):
         for query in ("subdivision edit", "cage handles", "서브디 편집", "케이지 핸들"):

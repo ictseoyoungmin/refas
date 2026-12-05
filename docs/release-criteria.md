@@ -1,5 +1,37 @@
 # RefAs release criteria
 
+## 2.4.0 reference-form and functional-assembly boundary
+
+[#526](https://github.com/ictseoyoungmin/refas/issues/526) tracks the 2.4.0
+source correction, integration, publication and actual downloaded-package
+verification. The minor version includes optional joint, multiview landmark,
+paired-shell editing and scene-animation APIs accumulated since 2.3.2. The
+curved enclosure guide composes those existing native authoring choices; it
+adds no generator or runtime module. Existing project revisions and default
+action export retain their contracts. The installed allowlist remains 33 skill
+files / 37 package files.
+
+Accept the changed executable example only after actual Blender construction
+and saved edits preserve its selected flat/curved regions, real opening and
+receiving relationship. Inspect the original reference beside actual model
+output for the applied form correction. A fresh installed-skill task provides
+separate authoring evidence; neither its success nor a directed repair proves
+general reconstruction quality. The final fresh pair receives split blind
+preferences and both results remain below source-fidelity acceptance. Keep
+whole-reference #456 separate from bounded function, fit and export observations;
+it, rendering #448 and timing/cost #436 remain open under follow-up milestone
+[2.5.0](https://github.com/ictseoyoungmin/refas/milestone/14).
+
+Run the required repository gates, current PR checks and exact-main full CI.
+The existing publisher still requires the current full main SHA, explicit
+`PUBLISH`, Node 22/24 success and all seventeen named release prerequisites.
+Verify the tag, release metadata, TGZ/checksum and installation of the actual
+publicly downloaded bytes before reporting a release as published. Record the
+publication receipt on #526; the tagged source necessarily contains the
+pre-publication record. Preserve published 2.3.2 and the selected native
+baseline as recoverable predecessors. Do not rewrite existing tags or erase
+the unresolved source-form evidence.
+
 ## Published 2.1.0 release boundary
 
 The release extends native whole-form authoring with spatial cage brushes
