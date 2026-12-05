@@ -3,9 +3,162 @@
 Use this guide for segmented mechanisms, armor and manufactured parts with
 visible joints. Begin with the reference's complete assembly and proportions.
 
-Sections: mating parts from one datum; scale and hierarchy; inward material walls; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
+Sections: function and form; supported native joints; mating parts from one datum; scale and hierarchy; inward material walls; seated access covers; paired overlapping shells; saved interface editing; initial surfaces from boundaries; connected boundary transitions; rigid surface mounting; flexible surface projection; joint local edits; editable cutters; editable cables and trim; lattice deformation;
 motion hierarchy; surface attachments; useful poses; delivered animation;
 local component revisions.
+
+## Design the function with the form
+
+Read the reference for working relationships as well as silhouettes. Identify
+what stays fixed, what moves, its axis or guide, and the surfaces that receive
+and support it. Include the object's basic functions and visible additional
+mechanisms. Keep the chosen hidden layout and travel limits as engineering
+decisions; a reference image does not supply unseen bearings or certified
+dimensions. A simple mechanism can use ordinary rigid transforms without a
+physics solver.
+
+For a motorcycle, distinguish these memberships before constructing detail:
+
+| Motion | Members that follow | Support or neighboring parts that stay on the other side |
+| --- | --- | --- |
+| Steering | Stem, yokes, handlebars, fork assembly and downstream front-wheel joint | Frame-supported headstock, tank and any frame-mounted fairing/screen |
+| Front wheel rotation | Tire, rim, hub, brake rotor and wheel trim | Axle, fork ends, calipers and fender |
+| Rear wheel rotation | Tire, rim, hub, rotor and any wheel-mounted drive element | Axle, swingarm and caliper carrier |
+| Telescopic front travel, when visible | Coupled lower wheel carriers, axle, calipers, fender and front-wheel joint | Upper fork members under the steering joint |
+| Rear swingarm travel, when visible | Swingarm, rear axle, caliper carrier and rear-wheel joint | Frame pivot receiver and upper shock mount; shock endpoints determine its extension |
+| Levers, grips and lamps | The separate pivoting lever or sleeve; lamp state on its host | Perch, handlebar core and housing; emission changes need their own delivery support |
+
+Construct the support path into the body. A headstock needs a frame bridge and
+receiving bore; every body crossed by an axle needs the intended passage;
+a caliper body needs a rotor slot; a visible fastener needs material behind
+its mounting face. Make bearing/contact faces and free clearances explicit.
+Intentional seated contact differs from a solid housing passing through the
+moving part. Do not exclude a whole mechanism from interference inspection.
+After adding neighboring castings, adjusters or trim, trace the passage through
+the evaluated assembly with only its intended pin/shaft omitted from the view
+or ray query. Add any newly crossed body to the receiving edit. Check bearing
+collar shoulders against the hub's actual receiving recess as well as the bore.
+
+Test independent controls and useful combinations while the primary forms
+are still sparse. Steering plus fork compression and wheel rotation reveals
+different defects from any one motion alone. Check the intermediate sweep,
+the visible endpoints, rotor/caliper separation, shell clearance and spanning
+shock or cable attachments. Correct the receiving geometry, membership or
+surrounding form that fails before repeating fasteners and trim. Finite pose
+checks describe the inspected pairs and range; they do not certify every
+intermediate contact or physical load.
+
+## Construct a supported native joint
+
+Use `joint.cut_axial_passage` on the complete explicitly named receiving stack,
+then `joint.bind_joint` on its moving roots. The helper cuts no unlisted body
+and creates no missing support. This compact synthetic example authors a base,
+two cheeks, an independent blade/hub and an additional outboard casing. The
+casing has a fitted bridge into the base; omitting it from the bore call would
+leave the pin path blocked. These dimensions are illustrative scene units.
+Run the block in an empty production scene:
+
+```python
+import bpy
+import math
+from joint import cut_axial_passage, bind_joint
+from support_fit import seat_support_faces
+
+def mesh(name, vertices, faces):
+    data = bpy.data.meshes.new(name + " mesh")
+    data.from_pydata(vertices, [], faces)
+    data.update()
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+def block(name, lo, hi):
+    x, y, z = lo
+    X, Y, Z = hi
+    vertices = [(x,y,z),(X,y,z),(X,Y,z),(x,Y,z),
+                (x,y,Z),(X,y,Z),(X,Y,Z),(x,Y,Z)]
+    return mesh(name, vertices,
+        [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),
+         (2,3,7,6),(3,0,4,7)])
+
+base = block("Joint base", (-.45,-.65,-.66), (.40,.95,-.56))
+left = block("Near cheek", (-.25,-.55,-.56), (.25,-.36,.28))
+right = block("Far cheek", (-.25,.36,-.56), (.25,.55,.28))
+casing = block("Crossing casing", (-.24,.65,-.22), (.24,.85,.25))
+bridge = block("Casing bridge", (-.16,.68,-.56), (.16,.82,-.30))
+# Cap 1 faces +Z, casing land 0 faces -Z. The bridge base stays fixed.
+seat_support_faces(bridge, casing, face_pairs=[(1, 0)],
+                   direction=(0,0,1), max_travel=.10)
+
+# A separately authored exterior; the bore does not replace its cage.
+profile = [(-.20,-.18),(.85,-.10),(1.05,.02),(.86,.16),(-.20,.22)]
+n = len(profile)
+blade = mesh("Moving blade", [(x,y,z) for y in (-.20,.20) for x,z in profile],
+    [tuple(range(n)), tuple(reversed(range(n,2*n)))] +
+    [(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)])
+def pin_part(name, radius, length, y):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=radius,
+        depth=length, location=(0,y,0), rotation=(math.pi/2,0,0))
+    obj = bpy.context.object
+    obj.name = name
+    return obj
+
+shaft = pin_part("Fixed pin", .080, 1.50, .20)
+head = pin_part("Pin head", .12, .04, -.57)
+collar = pin_part("Retaining collar", .12, .06, .88)
+cutters = cut_axial_passage("Hinge passage",
+    receivers=[left, blade, right, casing, collar],
+    origin=(0,0,0), axis=(0,1,0),
+    radius=.085, span=(-.68,.99))  # .080 shaft + .005 radial allowance
+control = bind_joint("Blade rotation", moving=[blade],
+    fixed=[left, right, casing, collar], origin=(0,0,0), axis=(0,1,0),
+    limits=(-math.radians(25), math.radians(25)))
+
+for obj in (base, left, right, casing, bridge, blade):
+    bevel = obj.modifiers.new("Edge finish", "BEVEL")
+    bevel.width, bevel.segments = .004, 2
+
+# Ordinary native channels survive saving; no handler or import is needed to pose.
+for frame, degrees in ((1,0),(17,25),(33,-25),(49,0)):
+    control.rotation_euler.z = math.radians(degrees)
+    control.keyframe_insert(data_path="rotation_euler", index=2, frame=frame)
+bpy.context.scene.frame_start, bpy.context.scene.frame_end = 1, 49
+bpy.context.scene.frame_set(1)
+```
+
+`radius` is the minimum inscribed bore radius, with the shaft clearance chosen
+by the author. `span=(near, far)` is measured along the normalized world axis
+from `origin`; it must extend beyond all named receiving material. Every receiver
+gets its own retained cutter and Boolean. Its cutter follows the receiver, so
+a rotating hub retains a rigid local hole. The original cage and independent
+exterior remain editable. A failed multi-receiver call rolls back its changes.
+Repeat the same passage name and receiver identities to revise its owned
+cutters in place, retaining the segment count. Coordinate the support and pin
+ends with a changed axis or span. An unrelated pre-existing hole needs its
+own deliberate native edit; do not stack a fresh passage to disguise a no-op.
+
+Binding returns a motion Empty under an oriented rest-frame Empty. Revolute
+motion uses `control.rotation_euler.z` in radians; `kind='SLIDER'` uses
+`control.location.z` along that frame's axis. Optional `limits=(min,max)` must
+include neutral zero. An oblique slider needs this parent frame because an
+object's location channels are expressed in its parent's coordinates. Bind
+before adding motion keys or transform dependencies. Select disjoint moving
+roots and actual fixed receiver meshes. For nesting, include the downstream
+joint's **frame** once among the upstream moving roots, with its descendants
+left attached. Do not also bind those descendants a second time.
+For ordinary rigid attachments and actuator endpoint Empties, use the
+[keep-world parenting example](#keep-the-neutral-world-pose-when-parenting).
+Refresh the dependency graph before reading a newly positioned child or
+parent's world matrix; a correctly aimed tracking frame cannot repair a mesh
+that was attached at the wrong local position.
+
+After reopening, retrieve `bpy.data.objects['Blade rotation']` and edit or
+keyframe that native channel. Change an existing action's keys if the action
+already owns the channel. Inspect the pin's complete passage, bearing lands,
+retention reach and surrounding sweep on the evaluated geometry; names and
+parenting do not establish those relationships. For a saved change of axis or
+receiving span, coordinate the pin ends and supports as in the following
+[shared-datum continuation](#construct-mating-parts-from-one-datum).
 
 ## Construct mating parts from one datum
 
@@ -1585,6 +1738,12 @@ enough routed length or deformation. Preserve these evaluated motions in the
 export, baking them when the consumer cannot reproduce the DCC constraints.
 Keyframe a meaningful synchronized action and verify its imported playback;
 separate unsynchronized object actions do not prove one working assembly.
+Use `deliver --animation-mode scene` to sample evaluated dependent transforms
+over the authored playback range into one portable clip. Keep native independent
+controls as well as that demonstration. Scene sampling does not bake changing
+Boolean topology or material/light state; see the
+[delivery contract](production-project.md#review-and-deliver). Retain
+intermediate wheel rotations and inspect actual playback in seconds.
 
 Choose a delivery budget and simplify according to part function. Retain joint
 centers, moving-part separation, service access and local edit targets. Parts

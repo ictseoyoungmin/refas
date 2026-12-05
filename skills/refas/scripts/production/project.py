@@ -476,13 +476,15 @@ def _validate_worker_result(artifact_dir, output_profile="delivery", protected_o
 def run_edit(root, script, intent, blender="blender", input_blend=None, views=None,
              size=384, samples=8, timeout=180, expected_revision=None, executor=None, review_spec=None,
              expected_sequence=None, _import_bundle=None, output_profile="delivery", protected_objects=(),
-             keep_diagnostics=False, *, input_glb=None):
+             keep_diagnostics=False, *, input_glb=None, animation_mode="actions"):
     root, meta = _meta(root)
     base = load_project(root)
     _check_expected(base, expected_revision, expected_sequence)
     current = _verify_state(meta, base)
     if output_profile not in {"native", "delivery"}:
         raise ProductionError("output profile must be native or delivery")
+    if animation_mode not in ("actions", "scene"):
+        raise ProductionError("animation mode must be actions or scene")
     protected_objects = list(protected_objects)
     if (any(not isinstance(name, str) or not name.strip() for name in protected_objects)
             or len(set(protected_objects)) != len(protected_objects)):
@@ -529,7 +531,8 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
     artifact_dir.mkdir()
     run = {"schema": "refas.production.run/v2", "id": run_id, "status": "running",
            "intent": intent.strip(), "baseRevision": base["head"], "startedAt": utc_now(),
-           "outputProfile": output_profile, "diagnosticsKept": bool(keep_diagnostics)}
+           "outputProfile": output_profile, "animationMode": animation_mode,
+           "diagnosticsKept": bool(keep_diagnostics)}
     atomic_json(run_dir / "run.json", run)
     try:
         if review:
@@ -588,7 +591,8 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
         job = {"operation": "edit", "baseBlend": str(inputs / "base.blend") if source_blend else None,
                "script": str(inputs / "edit.py"), "inputDir": str(inputs), "outputDir": str(artifact_dir),
                "views": views, "render": {"engine": "CYCLES", "samples": samples, "size": size},
-               "outputProfile": output_profile, "protectedObjects": protected_objects}
+               "outputProfile": output_profile, "animationMode": animation_mode,
+               "protectedObjects": protected_objects}
         if source_glb:
             job["baseGlb"] = str(inputs / "base.glb")
         if migration:
@@ -613,7 +617,8 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
                     "artifacts": inventory(artifact_dir), "outputs": result["outputs"],
                     "observations": result.get("observations", []), "blenderVersion": result.get("blenderVersion"),
                     "elapsedSeconds": elapsed, "verification": result.get("verification", {}),
-                    "execution": {"outputProfile": output_profile, "views": views, "render": job["render"],
+                    "execution": {"outputProfile": output_profile, "animationMode": animation_mode,
+                                  "views": views, "render": job["render"],
                                   "protectedObjects": protected_objects},
                     "warnings": result.get("warnings", []),
                     "assessment": {"referenceResemblance": "not-evaluated", "gameReadiness": "not-evaluated"}}
@@ -696,7 +701,7 @@ def restore(root, revision_id, expected_revision=None, expected_sequence=None):
 
 def deliver(root, blender="blender", views=None, size=384, samples=8, timeout=180,
             expected_revision=None, expected_sequence=None, review_spec=None, executor=None,
-            keep_diagnostics=False):
+            keep_diagnostics=False, animation_mode="actions"):
     """Derive a delivery bundle from the selected native without a user edit script."""
     base = load_project(root)
     _check_expected(base, expected_revision, expected_sequence)
@@ -709,7 +714,7 @@ def deliver(root, blender="blender", views=None, size=384, samples=8, timeout=18
                         views=views, size=size, samples=samples, timeout=timeout,
                         expected_revision=base["head"], expected_sequence=base["sequence"],
                         review_spec=review_spec, executor=executor, output_profile="delivery",
-                        keep_diagnostics=keep_diagnostics)
+                        keep_diagnostics=keep_diagnostics, animation_mode=animation_mode)
 
 
 def _temporary_observation(job, output_key, blender, timeout, executor=None):

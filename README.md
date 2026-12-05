@@ -199,6 +199,23 @@ collision clearance or engine readiness. `deliver` exports
 the current native without reapplying an earlier edit script. Use
 `run --outputs delivery` when finishing and export belong in one edit.
 
+For a functional rigid assembly, `authoring-capabilities --query "mating parts"`
+exposes real passage construction and native revolute/slider binding on
+explicitly authored receivers and supports. `--query "steering"` or
+`--query "wheel spin"` reaches the same motion contract. The
+[supported-joint example](skills/refas/references/production-assemblies.md#construct-a-supported-native-joint)
+constructs support, cuts every named receiver and keys the moving member.
+Native controls and cutter/receiver relationships remain editable after saving.
+
+Both `run` and `deliver` accept `--animation-mode actions|scene`. The default
+`actions` retains existing action/NLA export behavior. `scene` samples supported
+evaluated transforms over the authored playback range into one synchronized
+clip, including driver/constraint-derived rigid motion. Select it on each
+invocation; saved native controls remain intact. This does not bake changing
+Boolean topology or supply independent interactive engine controls. Verify
+actual imported duration, intermediate motion and affected connections; see the
+[animation delivery limits](skills/refas/references/production-project.md#review-and-deliver).
+
 Existing Python `inspect_native(..., topology=True)` calls and older worker jobs
 retain detailed output by default. The new keyword-only `topology_details=False`
 requests summaries; `True` requests topology with details. Existing positional

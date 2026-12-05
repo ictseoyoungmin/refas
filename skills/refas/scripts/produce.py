@@ -52,6 +52,8 @@ def parser():
     run.add_argument("--expected-sequence", type=int, help="Also reject a changed reference set or project sequence")
     run.add_argument("--outputs", choices=("native", "delivery"), default="native",
                      help="Default native saves/reopens and previews; delivery also exports and reimports GLB")
+    run.add_argument("--animation-mode", choices=("actions", "scene"), default="actions",
+                     help="GLB animation: keep separate actions/NLA clips, or sample the playback range as one scene clip")
     run.add_argument("--protect-object", action="append", default=[], help="Require this exact existing object's recorded state/materials to remain unchanged; repeat as needed")
     run.add_argument("--keep-diagnostics", action="store_true", help="Keep successful raw job/log files in addition to revision metadata")
     delivery = commands.add_parser("deliver", help="Prepare GLB and requested views from the current native without an edit script")
@@ -64,6 +66,8 @@ def parser():
     delivery.add_argument("--timeout", type=float, default=180)
     delivery.add_argument("--expected-revision")
     delivery.add_argument("--expected-sequence", type=int)
+    delivery.add_argument("--animation-mode", choices=("actions", "scene"), default="actions",
+                          help="Keep separate actions/NLA clips, or sample evaluated motion over the playback range as one clip")
     delivery.add_argument("--keep-diagnostics", action="store_true")
     inspect = commands.add_parser("inspect", help="Read native object/pose facts without creating a revision, render or export")
     inspect_source = inspect.add_mutually_exclusive_group(required=True)
@@ -135,13 +139,14 @@ def main():
                               args.size, args.samples, args.timeout, args.expected_revision, review_spec=args.review_spec,
                               expected_sequence=args.expected_sequence, output_profile=args.outputs,
                               protected_objects=args.protect_object, keep_diagnostics=args.keep_diagnostics,
-                              input_glb=args.input_glb)
+                              input_glb=args.input_glb, animation_mode=args.animation_mode)
         elif args.command == "deliver":
             output = deliver(args.root, blender=args.blender,
                              views=[view.strip() for view in args.views.split(",") if view.strip()] if args.views is not None else None,
                              size=args.size, samples=args.samples, timeout=args.timeout,
                              expected_revision=args.expected_revision, expected_sequence=args.expected_sequence,
-                             review_spec=args.review_spec, keep_diagnostics=args.keep_diagnostics)
+                             review_spec=args.review_spec, keep_diagnostics=args.keep_diagnostics,
+                             animation_mode=args.animation_mode)
         elif args.command == "inspect":
             output = inspect_native(args.root, objects=args.object, frames=args.frame, topology=args.topology,
                                     blender=args.blender, timeout=args.timeout,
