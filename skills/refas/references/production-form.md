@@ -227,6 +227,191 @@ returns or openings. Section surfaces, boundary patches, sculpting and ordinary
 unsmoothed faces remain useful alternatives; this example adds no fixed method
 priority or automatic reference interpretation.
 
+## Compose an enclosure around an inset
+
+Use this construction when a lens, display or glazing belongs inside a shaped
+housing. Resolve the enclosing crown, shoulders, side depth and lower return
+together; a colored plate on a low wedge does not supply those surfaces. Read
+which surrounding face covers each insert edge in the reference. An exposed
+upper edge can stay free while the lower and side edges seat inside a rising
+surround; separate objects do not imply a gap around the entire insert. Keep the
+receiving opening in that face network, then place the separate insert behind
+its lip. A lamp needs its socket volume and the visible extent of its optical
+face. Retain the source's lens or emitting-area outline; reducing it to a bright
+line does not recover an eye-shaped face. Inspect that face through the complete
+mouth from the intended views: a clear axis alone can miss obstruction by a
+lip, trim or support.
+
+This synthetic sensor enclosure has independent three-dimensional body rails,
+a recessed front optic and a sloping roof window. It is a construction example,
+not a profile for another object. The roof has two deliberate planes meeting at
+a crown; use more authored controls where the source instead curves. The front
+cheeks, optical mouth, bearing ledge and deep floor share actual cage edges. The
+roof's omitted faces continue into a return and a seat. The two inserts remain
+separate objects with fitted boundaries. Dimensions below are chosen in metres.
+The optic's 4 mm rim adjustment moves each corner along its declared inward
+direction; it does not specify a uniform 4 mm clearance from every mouth edge.
+
+```python
+import bpy, bmesh, math
+
+# +Y is forward. These four enclosing sections have independently placed rails.
+sections = [
+    [(0,-.44,.48),(.17,-.44,.45),(.28,-.42,.33),(.26,-.40,.12),(.13,-.39,.04),
+     (0,-.39,.025),(-.13,-.39,.04),(-.26,-.40,.12),(-.28,-.42,.33),(-.17,-.44,.45)],
+    [(0,-.20,.57),(.23,-.20,.52),(.35,-.18,.34),(.32,-.17,.10),(.16,-.16,.015),
+     (0,-.16,0),(-.16,-.16,.015),(-.32,-.17,.10),(-.35,-.18,.34),(-.23,-.20,.52)],
+    [(0,.20,.45),(.23,.20,.40),(.40,.23,.28),(.34,.25,.075),(.17,.26,.005),
+     (0,.26,-.01),(-.17,.26,.005),(-.34,.25,.075),(-.40,.23,.28),(-.23,.20,.40)],
+    [(0,.46,.38),(.21,.48,.36),(.32,.50,.29),(.29,.52,.10),(.15,.53,.035),
+     (0,.53,.02),(-.15,.53,.035),(-.29,.52,.10),(-.32,.50,.29),(-.21,.48,.36)],
+]
+vertices, faces = [], []
+def ring(points):
+    ids = list(range(len(vertices), len(vertices)+len(points)))
+    vertices.extend(tuple(p) for p in points)
+    return ids
+def bridge(a, b):
+    faces.extend((a[i],a[(i+1)%len(a)],b[(i+1)%len(b)],b[i]) for i in range(len(a)))
+def make(name, points, polygons):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(points, [], polygons)
+    bm = bmesh.new()
+    bm.from_mesh(data)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(data)
+    bm.free()
+    data.update()
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+body = [ring(row) for row in sections]
+for station in range(3):
+    for side in range(10):
+        if station == 1 and side in (0, 9):
+            continue  # No old roof faces span the glazing aperture.
+        a, b = body[station], body[station+1]
+        faces.append((a[side],a[(side+1)%10],b[(side+1)%10],b[side]))
+faces.append(tuple(reversed(body[0])))
+
+# Front cheek -> optical mouth -> wall -> bearing ledge -> deeper floor.
+mouth = [(0,.52,.32),(.17,.52,.31),(.23,.52,.27),(.21,.52,.14),(.12,.52,.11),
+         (0,.52,.10),(-.12,.52,.11),(-.21,.52,.14),(-.23,.52,.27),(-.17,.52,.31)]
+# Declared corner directions fit this convex footprint; no scaled outline.
+inward = [(0,-1),(-.6,-.8),(-1,0),(-.8,.6),(-.6,.8),
+          (0,1),(.6,.8),(.8,.6),(1,0),(.6,-.8)]
+def inset(points, amount, y):
+    return [(x+amount*dx,y,z+amount*dz) for (x,_,z),(dx,dz) in zip(points,inward)]
+rim = ring(mouth)
+seat_outer = ring([(x,.485,z) for x,y,z in mouth])
+seat_inner = ring(inset(mouth,.014,.485))
+floor = ring(inset(mouth,.014,.44))
+bridge(body[-1],rim)
+bridge(rim,seat_outer)
+bridge(seat_outer,seat_inner)
+bridge(seat_inner,floor)
+faces.append(tuple(floor))
+
+# Roof crown: two intentional planes, continuing the enclosing side shoulders.
+roof = [body[1][9],body[1][0],body[1][1],body[2][1],body[2][0],body[2][9]]
+roof_points = [vertices[i] for i in roof]
+roof_directions = [(1,1),(0,1),(-1,1),(-1,-1),(0,-1),(1,-1)]
+slope = .05/.23
+pane_drop, pane_wall = .006, .004
+# Both pane planes have the same normal Z component, so this gives true thickness.
+vertical_wall = pane_wall*math.sqrt(1+slope*slope+.3*.3)
+def roof_rail(inset_distance, drop):
+    points = []
+    for (x,y,z),(dx,dy) in zip(roof_points,roof_directions):
+        x, y = x+inset_distance*dx, y+inset_distance*dy
+        points.append((x,y,.51-.3*y-slope*abs(x)-drop))
+    return points
+roof_seat = ring(roof_rail(0,pane_drop+vertical_wall))
+roof_inner = ring(roof_rail(.014,pane_drop+vertical_wall))
+bridge(roof,roof_seat)
+bridge(roof_seat,roof_inner)
+housing = make('Sensor enclosure',vertices,faces)
+housing.vertex_groups.new(name='Front cheeks').add([body[3][2],body[3][8]],1,'REPLACE')
+housing.vertex_groups.new(name='Pocket floor').add(floor,1,'REPLACE')
+housing.vertex_groups.new(name='Optical pocket').add(rim+seat_outer+seat_inner+floor,1,'REPLACE')
+wall = housing.modifiers.new('Inward material wall','SOLIDIFY')
+wall.thickness, wall.offset, wall.use_even_offset = .006,-1,True
+
+# The front optic's rim is 4 mm inside its actual mouth and rests on the ledge.
+front = inset(mouth,.004,.496)
+back = inset(mouth,.004,.485)
+optic_vertices = front+back+[(0,.510,.215)]
+optic_faces = [(i,(i+1)%10,20) for i in range(10)]
+optic_faces += [(i,i+10,(i+1)%10+10,(i+1)%10) for i in range(10)]
+optic_faces.append(tuple(reversed(range(10,20))))
+optic = make('Seated front optic',optic_vertices,optic_faces)
+top, bottom = roof_rail(.003,pane_drop),roof_rail(.003,pane_drop+vertical_wall)
+pane_faces = [(0,1,4,5),(1,2,3,4),(11,10,7,6),(10,9,8,7)]
+pane_faces += [(i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6)]
+pane = make('Seated roof glazing',top+bottom,pane_faces)
+for obj in (optic,pane):
+    obj.parent = housing
+```
+
+Inspect the whole without materials first. The side shoulders must connect the
+upper surround to the front cheeks and chin, rather than end as separate strips.
+Hide the two inserts temporarily: the roof exposes the interior, while the
+front pocket shows a wall, shelf and floor. There is no old host face across
+either mouth. Look from the front, side and above to see the lip obscure the
+insert edge and the intended reveal remain. The upper pane's two faces have
+4 mm normal thickness; their seating planes share its actual underside. The
+front optic has a deliberately crowned face and a flat rear mounting plane.
+These are explicit authored relationships, not a general offset or fit solver.
+
+After saving and reopening, change the cheek positions and pocket depth
+independently. This edit leaves both mouths, bearing seats and inserts fixed;
+the shared surrounding faces follow the cheeks and the inner walls follow the
+floor. Changing a mouth instead also requires revising its return, seat and
+insert boundary from that new design, not moving a detached overlay.
+
+```python
+import bpy
+
+housing = bpy.data.objects['Sensor enclosure']
+cheeks = housing.vertex_groups['Front cheeks'].index
+floor = housing.vertex_groups['Pocket floor'].index
+for point in housing.data.vertices:
+    groups = {weight.group for weight in point.groups}
+    if cheeks in groups:
+        point.co.x += .025 if point.co.x > 0 else -.025
+        point.co.z += .012
+    if floor in groups:
+        point.co.y -= .020
+housing.data.update()
+```
+
+To reposition the complete optical feature after that edit, move its shared
+mouth, receiving walls, ledge and floor together with the optic. This changes
+where the front faces meet the pocket while the enclosing perimeter and roof
+stay fixed. A differently shaped mouth requires editing its corresponding
+insert outline as well.
+
+```python
+import bpy
+
+housing = bpy.data.objects['Sensor enclosure']
+pocket = housing.vertex_groups['Optical pocket'].index
+for point in housing.data.vertices:
+    if any(weight.group == pocket for weight in point.groups):
+        point.co.z += .008
+housing.data.update()
+bpy.data.objects['Seated front optic'].location.z += .008
+```
+
+Compare the same whole and open-pocket views before and after. Preserve the
+intended broad planes and inspect any twisted quads, inner offsets and adjacent
+parts; an inward Solidify does not guarantee local wall clearance. Add a small
+edge finish only after the face placement is accepted. For an articulated
+assembly, fit this enclosing volume around the actual moving envelope and
+repeat the neutral source comparison after the clearance edit. A supported
+pivot or collision-free sample does not establish the exterior's likeness.
+
 ## Connect multiple views to native form controls
 
 Keep the views in one world frame. Use identifiable common anchors to choose
