@@ -835,8 +835,10 @@ profiles where the observed surface turns continuously, retaining the same
 boundary samples on adjoining patches.
 
 After saving and reopening, move only the right shoulder. Both incident face
-fields follow the same vertices; the outer rail, aperture and returned wall
-stay fixed. The mounting foot sits on the unchanged left field.
+fields follow the same vertices; the authored outer, mouth and return-wall
+vertices stay fixed. Solidify and Bevel may change the evaluated inner wall
+as adjacent faces turn; inspect its thickness and clearance after the edit.
+The mounting foot sits on the unchanged left field.
 
 ```python
 import bpy
