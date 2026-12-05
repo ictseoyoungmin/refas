@@ -98,6 +98,10 @@ def native_record(obj):
                     for name in ('crease_edge', 'crease_vert')},
         'groups': groups, 'modifiers': modifiers,
         'matrix': [list(row) for row in obj.matrix_world],
+        'uv': [[uv.name, [list(point.uv) for point in uv.data]] for uv in mesh.uv_layers],
+        'materials': [material.name for material in mesh.materials],
+        'unrelated': [list(bpy.data.objects['Unrelated control'].location),
+                      bpy.data.objects['Unrelated control']['note']],
     }
 
 def check_native(path):
@@ -106,9 +110,11 @@ def check_native(path):
     native = native_record(panel)
     source = panel.data
     counts = edge_faces(source)
+    ridge_ids = {index for index, weight in native['groups']['Break rail'] if weight > 0}
     # The curved interior is shared topology with no artificial creases.
     positive_edges = [e for e in source.edges if len(counts[e.key]) == 2
-                      and all(source.vertices[i].co.y > 0 for i in e.vertices)]
+                      and all(source.vertices[i].co.y > 0 for i in e.vertices)
+                      and not set(e.vertices) <= ridge_ids]
     assert positive_edges
     assert all(not e.use_edge_sharp and source.attributes['crease_edge'].data[e.index].value == 0
                for e in positive_edges)
@@ -141,8 +147,9 @@ def check_native(path):
     assert connected(outer_points, list(counts))
     flat = [point for point in outer_points if point.y < -EPS]
     assert len(flat) > 100 and max(abs(point.z) for point in flat) < EPS
-    ridge = [links for key, links in counts.items()
-             if all(abs(outer_points[i].y) < EPS and abs(outer_points[i].z) < EPS for i in key)]
+    ridge = [links for key, links in counts.items() if len(links) == 2
+             and all(outer_points[i].y >= -EPS and abs(outer_points[i].z) < EPS for i in key)
+             and mesh.polygons[links[0]].normal.angle(mesh.polygons[links[1]].normal) > .17]
     assert len(ridge) >= 16 and all(len(links) == 2 for links in ridge)
     angles = [math.degrees(mesh.polygons[a].normal.angle(mesh.polygons[b].normal)) for a, b in ridge]
     assert min(angles) > 10, ('crease is not geometric', angles)
@@ -170,6 +177,7 @@ def check_native(path):
         'ridgeAngleDegrees': [min(angles), max(angles)],
         'openingCornerMaxError': max(errors),
         'longitudinalHeights': along, 'transverseHeights': across,
+        'outerBoundary': sorted(tuple(outer_points[i]) for i in boundary),
     }
 
 before, _, _, before_metrics = check_native(before_path)
@@ -177,12 +185,21 @@ after, _, _, after_metrics = check_native(after_path)
 selected = {index for index, weight in before['groups']['Curved field controls'] if weight > 0}
 assert len(selected) == 4
 assert all(before['coordinates'][index][1] > 0 for index in selected)
+ridge = sorted((index for index, weight in before['groups']['Break rail'] if weight > 0),
+               key=lambda index: before['coordinates'][index][0])
+targets = dict(zip(ridge, (0, .05, .115, .075, .03, 0)))
 for index, (a, b) in enumerate(zip(before['coordinates'], after['coordinates'])):
     expected = Vector(a) + Vector((0, 0, .035 if index in selected else 0))
+    if index in targets:
+        expected.y = targets[index]
     assert (Vector(b) - expected).length < 1e-7, ('unexpected cage edit', index, a, b)
 assert {k: v for k, v in before.items() if k != 'coordinates'} == \
        {k: v for k, v in after.items() if k != 'coordinates'}
 assert after_metrics['transverseHeights'][1] - before_metrics['transverseHeights'][1] > .01
+assert sum(abs(before['coordinates'][i][1]-after['coordinates'][i][1]) > .005 for i in ridge) == 4
+assert len(before_metrics['outerBoundary']) == len(after_metrics['outerBoundary'])
+assert all((Vector(a)-Vector(b)).length < EPS for a,b in
+           zip(before_metrics['outerBoundary'],after_metrics['outerBoundary'])), 'outside or aperture moved'
 delivered, points, triangles, delivered_metrics = check_native(delivered_path)
 assert delivered == after, 'Delivery reran the edit or changed native authoring data'
 
@@ -250,7 +267,16 @@ class ProductionNativeCageTests(unittest.TestCase):
                            "--views", "", "--blender", BLENDER)
 
             cli("init", "--name", "native-cage-guide")
-            before = run("exact-build-block", blocks[0])
+            before = run("exact-build-block", blocks[0] + '''
+uv = panel.data.uv_layers.new(name='Authored UV')
+for i, point in enumerate(uv.data):
+    point.uv = (i*.001, i*.002)
+panel.data.materials.append(bpy.data.materials.new('Retained finish'))
+control = bpy.data.objects.new('Unrelated control', None)
+bpy.context.collection.objects.link(control)
+control.location = (3, 2, 1)
+control['note'] = 'retain native data'
+''')
             before_path = Path(before["outputs"]["blend"])
             before_sha = hashlib.sha256(before_path.read_bytes()).hexdigest()
             # Each CLI run starts a separate Blender process and reopens its saved native.
