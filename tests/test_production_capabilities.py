@@ -15,6 +15,17 @@ from production.capabilities import search
 
 
 class CapabilityTests(unittest.TestCase):
+    def test_intersection_questions_find_the_installed_native_checker(self):
+        for query in ("mesh intersection", "collision", "penetration", "메시 겹침",
+                      "관통 검사", "자기교차", "motion collision"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["mesh-intersection"], query)
+            self.assertEqual(rows[0]["guideAnchor"], "inspect-intersections-and-motion")
+            call = rows[0]["callables"][0]
+            self.assertEqual(call["name"], "mesh_intersection.audit_intersections")
+            self.assertIn("max_tests", call["signature"])
+            self.assertIn("Sampled states", rows[0]["limitations"])
+
     def test_short_tasks_find_existing_contracts(self):
         for query, expected in (("chipped paint", "uv-finish"), ("도장 마모", "uv-finish"),
                                 ("create", "surface-patch"), ("loft", "section-surface"),

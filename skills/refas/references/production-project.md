@@ -133,11 +133,13 @@ uses the original file directly and verifies its unchanged hash; it does not
 create a project or copy the model. Its result has `revision: null` and no
 project reference-freshness claim. Revision/sequence guards require `--root`.
 
-The compact JSON describes the requested objects and frames; omit object selection for a scene overview and omit frames for the saved current frame. `--topology` adds complete mesh-condition counts, including the evaluated tessellation of supported classic curves, without location samples. Use `--topology-details` instead when you need bounded locations for selected objects and frames. This read creates no project revision or permanent diagnostic files. It does not establish full-scene collision clearance, continuous animation quality or engine readiness. Retain detailed diagnostics only when needed to resolve a defect.
+The compact JSON describes the requested objects and frames; omit object selection for a scene overview and omit frames for the saved current frame. `--topology` adds complete mesh-condition counts, including the evaluated tessellation of supported classic curves, without location samples. Use `--topology-details` instead when you need bounded locations for selected objects and frames. This read creates no project revision or permanent diagnostic files. Topology observations do not establish collision clearance, continuous animation quality or engine readiness. Retain detailed diagnostics only when needed to resolve a defect.
+
+Add `--intersections` for evaluated surface crossings, containment and self-intersection. With no object filter it scans the scene; selected parts are checked against the rest of the scene, with the narrower scope stated in the result. Use `--intersection-spec` for named motion samples and bounded contact acknowledgements. The [intersection guide](production-topology.md#inspect-intersections-and-motion) describes these inputs and their limits. Every delivery records a whole-scene assembly status. Add `--require-clear-intersections` to withhold unresolved or incomplete GLB output while keeping the newly edited native revision for correction.
 
 ## Supported native scenes and output
 
-Each `run` captures its starting asset, script and supplied render/review options and records fresh outputs together. Pass the desired options on each run; prior options are not implicit defaults. External originals can change without altering their captured historical copies.
+Each `run` captures its starting asset, script and supplied render/review options and records fresh outputs together. Pass the desired render, review and export options on each run; prior output options are not implicit defaults. The captured intersection specification is retained across native edits and delivery until explicitly replaced, so editing a part does not silently discard its motion samples or contact regions. Ordinary native edits retain that specification without scanning; supplying a new `--intersection-spec` or requesting delivery runs the inspection. External originals can change without altering their captured historical copies.
 
 Native `run` submissions accept portable scenes with visible meshes and classic `CURVE` objects, explicitly marked construction meshes, editable `LATTICE` control cages and packed still-image textures. Link cages to the scene and keep them enabled and visible in the active view layer; a cage may have `hide_render` set because it is not a renderable surface. Unmarked hidden mesh/curve geometry, disabled or excluded construction sources, text (`FONT`), `SURFACE`, modern hair `CURVES` and object instances remain unsupported; convert or realize them explicitly before submission. Temporary `inspect` queries can describe other object types without approving them for submission.
 
@@ -151,7 +153,7 @@ Construction meshes remain in the delivered `.blend`; the GLB contains the evalu
 
 ## Keep source, review, and recovery connected
 
-Each successful production revision retains the editable `.blend`, actual requested renders, script and machine-recorded metadata; delivery revisions also retain GLB. The runner verifies recorded file integrity and prevents a failed or stale run from silently replacing the current revision. Blender scripts execute as trusted local code; the runner is not a security sandbox.
+Each successful production revision retains the editable `.blend`, actual requested renders, script and machine-recorded metadata; approved strict deliveries also retain GLB. If `--require-clear-intersections` finds unresolved or incomplete observations, the command returns exit code 2 with `deliveryBlocked: true` and publishes a complete native-only revision as the current editable checkpoint. Correct that revision and deliver again. This is a retained correction checkpoint, not a failed execution that loses the edit. Other failed or stale runs cannot silently replace the current revision. Blender scripts execute as trusted local code; the runner is not a security sandbox.
 
 Worker scene reports have a 32 MiB read limit at publication and retained-view comparison; control/result JSON and external GLB JSON keep their 8 MiB limit. An oversized scene report rejects publication even if Blender already saved the model. The prior revision and failed-run evidence remain available for recovery.
 
@@ -182,17 +184,17 @@ Export when the selected native is ready for a handoff or when a specific export
 
 ```bash
 python3 scripts/produce.py doctor --check-export
-python3 scripts/produce.py deliver --root PROJECT
+python3 scripts/produce.py deliver --root PROJECT --require-clear-intersections
 ```
 
-`deliver` exports the current native without rerunning an edit script. Use `run --outputs delivery` when a final edit and export belong together. Delivery saves native and GLB and defaults to `hero,side`; explicit `--views` or a review specification controls requested renders. `doctor --check-export` checks exporter capabilities and its guarded skin-weight path, not asset quality or engine readiness.
+`deliver` exports the current native without rerunning an edit script. Use `run --outputs delivery` when a final edit and export belong together. Every delivery records whole-scene intersection evidence; use `--require-clear-intersections` for the final handoff. Without that flag, advisory export remains available and its `review-required` or `incomplete` status must accompany the prototype. Delivery defaults to `hero,side`; explicit `--views` or a review specification controls requested renders. `doctor --check-export` checks exporter capabilities and its guarded skin-weight path, not asset quality or engine readiness.
 
 `--animation-mode actions` is the existing default: export the authored actions
 and NLA organization. For dependent rigid transforms or a synchronized scene
 performance, use:
 
 ```bash
-python3 scripts/produce.py deliver --root PROJECT --animation-mode scene
+python3 scripts/produce.py deliver --root PROJECT --animation-mode scene --require-clear-intersections
 ```
 
 Scene mode samples the evaluated scene at every frame of its authored playback

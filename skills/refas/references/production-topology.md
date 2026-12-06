@@ -65,6 +65,86 @@ perform an exhaustive scene collision scan. Save a small finding into
 full arrays and exhaustive diagnostics for an identified debugging need.
 Inspect suspicious locations in actual geometry and renders.
 
+## Inspect intersections and motion
+
+Use the separate intersection scan for relationships between surfaces. A pair
+of closed manifold parts can still pass through each other; topology counts and
+an unsigned anchor distance do not answer this question.
+
+```bash
+python3 scripts/produce.py inspect --root PROJECT --intersections
+python3 scripts/produce.py inspect --root PROJECT --object Housing --intersections
+```
+
+The first query covers the whole supported visible scene. The second compares
+the named part against the scene's neighboring surfaces as well as inspecting
+its own surface; it does not silently restrict pairs to two selected objects.
+Read the returned scope. A local query cannot clear the whole asset. A
+standalone `.blend` can be used with `--input-blend` in place of `--root`.
+Explicit construction operands are not finished material, and exclusions are
+reported. Unsupported or unresolved geometry must remain visible as a coverage
+limit.
+
+The scan uses evaluated surfaces after modifiers. Spatial bounds only choose
+candidates; triangle geometry determines crossings and coplanar area overlap.
+Closed surfaces also need containment checks because one solid may sit entirely
+inside another without crossing its boundary. Self-intersection is inspected
+separately from ordinary adjacent-face contact. Open or invalid surfaces can
+still have observed surface crossings, but may not support a volume decision.
+Read incomplete and ambiguous observations before claiming clearance. Detail
+limits shorten witnesses; exhausted computation budgets do not mean clear.
+
+For an articulated asset, write an intersection specification using its actual
+control names and units. For example, the following assumes a numeric custom
+property `steering` on `Controls`, authored in radians:
+
+```json
+{
+  "schema": "refas.intersection-spec/v1",
+  "states": [
+    {"name": "left", "frame": 1, "properties": [
+      {"object": "Controls", "property": "steering", "value": -0.4}
+    ]},
+    {"name": "left-middle", "frame": 1, "properties": [
+      {"object": "Controls", "property": "steering", "value": -0.2}
+    ]},
+    {"name": "right", "frame": 1, "properties": [
+      {"object": "Controls", "property": "steering", "value": 0.4}
+    ]}
+  ]
+}
+```
+
+```bash
+python3 scripts/produce.py inspect --root PROJECT --intersections --intersection-spec motion.json
+python3 scripts/produce.py deliver --root PROJECT --intersection-spec motion.json --require-clear-intersections
+```
+
+The saved state is always included; each named state starts from the saved
+controls instead of inheriting the previous state's values. Repeated `--frame`
+queries sample authored animation. Add relevant combined states, such as
+steering with suspension compression, and intermediate wheel positions when
+clearance changes with rotation. These are named samples, not a proof of a
+continuous trajectory. Inspection restores the original controls and frame.
+
+A justified contact acknowledgement requires exact object names, the observed
+kind, finite world-metre bounds and a concrete reason. For example, two authored
+mounting lands may intentionally share a coplanar face inside a small known
+seat region. The complete intersection primitive must fit that region; a
+single witness point inside it is insufficient. Keep acknowledged findings
+visible in the report. Do not exclude entire parents, assemblies or objects
+because their names imply a joint. After changing an interface, reevaluate its
+geometry and relevant states.
+
+Every delivery runs the whole-scene scan and retains its status with the
+native output. Use `--require-clear-intersections` for an accepted assembly
+handoff: unresolved or incomplete observations withhold GLB and preserve a
+native revision for repair. Non-strict export retains compatibility for a
+prototype, with explicit `review-required` or `incomplete` assembly status.
+Neither status may be presented as a completed assembly. A clear result is
+limited to the inspected surfaces and states; it does not certify a support
+load, minimum wall thickness, source resemblance or engine behavior.
+
 ## Keep curve controls until mesh delivery
 
 Use classic Blender `CURVE` objects for editable Bezier, POLY or NURBS profiles

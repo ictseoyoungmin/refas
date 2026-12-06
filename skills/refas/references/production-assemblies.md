@@ -859,10 +859,14 @@ positions; for a side panel, use its local outward direction. Include both the
 wall and the intended free clearance. Check broad interior points as well as
 the perimeter, and sample between authored rows where either surface bends.
 If the provisional carrier crosses the panel, reshape or recess that carrier
-while retaining the required visible skin. Native ray casts or a temporary
-Boolean intersection can answer a bounded geometry question before rendering;
-exclude deliberately mating pads from a free-clearance check. A distant clean
-silhouette and valid individual meshes do not establish this assembled fit.
+while retaining the required visible skin. Use `inspect --intersections` to
+check the changed carrier against its scene neighbors and later the whole
+assembly, including its declared motion states. A deliberately mating pad needs
+an actual receiving face; acknowledge only its bounded contact region when
+necessary. Native ray casts or a temporary Boolean can answer a supplementary
+local question. See [native intersection inspection](production-topology.md#inspect-intersections-and-motion).
+A distant clean silhouette and valid individual meshes do not establish this
+assembled fit.
 
 The default `CUBIC` uses cubic Hermite interpolation with one shared derivative
 per station along each sampled rail: centered spanning secants inside, one-sided

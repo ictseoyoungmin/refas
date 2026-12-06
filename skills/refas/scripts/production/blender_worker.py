@@ -28,6 +28,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review import validate_review
 from mesh_audit import _is_curve_tessellation
+from intersection_spec import validate_intersection_spec, default_intersection_spec
 
 import bpy
 from mathutils import Vector
@@ -1063,6 +1064,174 @@ def require_protected(expected, frame):
                          + ", ".join(changed))
 
 
+def bound_intersection_details(observed, state_count):
+    """Bound presentation only; every finding remains counted by the kernel."""
+    pairs = observed.get("pairs", [])
+    retained = pairs[:max(1, 512 // state_count)]
+    remaining_witnesses, remaining_bytes = max(1, 1024 // state_count), max(1024, 8 * 1024 * 1024 // state_count)
+    truncated = len(retained) != len(pairs)
+    for pair in retained:
+        samples = []
+        for witness in pair.get("witnesses", []):
+            size = len(json.dumps(witness, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+            if remaining_witnesses > 0 and size <= remaining_bytes:
+                samples.append(witness)
+                remaining_witnesses -= 1
+                remaining_bytes -= size
+        if len(samples) != len(pair.get("witnesses", [])):
+            truncated = True
+            pair["witnessesTruncated"] = True
+        pair["witnesses"] = samples
+    proofs = observed.get("supportPlaneContacts", [])
+    retained_proofs = []
+    for proof in proofs:
+        size = len(json.dumps(proof, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+        if remaining_witnesses > 0 and size <= remaining_bytes:
+            retained_proofs.append(proof)
+            remaining_witnesses -= 1
+            remaining_bytes -= size
+    if "supportPlaneContacts" in observed:
+        observed["supportPlaneContacts"] = retained_proofs
+        observed["supportPlaneContactsTruncated"] = (
+            observed.get("supportPlaneContactsTruncated", False) or len(retained_proofs) != len(proofs))
+        truncated = truncated or observed["supportPlaneContactsTruncated"]
+    observed["pairs"] = retained
+    observed["pairDetailsTotal"] = len(pairs)
+    observed["pairDetailsTruncated"] = len(retained) != len(pairs)
+    observed["reportDetailsTruncated"] = truncated
+    scope = observed.get("scope", {})
+    if "objects" in scope:
+        scope["objectCount"] = len(scope.pop("objects"))
+        scope["objectNamesSource"] = "enclosing report objectNames"
+    if "focusObjects" in scope:
+        scope["focusObjectCount"] = len(scope.pop("focusObjects"))
+        scope["focusNamesSource"] = "enclosing report focusObjects; empty means whole asset scene"
+    return observed
+
+
+def intersection_observation(job, source_sha, *, focus_names=None, frames=()):
+    """Observe saved and declared states, restoring exact frame and scalar controls."""
+    from mesh_intersection import audit_intersections
+    scene = bpy.context.scene
+    specification = validate_intersection_spec(job.get("intersectionSpec", default_intersection_spec()))
+    original_frame = (scene.frame_current, scene.frame_subframe)
+    controls = {}
+    for state in specification["states"]:
+        for item in state["properties"]:
+            obj = exact_objects([item["object"]], "intersection state")[0]
+            prop = item["property"]
+            if obj.library is not None and obj.override_library is None:
+                raise ValueError("intersection state controls must be local editable objects: " + obj.name)
+            if prop not in obj or type(obj[prop]) not in (int, float) or not math.isfinite(obj[prop]):
+                raise ValueError("intersection state requires an existing finite scalar custom property: "
+                                 + obj.name + ":" + prop)
+            controls[(obj.name, prop)] = obj[prop]
+    assets = sorted((obj for obj in scene.objects if obj.type in GEOMETRY_TYPES
+                     and object_role(obj) == "asset"), key=lambda obj: obj.name)
+    names = [obj.name for obj in assets]
+    if focus_names and any(name not in names for name in focus_names):
+        raise ValueError("intersection --object requires asset mesh or curve names")
+    for contact in specification["allowedContacts"]:
+        if any(name not in names for name in contact["objects"]):
+            raise ValueError("allowed contact names must resolve to current asset geometry")
+    requested = [{"name": "saved-state", "frame": original_frame[0],
+                  "subframe": original_frame[1], "properties": []}]
+    requested.extend({"name": "frame-" + str(frame), "frame": frame, "subframe": 0.0,
+                      "properties": []} for frame in frames
+                     if (frame, 0.0) != original_frame)
+    requested.extend({**state, "frame": state.get("frame", original_frame[0]),
+                      "subframe": 0.0 if "frame" in state else original_frame[1]}
+                     for state in specification["states"])
+    report = {"schema": "refas.production.intersections/v1", "nativeSha256": source_sha,
+              "specificationSha256": digest(specification), "specification": specification,
+              "scope": "selected-against-scene" if focus_names else "whole-asset-scene",
+              "objectNames": names, "focusObjects": list(focus_names or []),
+              "excludedConstruction": sorted(obj.name for obj in scene.objects
+                  if obj.type in GEOMETRY_TYPES and object_role(obj) == "construction"),
+              "motionCoverage": "sampled-states" if len(requested) > 1 else "not-requested",
+              "continuousMotionVerified": False, "samples": [], "complete": True,
+              "surfaceComplete": True,
+              "limitations": ["Surface/volume observations at named samples do not prove continuous motion, load bearing, reference likeness or game readiness.",
+                              "Metres use the native scene unit scale, not an independently established manufacturing dimension."]}
+
+    def restore_properties():
+        for (object_name, prop), value in controls.items():
+            obj = scene.objects[object_name]
+            obj[prop] = value
+            obj.update_tag()
+
+    try:
+        for state in requested:
+            restore_properties()
+            scene.frame_set(state["frame"], subframe=state["subframe"])
+            if scene.frame_current != state["frame"]:
+                raise ValueError("intersection state frame is outside Blender's supported range")
+            for item in state["properties"]:
+                obj = scene.objects[item["object"]]
+                obj[item["property"]] = item["value"]
+                obj.update_tag()
+            bpy.context.view_layer.update()
+            depsgraph = bpy.context.evaluated_depsgraph_get()
+            actual = [{"object": name, "property": prop,
+                       "value": float(scene.objects[name].evaluated_get(depsgraph)[prop])}
+                      for name, prop in controls]
+            mismatches = [item for item in state["properties"] if not math.isclose(
+                float(scene.objects[item["object"]].evaluated_get(depsgraph)[item["property"]]),
+                float(item["value"]), rel_tol=1e-7, abs_tol=1e-9)]
+            context_errors = []
+            for check in (require_visible_geometry, require_supported_objects, require_matching_modifier_evaluation):
+                try:
+                    check()
+                except (ValueError, RuntimeError) as error:
+                    context_errors.append(str(error))
+            if mismatches:
+                context_errors.append("Evaluated custom-property values differ from the requested pose")
+            observed = audit_intersections(assets, meters_per_unit=float(scene.unit_settings.scale_length),
+                depsgraph=depsgraph, tolerance_m=specification["toleranceM"],
+                max_details=specification["maxDetails"], max_tests=specification["maxTests"],
+                include_self=True, allowed_contacts=specification["allowedContacts"],
+                focus_objects=focus_names)
+            if context_errors:
+                observed.update(status="incomplete", complete=False, surfaceComplete=False,
+                                volumeClearance="not-established",
+                                contextWarnings=context_errors)
+            observed = bound_intersection_details(observed, len(requested))
+            report["samples"].append({"name": state["name"], "frame": state["frame"],
+                "subframe": number(state["subframe"]), "requestedProperties": state["properties"],
+                "evaluatedProperties": actual, "observation": observed})
+            report["complete"] = report["complete"] and observed["complete"]
+            report["surfaceComplete"] = (report["surfaceComplete"]
+                and observed.get("surfaceComplete", observed["complete"]))
+    finally:
+        scene.frame_set(original_frame[0], subframe=original_frame[1])
+        restore_properties()
+        bpy.context.view_layer.update()
+    if ((scene.frame_current, scene.frame_subframe) != original_frame
+            or any(scene.objects[name][prop] != value for (name, prop), value in controls.items())):
+        raise ValueError("intersection observation could not restore the original frame and controls")
+    reports = [sample["observation"] for sample in report["samples"]]
+    unresolved = any(item["status"] == "findings" or item.get("statistics", {}).get("unallowedCount", 0) > 0
+                     for item in reports)
+    unknown_volume = any(item.get("volumeClearance") == "not-established" for item in reports)
+    report["complete"] = report["complete"] and not unknown_volume
+    report["hasUnresolvedFindings"] = unresolved
+    report["reportDetailsTruncated"] = any(item.get("reportDetailsTruncated", False) for item in reports)
+    report["status"] = "incomplete" if not report["complete"] else "findings" if unresolved else "clear"
+    report["volumeClearance"] = "not-established" if unknown_volume else "findings" if unresolved else "clear"
+    report["deliveryAssemblyStatus"] = ("incomplete" if not report["complete"] or unknown_volume
+                                        else "review-required" if unresolved else "clear-at-samples")
+    report["stateRestored"] = True
+    return report
+
+
+def intersection_summary(report):
+    """Keep the command result small; full located evidence stays in scene.json."""
+    return {key: report[key] for key in ("schema", "nativeSha256", "specificationSha256", "scope",
+            "complete", "surfaceComplete", "status", "deliveryAssemblyStatus", "volumeClearance", "motionCoverage",
+            "continuousMotionVerified", "stateRestored", "hasUnresolvedFindings",
+            "reportDetailsTruncated")} | {"sampleCount": len(report["samples"])}
+
+
 def query_native(job, source_sha):
     """Read selected native samples without building delivery or render artifacts."""
     scene = bpy.context.scene
@@ -1139,6 +1308,9 @@ def query_native(job, source_sha):
             result["samples"].append({"frame": frame, "subframe": number(subframe), "objects": rows})
     finally:
         scene.frame_set(original_frame[0], subframe=original_frame[1])
+    if job.get("queryIntersections"):
+        result["intersections"] = intersection_observation(job, source_sha,
+            focus_names=job.get("queryObjects"), frames=job.get("queryFrames", ()))
     if file_hash(job["baseBlend"]) != source_sha:
         raise ValueError("Native input bytes changed during read-only query")
     return result
@@ -1173,13 +1345,19 @@ def validate_job(job):
                                   or len(names) != len(set(names))):
             raise ValueError(field + " must contain unique exact object names")
     frames = job.get("queryFrames")
-    if frames is not None and (not isinstance(frames, list) or not frames or
-                               any(type(frame) is not int for frame in frames) or len(frames) != len(set(frames))):
+    if frames is not None and (not isinstance(frames, list) or not frames or len(frames) > 256 or
+                               any(type(frame) is not int or not -1048574 <= frame <= 1048574 for frame in frames)
+                               or len(frames) != len(set(frames))):
         raise ValueError("queryFrames must be a nonempty list of unique integers")
     if type(job.get("queryTopology", False)) is not bool:
         raise ValueError("queryTopology must be boolean")
     if type(job.get("queryTopologyDetails", True)) is not bool:
         raise ValueError("queryTopologyDetails must be boolean")
+    for flag in ("queryIntersections", "requireClearIntersections", "inspectIntersections"):
+        if type(job.get(flag, False)) is not bool:
+            raise ValueError(flag + " must be boolean")
+    if "intersectionSpec" in job:
+        job["intersectionSpec"] = validate_intersection_spec(job["intersectionSpec"])
     if job["operation"] in {"query", "preflight", "compare"} and (job.get("views") or job.get("reviewSpec") or job.get("script")):
         raise ValueError("query, preflight and compare do not run scripts, save models or render views")
     if job["operation"] == "compare":
@@ -1292,8 +1470,6 @@ def execute(job):
             require_delivery_geometry()
         before = inventory()
         bpy.ops.wm.save_as_mainfile(filepath=str(out / "scene.blend"), check_existing=False, compress=False)
-        if profile == "delivery":
-            export_scene(out, result["animationMode"])
         bpy.ops.wm.open_mainfile(filepath=str(out / "scene.blend"), load_ui=False, use_scripts=False)
         source = inventory()
         if before["fingerprint"] != source["fingerprint"]:
@@ -1306,12 +1482,30 @@ def execute(job):
             "scope": "recorded-object-state-and-materials",
             "limitations": ["Compared at the source frame; drivers and node-group internals are not exhaustively represented."]}
         result["outputs"]["blend"] = "scene.blend"
+        if profile == "delivery" or job.get("inspectIntersections", False):
+            intersections = intersection_observation(job, file_hash(out / "scene.blend"))
+            if inventory()["fingerprint"] != source["fingerprint"]:
+                raise ValueError("Intersection observation changed the saved native state")
+            source["intersections"] = intersections
+            result["verification"]["intersections"] = intersection_summary(intersections)
+            if intersections["deliveryAssemblyStatus"] != "clear-at-samples":
+                result["warnings"].append("Assembly intersections require review: "
+                    + intersections["deliveryAssemblyStatus"] + "; see scene.json intersections")
+                if profile == "delivery" and job.get("requireClearIntersections"):
+                    # Publish the complete editable correction even when its GLB
+                    # cannot be handed off as checked assembly geometry.
+                    result["deliveryBlocked"] = True
+                    result["requestedOutputProfile"] = "delivery"
+                    result["outputProfile"] = profile = "native"
+                    result["verification"]["glb"] = {"status": "not-requested",
+                        "reason": "unresolved-or-incomplete-intersection-inspection"}
         if profile == "delivery":
+            export_scene(out, result["animationMode"])
             result["verification"]["glb"] = verify_glb(out / "asset.glb", source)
             bpy.ops.wm.open_mainfile(filepath=str(out / "scene.blend"), load_ui=False, use_scripts=False)
             result["outputs"]["glb"] = "asset.glb"
         else:
-            result["verification"]["glb"] = {"status": "not-requested", "reason": "native-output-profile"}
+            result["verification"].setdefault("glb", {"status": "not-requested", "reason": "native-output-profile"})
     else:
         require_visible_geometry()
         require_supported_objects()

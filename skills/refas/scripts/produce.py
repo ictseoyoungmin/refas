@@ -69,6 +69,9 @@ def parser():
     delivery.add_argument("--animation-mode", choices=("actions", "scene"), default="actions",
                           help="Keep separate actions/NLA clips, or sample evaluated motion over the playback range as one clip")
     delivery.add_argument("--keep-diagnostics", action="store_true")
+    for command in (run, delivery):
+        command.add_argument("--intersection-spec", help="JSON declaring sampled motion states and bounded intentional contacts; retained for subsequent revisions")
+        command.add_argument("--require-clear-intersections", action="store_true", help="Withhold GLB when the mandatory whole-scene intersection observation is unresolved or incomplete; retain a native revision")
     inspect = commands.add_parser("inspect", help="Read native object/pose facts without creating a revision, render or export")
     inspect_source = inspect.add_mutually_exclusive_group(required=True)
     inspect_source.add_argument("--root", help="Inspect the selected managed project revision")
@@ -77,6 +80,8 @@ def parser():
     inspect.add_argument("--frame", type=int, action="append", default=[], help="Frame to sample; repeat as needed, omit for the saved frame")
     inspect.add_argument("--topology", action="store_true", help="Include complete topology counts without location samples")
     inspect.add_argument("--topology-details", action="store_true", help="Include bounded topology detail samples (implies --topology)")
+    inspect.add_argument("--intersections", action="store_true", help="Inspect actual inter-object and self intersections; selected objects are checked against all scene neighbors")
+    inspect.add_argument("--intersection-spec", help="JSON declaring sampled motion states and bounded intentional contacts (implies --intersections)")
     inspect.add_argument("--blender", default="blender")
     inspect.add_argument("--timeout", type=float, default=180)
     inspect.add_argument("--expected-revision")
@@ -139,19 +144,23 @@ def main():
                               args.size, args.samples, args.timeout, args.expected_revision, review_spec=args.review_spec,
                               expected_sequence=args.expected_sequence, output_profile=args.outputs,
                               protected_objects=args.protect_object, keep_diagnostics=args.keep_diagnostics,
-                              input_glb=args.input_glb, animation_mode=args.animation_mode)
+                              input_glb=args.input_glb, animation_mode=args.animation_mode,
+                              intersection_spec=args.intersection_spec,
+                              require_clear_intersections=args.require_clear_intersections)
         elif args.command == "deliver":
             output = deliver(args.root, blender=args.blender,
                              views=[view.strip() for view in args.views.split(",") if view.strip()] if args.views is not None else None,
                              size=args.size, samples=args.samples, timeout=args.timeout,
                              expected_revision=args.expected_revision, expected_sequence=args.expected_sequence,
                              review_spec=args.review_spec, keep_diagnostics=args.keep_diagnostics,
-                             animation_mode=args.animation_mode)
+                             animation_mode=args.animation_mode, intersection_spec=args.intersection_spec,
+                             require_clear_intersections=args.require_clear_intersections)
         elif args.command == "inspect":
             output = inspect_native(args.root, objects=args.object, frames=args.frame, topology=args.topology,
                                     blender=args.blender, timeout=args.timeout,
                                     expected_revision=args.expected_revision, expected_sequence=args.expected_sequence,
-                                    input_blend=args.input_blend, topology_details=args.topology_details)
+                                    input_blend=args.input_blend, topology_details=args.topology_details,
+                                    intersections=args.intersections, intersection_spec=args.intersection_spec)
         elif args.command == "compare":
             output = compare_views(args.root, args.baseline, args.candidate, args.view,
                                    args.regions, args.blender, args.timeout)
@@ -172,7 +181,7 @@ def main():
         else:
             output = restore(args.root, args.revision, args.expected_revision, args.expected_sequence)
         print(json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False))
-        return 0
+        return 2 if args.command in {"run", "deliver"} and output.get("deliveryBlocked") else 0
     except (ProductionError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1

@@ -27,6 +27,8 @@ export const PRODUCTION_SKILL_FILES = Object.freeze([
   'scripts/production/image_compare.py',
   'scripts/production/asset_import.py',
   'scripts/production/mesh_audit.py',
+  'scripts/production/mesh_intersection.py',
+  'scripts/production/intersection_spec.py',
   'scripts/production/surface_binding.py',
   'scripts/production/surface_mount.py',
   'scripts/production/surface_patch.py',

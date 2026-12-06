@@ -15,6 +15,7 @@ import time
 import uuid
 
 from .review import validate_review
+from .intersection_spec import validate_intersection_spec, default_intersection_spec
 
 
 SCHEMA = "refas.production.project/v2"
@@ -324,6 +325,8 @@ def _status(meta, state):
             "outputs": artifact_paths, "observations": observations, "inputs": input_paths,
             "revisions": revisions, "incompleteRuns": runs,
             "outputProfile": current.get("execution", {}).get("outputProfile", "delivery") if current else None,
+            "deliveryBlocked": current.get("deliveryBlocked", False) if current else False,
+            "assemblyInspection": current.get("verification", {}).get("intersections", {"status": "not-run"}) if current else {"status": "not-run"},
             "evidenceFreshness": _evidence_freshness(state, current),
             "referenceResemblance": "not-evaluated", "gameReadiness": "not-evaluated"}
 
@@ -434,11 +437,20 @@ def _execute(command, cwd, log_file, timeout):
     return round(time.monotonic() - started, 3)
 
 
-def _validate_worker_result(artifact_dir, output_profile="delivery", protected_objects=()):
+def _validate_worker_result(artifact_dir, output_profile="delivery", protected_objects=(), *,
+                            require_clear_intersections=False, intersection_spec=None):
     result = read_json(artifact_dir / "result.json")
     if result.get("schema") != "refas.production.result/v2" or result.get("ok") is not True:
         raise ProductionError("worker did not report a successful production result")
     outputs = result.get("outputs", {})
+    blocked = result.get("deliveryBlocked", False)
+    if type(blocked) is not bool:
+        raise ProductionError("deliveryBlocked must be boolean")
+    if blocked:
+        if (blocked is not True or not require_clear_intersections or output_profile != "delivery"
+                or result.get("requestedOutputProfile") != "delivery"):
+            raise ProductionError("invalid blocked delivery result")
+        output_profile = "native"
     required = {"blend": ".blend", "scene": ".json"}
     if output_profile == "delivery":
         required["glb"] = ".glb"
@@ -464,7 +476,54 @@ def _validate_worker_result(artifact_dir, output_profile="delivery", protected_o
             raise ProductionError("output is not GLB 2")
         if int.from_bytes(header[8:12], "little") != relative_file(artifact_dir, outputs["glb"]).stat().st_size:
             raise ProductionError("GLB length does not match header")
-    read_json(relative_file(artifact_dir, outputs["scene"]), max_bytes=MAX_SCENE_REPORT_BYTES)
+    scene = read_json(relative_file(artifact_dir, outputs["scene"]), max_bytes=MAX_SCENE_REPORT_BYTES)
+    if output_profile == "delivery" or blocked:
+        report = scene.get("intersections", {})
+        summary = result.get("verification", {}).get("intersections", {})
+        expected_spec = intersection_spec if intersection_spec is not None else default_intersection_spec()
+        expected_spec_sha = hashlib.sha256(json.dumps(expected_spec, sort_keys=True, separators=(",", ":"),
+                                                    allow_nan=False).encode()).hexdigest()
+        if (report.get("schema") != "refas.production.intersections/v1"
+                or summary.get("schema") != report.get("schema")
+                or report.get("nativeSha256") != digest(relative_file(artifact_dir, outputs["blend"]))
+                or any(report.get(key) != summary.get(key) for key in
+                    ("nativeSha256", "status", "complete", "surfaceComplete", "scope", "deliveryAssemblyStatus",
+                     "motionCoverage", "volumeClearance", "stateRestored", "continuousMotionVerified"))
+                or report.get("specification") != expected_spec
+                or report.get("specificationSha256") != expected_spec_sha
+                or summary.get("specificationSha256") != expected_spec_sha
+                or report.get("scope") != "whole-asset-scene"
+                or report.get("status") not in {"clear", "findings", "incomplete"}
+                or type(report.get("complete")) is not bool
+                or report.get("stateRestored") is not True
+                or report.get("continuousMotionVerified") is not False
+                or report.get("motionCoverage") != ("sampled-states" if expected_spec["states"] else "not-requested")
+                or report.get("volumeClearance") not in {"clear", "findings", "not-established"}
+                or report.get("deliveryAssemblyStatus") not in {"clear-at-samples", "review-required", "incomplete"}
+                or not report.get("samples")):
+            raise ProductionError("delivery lacks a current whole-scene native intersection observation")
+        samples = report["samples"]
+        if (not isinstance(samples, list) or len(samples) != 1 + len(expected_spec["states"])
+                or any(not isinstance(sample, dict) for sample in samples)
+                or samples[0].get("name") != "saved-state"
+                or samples[0].get("frame") != scene.get("frame")
+                or samples[0].get("subframe") != scene.get("timing", {}).get("subframe")
+                or samples[0].get("requestedProperties") != []):
+            raise ProductionError("intersection observation omitted the saved state or declared motion samples")
+        for state, sample in zip(expected_spec["states"], samples[1:]):
+            if (sample.get("name") != state["name"]
+                    or sample.get("frame") != state.get("frame", samples[0]["frame"])
+                    or sample.get("subframe") != (0.0 if "frame" in state else samples[0]["subframe"])
+                    or sample.get("requestedProperties") != state["properties"]):
+                raise ProductionError("intersection observation does not match the declared motion sample")
+        if report["deliveryAssemblyStatus"] == "clear-at-samples" and (
+                report["status"] != "clear" or not report["complete"]
+                or report.get("volumeClearance") != "clear" or report.get("hasUnresolvedFindings", False)):
+            raise ProductionError("incomplete or unresolved intersections cannot be reported as clear")
+        if blocked and report["deliveryAssemblyStatus"] == "clear-at-samples":
+            raise ProductionError("delivery was blocked without an unresolved intersection observation")
+        if require_clear_intersections and not blocked and report["deliveryAssemblyStatus"] != "clear-at-samples":
+            raise ProductionError("strict delivery cannot publish unresolved or incomplete assembly intersections")
     for observation in result.get("observations", []):
         path = relative_file(artifact_dir, observation["path"])
         with path.open("rb") as stream:
@@ -476,7 +535,8 @@ def _validate_worker_result(artifact_dir, output_profile="delivery", protected_o
 def run_edit(root, script, intent, blender="blender", input_blend=None, views=None,
              size=384, samples=8, timeout=180, expected_revision=None, executor=None, review_spec=None,
              expected_sequence=None, _import_bundle=None, output_profile="delivery", protected_objects=(),
-             keep_diagnostics=False, *, input_glb=None, animation_mode="actions"):
+             keep_diagnostics=False, *, input_glb=None, animation_mode="actions",
+             intersection_spec=None, require_clear_intersections=False):
     root, meta = _meta(root)
     base = load_project(root)
     _check_expected(base, expected_revision, expected_sequence)
@@ -485,6 +545,11 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
         raise ProductionError("output profile must be native or delivery")
     if animation_mode not in ("actions", "scene"):
         raise ProductionError("animation mode must be actions or scene")
+    if type(require_clear_intersections) is not bool:
+        raise ProductionError("require_clear_intersections must be boolean")
+    if require_clear_intersections and output_profile != "delivery":
+        raise ProductionError("require_clear_intersections requires the delivery output profile")
+    intersection_path, intersection = _intersection_specification(meta, current, intersection_spec)
     protected_objects = list(protected_objects)
     if (any(not isinstance(name, str) or not name.strip() for name in protected_objects)
             or len(set(protected_objects)) != len(protected_objects)):
@@ -535,6 +600,13 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
            "diagnosticsKept": bool(keep_diagnostics)}
     atomic_json(run_dir / "run.json", run)
     try:
+        if intersection is not None:
+            intersection_sha = digest(intersection_path)
+            shutil.copy2(intersection_path, inputs / "intersections.json")
+            if (digest(inputs / "intersections.json") != intersection_sha
+                    or digest(intersection_path) != intersection_sha
+                    or validate_intersection_spec(read_json(inputs / "intersections.json", max_bytes=65536)) != intersection):
+                raise ProductionError("intersection specification changed during capture")
         if review:
             source_review = Path(review_spec).expanduser().resolve()
             review_sha = digest(source_review)
@@ -592,7 +664,11 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
                "script": str(inputs / "edit.py"), "inputDir": str(inputs), "outputDir": str(artifact_dir),
                "views": views, "render": {"engine": "CYCLES", "samples": samples, "size": size},
                "outputProfile": output_profile, "animationMode": animation_mode,
-               "protectedObjects": protected_objects}
+               "protectedObjects": protected_objects,
+               "requireClearIntersections": require_clear_intersections,
+               "inspectIntersections": output_profile == "delivery" or intersection_spec is not None}
+        if intersection is not None:
+            job["intersectionSpec"] = intersection
         if source_glb:
             job["baseGlb"] = str(inputs / "base.glb")
         if migration:
@@ -606,7 +682,8 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
                    "--python", str(worker), "--", "--job", str(run_dir / "job.json")]
         elapsed = (executor or _execute)(command, run_dir, run_dir / "blender.log", timeout)
         check_inventory(inputs, frozen_inputs)
-        result = _validate_worker_result(artifact_dir, output_profile, protected_objects)
+        result = _validate_worker_result(artifact_dir, output_profile, protected_objects,
+            require_clear_intersections=require_clear_intersections, intersection_spec=intersection)
         observed_views = [item.get("view") for item in result.get("observations", [])]
         if sorted(observed_views) != sorted(views):
             raise ProductionError("worker did not render exactly the requested views")
@@ -617,9 +694,12 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
                     "artifacts": inventory(artifact_dir), "outputs": result["outputs"],
                     "observations": result.get("observations", []), "blenderVersion": result.get("blenderVersion"),
                     "elapsedSeconds": elapsed, "verification": result.get("verification", {}),
-                    "execution": {"outputProfile": output_profile, "animationMode": animation_mode,
+                    "execution": {"outputProfile": result.get("outputProfile", output_profile),
+                                  "requestedOutputProfile": output_profile, "animationMode": animation_mode,
                                   "views": views, "render": job["render"],
-                                  "protectedObjects": protected_objects},
+                                  "protectedObjects": protected_objects,
+                                  "requireClearIntersections": require_clear_intersections},
+                    "deliveryBlocked": result.get("deliveryBlocked", False),
                     "warnings": result.get("warnings", []),
                     "assessment": {"referenceResemblance": "not-evaluated", "gameReadiness": "not-evaluated"}}
         if migration:
@@ -701,7 +781,8 @@ def restore(root, revision_id, expected_revision=None, expected_sequence=None):
 
 def deliver(root, blender="blender", views=None, size=384, samples=8, timeout=180,
             expected_revision=None, expected_sequence=None, review_spec=None, executor=None,
-            keep_diagnostics=False, animation_mode="actions"):
+            keep_diagnostics=False, animation_mode="actions", intersection_spec=None,
+            require_clear_intersections=False):
     """Derive a delivery bundle from the selected native without a user edit script."""
     base = load_project(root)
     _check_expected(base, expected_revision, expected_sequence)
@@ -714,7 +795,8 @@ def deliver(root, blender="blender", views=None, size=384, samples=8, timeout=18
                         views=views, size=size, samples=samples, timeout=timeout,
                         expected_revision=base["head"], expected_sequence=base["sequence"],
                         review_spec=review_spec, executor=executor, output_profile="delivery",
-                        keep_diagnostics=keep_diagnostics, animation_mode=animation_mode)
+                        keep_diagnostics=keep_diagnostics, animation_mode=animation_mode,
+                        intersection_spec=intersection_spec, require_clear_intersections=require_clear_intersections)
 
 
 def _temporary_observation(job, output_key, blender, timeout, executor=None):
@@ -740,7 +822,8 @@ def _temporary_observation(job, output_key, blender, timeout, executor=None):
             if (result.get("schema") != "refas.production.result/v2" or result.get("ok") is not True
                     or set(result.get("outputs", {})) != {output_key}):
                 raise ProductionError("worker did not return the requested native observation")
-            observed = read_json(relative_file(output, result["outputs"][output_key]))
+            observed = read_json(relative_file(output, result["outputs"][output_key]),
+                                 max_bytes=MAX_SCENE_REPORT_BYTES if output_key == "query" else MAX_MANIFEST_BYTES)
             if observed.get("schema") != "refas.production." + output_key + "/v2":
                 raise ProductionError("worker returned an invalid observation schema")
             return observed
@@ -753,15 +836,28 @@ def _temporary_observation(job, output_key, blender, timeout, executor=None):
             raise ProductionError(str(exc) + ("\nBlender diagnostic tail:\n" + tail if tail else "")) from exc
 
 
+def _intersection_specification(meta, revision, path):
+    """Carry the selected revision's declared states forward unless replaced."""
+    if path is None and revision and any(item["path"] == "intersections.json" for item in revision["inputs"]):
+        path = _revision_dir(meta, revision["id"]) / "inputs" / "intersections.json"
+    if path is None:
+        return None, None
+    path = Path(path).expanduser().resolve()
+    return path, validate_intersection_spec(read_json(path, max_bytes=65536))
+
+
 def inspect_native(root=None, objects=(), frames=(), topology=False, blender="blender", timeout=180,
                    expected_revision=None, expected_sequence=None, executor=None, *, input_blend=None,
-                   topology_details=None):
+                   topology_details=None, intersections=False, intersection_spec=None):
     """Observe native bytes; None preserves Python callers' historical detail mode."""
     if topology_details is not None and type(topology_details) is not bool:
         raise ProductionError("topology_details must be boolean or None")
+    if type(intersections) is not bool:
+        raise ProductionError("intersections must be boolean")
     if (root is None) == (input_blend is None):
         raise ProductionError("inspect requires exactly one of root or input_blend")
     if input_blend is not None:
+        meta = revision = None
         if expected_revision is not None or expected_sequence is not None:
             raise ProductionError("expected revision and sequence require a project root")
         native = Path(input_blend).expanduser().resolve()
@@ -781,12 +877,17 @@ def inspect_native(root=None, objects=(), frames=(), topology=False, blender="bl
     if (any(not isinstance(name, str) or not name.strip() for name in objects)
             or len(set(objects)) != len(objects)):
         raise ProductionError("query objects must be unique exact names")
-    if any(type(frame) is not int for frame in frames) or len(set(frames)) != len(frames):
+    if (any(type(frame) is not int or not -1048574 <= frame <= 1048574 for frame in frames)
+            or len(set(frames)) != len(frames) or len(frames) > 256):
         raise ProductionError("query frames must be unique integers")
+    _, specification = _intersection_specification(meta, revision, intersection_spec)
     before = digest(native)
     job = {"operation": "query", "baseBlend": str(native),
            "queryTopology": bool(topology) or topology_details is True,
-           "queryTopologyDetails": True if topology_details is None else topology_details}
+           "queryTopologyDetails": True if topology_details is None else topology_details,
+           "queryIntersections": intersections or intersection_spec is not None}
+    if specification is not None and job["queryIntersections"]:
+        job["intersectionSpec"] = specification
     if objects:
         job["queryObjects"] = objects
     if frames:
