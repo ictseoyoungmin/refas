@@ -1016,7 +1016,16 @@ def review_reference(root, *, candidate=None, baseline=None, review_spec, views=
             observations = [row for view in views_result for kind in ("landmarks", "measurements", "features", "regions")
                             for row in view[kind] if row.get("status") != "not-requested"]
             requested = len(observations)
-            unavailable = sum(row.get("status") in {"unavailable", "not-comparable"} for row in observations)
+            def unavailable_row(row):
+                statuses = [row.get("status"), row.get("candidateStatus")]
+                roles = ["candidate", "revisionChange"]
+                if baseline is not None:
+                    statuses.append(row.get("baselineStatus"))
+                    roles.append("baseline")
+                statuses.extend((row.get(role) or {}).get("status") for role in roles
+                                if isinstance(row.get(role), dict))
+                return any(status in {"unavailable", "not-comparable"} for status in statuses)
+            unavailable = sum(unavailable_row(row) for row in observations)
             partial = unavailable or any(row.get("measurementStatus") == "partial" or
                        (row.get("candidate") or {}).get("measurementStatus") == "partial" or
                        (row.get("baseline") or {}).get("measurementStatus") == "partial" or

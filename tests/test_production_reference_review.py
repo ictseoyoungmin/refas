@@ -150,6 +150,27 @@ class ReferenceReviewTests(unittest.TestCase):
             finally:
                 image.close()
 
+    def test_unavailable_requested_baseline_is_included_in_coverage(self):
+        self.specification["views"][0]["landmarks"] = [{"id": "center", "type": "datum",
+            "source": {"pixel": [32, 24], "observation": "constructed-center", "uncertaintyPixels": 0},
+            "native": {"kind": "object-point", "object": "Body", "localPoint": [0, 0, 0]}}]
+        self.write_spec()
+        underlying = self.capture
+        def capture(native, specification, names, destination, role, timeout):
+            result = underlying(native, specification, names, destination, role, timeout)
+            for row in result["observations"]:
+                row["landmarks"] = {"center": ({"status": "unavailable", "reason": "object-not-found"}
+                    if role == "baseline" else {"status": "resolved", "pixel": [32, 24]})}
+            return result
+        capture.identity = underlying.identity
+        report = self.report(self.run_review(baseline=self.revision["head"], capture=capture))
+        point = report["views"][0]["landmarks"][0]
+        self.assertEqual(point["candidateStatus"], "measured")
+        self.assertEqual(point["baselineStatus"], "unavailable")
+        self.assertIsNone(point["deltaError"])
+        self.assertEqual(report["measurementStatus"], "partial")
+        self.assertEqual(report["coverage"]["unavailable"], 1)
+
     def test_same_region_has_identical_display_scale_and_source_coordinates(self):
         report = self.report(self.run_review(baseline=self.revision["head"]))
         cells = [row for row in report["board"]["layout"] if row["region"] == "right"]
