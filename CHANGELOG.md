@@ -2,7 +2,16 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
-## 2.5.0 — unreleased
+## 2.5.0 — 2026-12-07
+
+Release record [#536](https://github.com/ictseoyoungmin/refas/issues/536) tracks exact-main publication and installation of the actual public archive. Existing saved projects remain readable without migration. Source-form acceptance remains separate from this release.
+
+### Still WebP source review
+
+- Review the captured WebP original directly, retaining its raw digest, EXIF coordinate transform, ICC-to-sRGB conversion and alpha. The Aurora reference evaluation reproduced the prior PNG/JPEG-only rejection and verified whole/detail native comparison using the original bytes ([#535](https://github.com/ictseoyoungmin/refas/issues/535)).
+- Check WebP container length, animation flags and canvas dimensions before native codec allocation; retain the 64-megapixel decode limit and add a 256-MiB encoded WebP limit. Reject animated, malformed, changed-source and over-budget input before capture.
+- Report available codecs through `doctor --check-review`. A Pillow build without WebP can still review PNG/JPEG; a WebP request fails explicitly before native work. No schema, saved-project, geometry-helper or package-allowlist change is required.
+- Evaluate actual source-bound vehicle revisions, enlarged intake/lamp regions and native/export motion. The working models retain visible source differences and unresolved assembly clearance; this release does not certify professional asset readiness. General source likeness #456, rendering #448 and timing/cost #436 remain open in milestone 2.6.0.
 
 ### Authoring instruction graph
 

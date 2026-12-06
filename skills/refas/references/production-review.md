@@ -29,7 +29,9 @@ python3 scripts/produce.py review --root PROJECT --baseline BEFORE_ID \
 
 Pillow is an optional host-Python dependency for this command. Blender evaluates
 native geometry and camera projection. Existing run, compare, inspect and status
-commands do not need Pillow. `--candidate` defaults to the starting HEAD;
+commands do not need Pillow. The doctor lists available codecs; a Pillow build
+without WebP still supports PNG/JPEG review and reports WebP as unavailable.
+`--candidate` defaults to the starting HEAD;
 `--baseline` never silently selects an earlier model. The default view is the
 first reference view; explicitly select at most four views. `--out` selects an
 external working directory owned by this review, not an immutable revision or
@@ -84,10 +86,12 @@ it cannot fit each object independently.
 
 ## Keep one source frame
 
-PNG and JPEG originals are decoded once, rotated upright by EXIF and converted
-from an embedded ICC profile to sRGB. The original file digest remains its
-identity. Measure on that canonical upright image: origin at its top-left,
-pixel centers at `(x + 0.5, y + 0.5)`, and right/bottom rectangle boundaries
+Still PNG, JPEG and WebP originals are decoded once, rotated upright by EXIF
+and converted from an embedded ICC profile to sRGB, preserving alpha. The
+original file digest remains its identity. Animated sources are rejected;
+originals have a 64-megapixel decode budget and WebP files also have a 256-MiB
+encoded-file budget. Measure on that canonical upright image: origin at its
+top-left, pixel centers at `(x + 0.5, y + 0.5)`, and right/bottom rectangle boundaries
 exclusive. A multiview sheet uses `source.framePixels` to select one view; all
 regions and points remain absolute coordinates in the original sheet. A frame
 crop changes the image origin, not the native model.

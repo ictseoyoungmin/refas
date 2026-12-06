@@ -23,8 +23,10 @@ import zlib
 
 SCHEMA = "refas.production.reference-review/v1"
 DECODE_POLICY = "exif-canonical-srgb/v1"
+SOURCE_FORMATS = ("PNG", "JPEG", "WEBP")
 MASK_ENCODING = "0=background,128=unknown,255=foreground"
 MAX_SOURCE_PIXELS = 64 * 1024 * 1024
+MAX_WEBP_BYTES = 256 * 1024 * 1024
 MAX_REPORT_BYTES = 2 * 1024 * 1024
 MAX_SPEC_BYTES = 256 * 1024
 MAX_RASTER_PIXELS = 1024 * 1024
@@ -55,16 +57,24 @@ def _pillow():
 def check_review_dependencies():
     """Probe the host image path before paying for any native render."""
     PIL, Image, ImageCms, ImageOps = _pillow()
+    formats, unavailable = [], {}
     try:
-        for format_name in ("PNG", "JPEG"):
-            payload = io.BytesIO()
-            with Image.new("RGB", (3, 2), (40, 90, 160)) as example:
-                example.save(payload, format=format_name)
-            payload.seek(0)
-            with Image.open(payload, formats=[format_name]) as decoded:
-                decoded.load()
-                if decoded.size != (3, 2):
-                    raise ValueError("image codec changed dimensions")
+        for format_name in SOURCE_FORMATS:
+            try:
+                payload = io.BytesIO()
+                with Image.new("RGB", (3, 2), (40, 90, 160)) as example:
+                    example.save(payload, format=format_name)
+                payload.seek(0)
+                with Image.open(payload, formats=[format_name]) as decoded:
+                    decoded.load()
+                    if decoded.size != (3, 2):
+                        raise ValueError("image codec changed dimensions")
+            except (OSError, ValueError, RuntimeError, AttributeError, KeyError, EOFError) as exc:
+                if format_name != "WEBP":
+                    raise
+                unavailable[format_name] = str(exc)
+            else:
+                formats.append(format_name)
         with Image.new("RGB", (3, 2)) as example:
             example.getexif()[274] = 6
             oriented = ImageOps.exif_transpose(example)
@@ -76,11 +86,14 @@ def check_review_dependencies():
             profile = ImageCms.createProfile("sRGB")
             converted = ImageCms.profileToProfile(example, profile, profile, outputMode="RGB")
             converted.close()
-    except (OSError, ValueError, RuntimeError, AttributeError) as exc:
+    except (OSError, ValueError, RuntimeError, AttributeError, KeyError, EOFError) as exc:
         raise ValueError("Pillow reference-review codec/EXIF/ICC probe failed: " + str(exc)) from exc
-    return {"status": "available", "python": sys.executable, "pillowVersion": PIL.__version__,
-            "formats": ["PNG", "JPEG"], "exifTranspose": True, "iccToSrgb": True,
-            "decodePolicy": DECODE_POLICY}
+    result = {"status": "available", "python": sys.executable, "pillowVersion": PIL.__version__,
+              "formats": formats, "exifTranspose": True, "iccToSrgb": True,
+              "decodePolicy": DECODE_POLICY}
+    if unavailable:
+        result["unavailableFormats"] = unavailable
+    return result
 
 
 def check_review_dependency():
@@ -126,6 +139,37 @@ def _source_matrix(orientation, width, height):
     }[orientation]
 
 
+def _check_webp_header(path):
+    # Pillow's WebP decoder reads the whole file and allocates its canvas in
+    # Image.open(), before our common decoded-size check. Inspect only the
+    # fixed RIFF/VP8 header first, including on supported Pillow 12 releases.
+    with path.open("rb") as stream:
+        header = stream.read(30)
+    if header[:4] != b"RIFF" or header[8:12] != b"WEBP":
+        return
+    encoded_size = path.stat().st_size
+    if encoded_size > MAX_WEBP_BYTES:
+        raise ValueError("WebP reference exceeds the 256-MiB encoded-file budget")
+    if len(header) < 25 or int.from_bytes(header[4:8], "little") + 8 != encoded_size:
+        raise ValueError("cannot decode the captured reference image: invalid WebP RIFF size")
+    chunk, chunk_size = header[12:16], int.from_bytes(header[16:20], "little")
+    if chunk == b"VP8X" and chunk_size == 10 and len(header) == 30:
+        if header[20] & 0x02:
+            raise ValueError("reference review accepts still PNG/JPEG/WebP images only")
+        width = int.from_bytes(header[24:27], "little") + 1
+        height = int.from_bytes(header[27:30], "little") + 1
+    elif chunk == b"VP8L" and chunk_size >= 5 and header[20] == 0x2f:
+        bits = int.from_bytes(header[21:25], "little")
+        width, height = (bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1
+    elif chunk == b"VP8 " and chunk_size >= 10 and len(header) == 30 and header[23:26] == b"\x9d\x01\x2a":
+        width = int.from_bytes(header[26:28], "little") & 0x3fff
+        height = int.from_bytes(header[28:30], "little") & 0x3fff
+    else:
+        raise ValueError("cannot decode the captured reference image: invalid WebP image header")
+    if width < 1 or height < 1 or width * height > MAX_SOURCE_PIXELS:
+        raise ValueError("reference exceeds the 64-megapixel decode budget")
+
+
 def canonicalize_source(path, expected_sha256):
     """Return an owned RGBA image and its exact raw-to-display provenance."""
     PIL, Image, ImageCms, ImageOps = _pillow()
@@ -133,12 +177,13 @@ def canonicalize_source(path, expected_sha256):
     if not path.is_file() or _sha(path) != expected_sha256:
         raise ValueError("reference image does not match its captured SHA-256")
     try:
-        with Image.open(path, formats=["PNG", "JPEG"]) as source:
+        _check_webp_header(path)
+        with Image.open(path, formats=list(SOURCE_FORMATS)) as source:
             width, height = source.size
             if width < 1 or height < 1 or width * height > MAX_SOURCE_PIXELS:
                 raise ValueError("reference exceeds the 64-megapixel decode budget")
             if getattr(source, "n_frames", 1) != 1:
-                raise ValueError("reference review accepts still PNG/JPEG images only")
+                raise ValueError("reference review accepts still PNG/JPEG/WebP images only")
             orientation = source.getexif().get(274, 1)
             if type(orientation) is not int or orientation not in range(1, 9):
                 raise ValueError("invalid EXIF orientation")
@@ -180,7 +225,7 @@ def canonicalize_source(path, expected_sha256):
                     alpha.close()
             finally:
                 oriented.close()
-    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+    except (OSError, SyntaxError, EOFError, Image.DecompressionBombError) as exc:
         raise ValueError("cannot decode the captured reference image: " + str(exc)) from exc
     except ImageCms.PyCMSError as exc:
         raise ValueError("reference ICC profile cannot be converted to sRGB: " + str(exc)) from exc

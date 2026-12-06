@@ -1,5 +1,42 @@
 # RefAs release criteria
 
+## 2.5.0 original-reference review boundary
+
+[#536](https://github.com/ictseoyoungmin/refas/issues/536) tracks the release of
+original-to-native review [#531](https://github.com/ictseoyoungmin/refas/issues/531),
+the authoring instruction graph [#533](https://github.com/ictseoyoungmin/refas/issues/533)
+and still WebP intake [#535](https://github.com/ictseoyoungmin/refas/issues/535).
+The package contains 40 installed skill files / 44 files overall. Existing
+native revisions and v2 comparisons remain compatible; Pillow is an optional
+host dependency for original-image review.
+
+Accept source review only with captured-original identity, canonical image
+coordinates, a fixed comparison camera and read-only native observations.
+Inspect the whole asset, the affected enlarged region and its surrounding
+form. Numerical measurements retain annotation, visibility and camera limits;
+neither a completed report nor an export accepts resemblance. A still WebP
+original must retain its digest, EXIF/ICC/alpha semantics and decode bounds.
+PNG/JPEG remain usable when an optional WebP codec is absent.
+
+The private Aurora evaluation uses the user's uncalibrated multiview sheet,
+fresh saved-native construction, actual before/after boards and reopened
+native/GLB motion. Retain each author's frozen trial and any subsequent directed
+correction separately. A single fresh pair does not isolate an instruction's
+effect or establish general quality. Visible primary-form errors and incomplete
+assembly clearance remain unresolved. The existing source-fidelity #456,
+rendering #448 and timing/cost #436 criteria remain in force under follow-up
+[milestone 2.6.0](https://github.com/ictseoyoungmin/refas/milestone/16).
+
+Run the required repository gates, focused host/native review checks, copied
+skill validation, current PR CI and exact-main full CI. The unchanged manual
+publisher requires the exact current main SHA, explicit `PUBLISH`, Node 22/24
+success and all seventeen named release prerequisites. Verify the tag, Release,
+TGZ/checksum and installation of the actual publicly downloaded archive against
+the tagged source before reporting publication complete. Record that receipt
+on #536; the immutable tagged documentation is the preparation snapshot.
+Preserve published 2.4.1 and the native recovery histories. No user model, raw
+reference, render or recovery archive enters the source repository or release.
+
 ## 2.4.0 reference-form and functional-assembly boundary
 
 [#526](https://github.com/ictseoyoungmin/refas/issues/526) tracks the 2.4.0

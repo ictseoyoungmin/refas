@@ -1,12 +1,46 @@
 # RefAs work status
 
-## Current resumption point — authoring instruction graph
+## Current resumption point — Aurora evaluation and 2.5.0 release
+
+[#535](https://github.com/ictseoyoungmin/refas/issues/535) owns visual-observation /
+`reusable-runtime`, from main `75508b2e4f58fbca2e95bb44b751cf7ffafb6f82`.
+The user's original still WebP fails the previous PNG/JPEG-only decoder. The
+correction reviews those captured bytes directly, preserving the raw identity,
+EXIF transform, ICC-to-sRGB conversion and alpha. WebP dimensions and container
+length are checked before codec allocation, with existing pixel and new encoded
+byte limits. The dependency probe preserves PNG/JPEG review when WebP is absent.
+No runtime module, schema or installed file is added.
+
+The original is 1774 × 887 with an embedded ICC profile, raw SHA-256
+`4a4d166fe432b6cd4e9ffa152f88df47e1f60da5c9339a449b76c7d4635d5233`.
+Raw WebP review and the prior supported-format decode produce the same canonical
+RGBA digest `f016c0590184f4fda67698f981957ddaeb90c1727f804fa402d04770cb0120c0`.
+Actual saved-native whole and 2× detail comparisons were inspected. This proves
+source-format compatibility and the observation path, not shape acceptance.
+
+Independent source review and focused host checks preserve PNG/JPEG behavior,
+missing-codec handling, malformed/animated input rejection, source hashes and
+preallocation limits. Thirty-two host review tests and seven actual Blender
+capture tests pass; the latter were explicitly enabled. Required repository
+gate results and exact-head CI belong to the implementing PR.
+
+[#536](https://github.com/ictseoyoungmin/refas/issues/536) owns the authorized
+2.5.0 publication, including #531, #533 and #535. It records the frozen vehicle
+trials, source-bound visual limits, current main CI, manual publisher and actual
+public-download installation. The distribution remains 40 skill / 44 package
+files. Private models, source images, renders and working histories stay outside
+Git. General resemblance #456, renderer stability #448 and prospective time/cost
+#436 retain their original criteria in milestone 2.6.0. No professional-asset,
+collision-free assembly or general authoring improvement is inferred.
+
+## Merged authoring instruction graph
 
 [#533](https://github.com/ictseoyoungmin/refas/issues/533) owns installed authoring
 instructions and discovery navigation / `repository`, from main
 `ca21c3b019e7124d3cc3a15bc9dabc963d3953ae`. The user requested removal of abstract
 and repeated guidance and a graph organized by professional modeling operations.
-The working branch is `refactor/authoring-workflow`; source remains 2.5.0 unreleased.
+[PR #534](https://github.com/ictseoyoungmin/refas/pull/534) merged at
+`75508b2e4f58fbca2e95bb44b751cf7ffafb6f82`; source remains 2.5.0.
 
 The entry owns stage transitions and the control-edit versus reconstruction
 choice. Reference analysis, native surface construction and interface
