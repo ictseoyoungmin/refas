@@ -1,6 +1,7 @@
 """Host review transactions and image coordinates using small synthetic inputs."""
 import base64
 import copy
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -16,7 +17,7 @@ from production.review_board import display_transform
 from test_production_project import fake_worker
 
 try:
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageCms, ImageDraw
     PILLOW = True
 except ImportError:
     PILLOW = False
@@ -128,6 +129,144 @@ class ReferenceReviewTests(unittest.TestCase):
         self.assertEqual(report["views"][0]["measurements"][0]["source"]["spans"], [{"start": 16, "end": 48, "width": 32}])
         self.assertEqual(report["views"][0]["features"][0]["candidate"]["intrusionFraction"], 1)
         self.assertLess(Path(result["report"]).stat().st_size, review.MAX_REPORT_BYTES)
+
+    def test_dependency_probe_reports_webp_and_missing_codec_cleanly(self):
+        dependencies = review.check_review_dependencies()
+        self.assertEqual(dependencies["status"], "available")
+        self.assertEqual(dependencies["formats"], ["PNG", "JPEG", "WEBP"])
+        with mock.patch.dict(Image.SAVE, clear=False):
+            Image.SAVE.pop("WEBP")
+            dependencies = review.check_review_dependencies()
+            self.assertEqual(dependencies["status"], "available")
+            self.assertEqual(dependencies["formats"], ["PNG", "JPEG"])
+            self.assertIn("WEBP", dependencies["unavailableFormats"])
+            report = self.report(self.run_review())
+            self.assertEqual(report["imagePipeline"]["formats"], ["PNG", "JPEG"])
+            self.assertTrue(report["modelReadOnly"])
+
+    def test_lossless_webp_preserves_exact_pixels_alpha_and_original_digest(self):
+        for mode in ("RGB", "RGBA"):
+            with self.subTest(mode=mode):
+                path = self.folder / (mode + ".webp")
+                pixels = [(11, 37, 89, 0), (40, 90, 160, 73), (201, 99, 7, 255),
+                          (4, 52, 111, 255), (131, 61, 82, 128), (255, 255, 255, 255)]
+                if mode == "RGB":
+                    pixels = [pixel[:3] for pixel in pixels]
+                with Image.new(mode, (3, 2)) as source:
+                    source.putdata(pixels)
+                    source.save(path, lossless=True, exact=True)
+                original_digest = project.digest(path)
+                canonical, metadata = review.canonicalize_source(path, original_digest)
+                with canonical:
+                    expected = [pixel if mode == "RGBA" else (*pixel, 255) for pixel in pixels]
+                    self.assertEqual(canonical.tobytes(), bytes(value for pixel in expected for value in pixel))
+                    self.assertEqual(canonical.mode, "RGBA")
+                    self.assertEqual(metadata["rawImageSize"], [3, 2])
+                    self.assertEqual(metadata["canonicalImageSize"], [3, 2])
+                    self.assertEqual(metadata["sourceSha256"], original_digest)
+                    self.assertEqual(metadata["colorManagement"]["policy"], "unprofiled-rgb-assumed-srgb")
+                self.assertEqual(project.digest(path), original_digest)
+
+    def test_webp_exif_and_embedded_srgb_keep_canonical_pixels_and_alpha(self):
+        path = self.folder / "oriented-profiled.webp"
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        pixels = [(11, 37, 89, 0), (40, 90, 160, 73), (201, 99, 7, 255),
+                  (4, 52, 111, 255), (131, 61, 82, 128), (255, 255, 255, 255)]
+        with Image.new("RGBA", (3, 2)) as source:
+            source.putdata(pixels)
+            source.getexif()[274] = 6
+            source.save(path, lossless=True, exact=True, exif=source.getexif(), icc_profile=profile)
+        canonical, metadata = review.canonicalize_source(path, project.digest(path))
+        with canonical:
+            expected = [pixels[index] for index in (3, 0, 4, 1, 5, 2)]
+            self.assertEqual(canonical.tobytes(), bytes(value for pixel in expected for value in pixel))
+            self.assertEqual(metadata["rawImageSize"], [3, 2])
+            self.assertEqual(metadata["canonicalImageSize"], [2, 3])
+            self.assertEqual(metadata["exifOrientation"], 6)
+            self.assertEqual(metadata["rawToCanonical"], [[0, -1, 2], [1, 0, 0], [0, 0, 1]])
+            self.assertEqual(metadata["colorManagement"],
+                             {"policy": "icc-to-srgb", "iccSha256": hashlib.sha256(profile).hexdigest()})
+
+    def test_lossy_webp_and_jpeg_remain_supported(self):
+        for suffix in ("webp", "jpg"):
+            with self.subTest(suffix=suffix):
+                path = self.folder / ("lossy." + suffix)
+                with Image.new("RGB", (3, 2), (40, 90, 160)) as source:
+                    source.save(path)
+                canonical, metadata = review.canonicalize_source(path, project.digest(path))
+                with canonical, Image.open(path) as decoded, decoded.convert("RGBA") as expected:
+                    self.assertEqual(canonical.tobytes(), expected.tobytes())
+                    self.assertEqual(metadata["canonicalImageSize"], [3, 2])
+
+    def test_animated_webp_is_rejected_before_decoder_allocation(self):
+        path = self.folder / "animated.webp"
+        with Image.new("RGB", (3, 2), "red") as first, Image.new("RGB", (3, 2), "blue") as second:
+            first.save(path, save_all=True, append_images=[second], duration=100, loop=0)
+        with mock.patch.object(Image, "open", side_effect=AssertionError("must reject before decoding")):
+            with self.assertRaisesRegex(ValueError, "still PNG/JPEG/WebP"):
+                review.canonicalize_source(path, project.digest(path))
+
+    def test_webp_budgets_are_enforced_before_decoder_allocation(self):
+        exif = Image.Exif()
+        exif[274] = 1
+        for chunk, options in ((b"VP8 ", {}), (b"VP8L", {"lossless": True}),
+                               (b"VP8X", {"lossless": True, "exif": exif})):
+            with self.subTest(chunk=chunk):
+                path = self.folder / "bounded.webp"
+                with Image.new("RGB", (3, 2), (40, 90, 160)) as source:
+                    source.save(path, **options)
+                encoded = path.read_bytes()
+                self.assertEqual(encoded[12:16], chunk)
+                with mock.patch.object(Image, "open", side_effect=AssertionError("must reject before decoding")):
+                    with mock.patch.object(review, "MAX_WEBP_BYTES", path.stat().st_size - 1):
+                        with self.assertRaisesRegex(ValueError, "encoded-file budget"):
+                            review.canonicalize_source(path, project.digest(path))
+                    # A canvas one column over the real 64-Mpixel budget;
+                    # the tiny payload must never reach the native decoder.
+                    oversized = bytearray(encoded)
+                    if chunk == b"VP8 ":
+                        oversized[26:30] = (8193).to_bytes(2, "little") + (8192).to_bytes(2, "little")
+                    elif chunk == b"VP8L":
+                        oversized[21:25] = (8192 | (8191 << 14)).to_bytes(4, "little")
+                    else:
+                        oversized[24:30] = (8192).to_bytes(3, "little") + (8191).to_bytes(3, "little")
+                    path.write_bytes(oversized)
+                    with self.assertRaisesRegex(ValueError, "decode budget"):
+                        review.canonicalize_source(path, project.digest(path))
+
+    def test_webp_malformed_content_and_digest_mismatch_are_rejected(self):
+        path = self.folder / "invalid.webp"
+        with Image.new("RGB", (8, 6)) as source:
+            source.putdata([(x * 23, y * 31, (x + y) * 15) for y in range(6) for x in range(8)])
+            source.save(path, lossless=True)
+        data = path.read_bytes()
+        with mock.patch.object(Image, "open", side_effect=AssertionError("must verify source identity first")):
+            with self.assertRaisesRegex(ValueError, "captured SHA-256"):
+                review.canonicalize_source(path, "0" * 64)
+        for malformed in (b"not an image", data[:-2], data[:25] + b"\0" * (len(data) - 25)):
+            with self.subTest(content=malformed[:25]):
+                path.write_bytes(malformed)
+                with self.assertRaisesRegex(ValueError, "cannot decode the captured reference image"):
+                    review.canonicalize_source(path, project.digest(path))
+
+    def test_webp_original_flows_through_review_without_rebinding_source(self):
+        path = self.folder / "original.webp"
+        with Image.open(self.source) as source:
+            source.save(path, lossless=True)
+        self.root = self.folder / "webp-project"
+        project.initialize(self.root, "WebP reference", [path])
+        project.run_edit(self.root, self.script, "build", views=[], output_profile="native", executor=fake_worker)
+        digest = project.digest(path)
+        self.specification["views"][0]["source"]["sourceSha256"] = digest
+        self.write_spec()
+        before = self.state_inventory()
+        report = self.report(self.run_review())
+        self.assertEqual(self.state_inventory(), before)
+        self.assertEqual(report["reviewSourceSha256"], [digest])
+        self.assertEqual(report["sourceInfo"][0]["sourceSha256"], digest)
+        self.assertEqual(report["sourceInfo"][0]["canonicalImageSize"], [64, 48])
+        self.assertEqual(report["imagePipeline"]["formats"], ["PNG", "JPEG", "WEBP"])
+        self.assertTrue(report["modelReadOnly"])
 
     def test_gray_icc_uses_gray_samples_and_preserves_alpha(self):
         # A small synthetic LCMS D50/gamma-2.2 grayscale profile. Its embedded

@@ -55,9 +55,15 @@ flowchart TD
     Feedback --> Project
 ```
 
-`reference_review.py` resolves original source identity, normalizes EXIF/ICC,
-captures immutable annotation resources, orchestrates read-only native renders,
-verifies compatible sampling and publishes the current report/board as a pair.
+`reference_review.py` resolves original PNG/JPEG/still-WebP source identity,
+normalizes EXIF/ICC, captures immutable annotation resources, orchestrates
+read-only native renders, verifies compatible sampling and publishes the
+current report/board as a pair.
+Its WebP header check rejects animation and enforces encoded-file and canvas
+budgets before Pillow allocates the decoder; all three formats share alpha,
+canonical-coordinate and original-digest handling. Removing this check weakens
+WebP's predecode budget; host image tests cover lossy/lossless/extended inputs,
+EXIF/ICC, alpha, animation, corrupt sources and source-bound review.
 Its feedback and derived-status paths stay usable without Pillow. Removing it
 breaks the new public command, feedback capture and latest-review summaries;
 update `project.py`, `produce.py`, the review guide, catalogue, package allowlist
@@ -73,7 +79,7 @@ contour overlays and independent oracle tests, without changing native meshes.
 `review_board.py` renders the shared source-coordinate whole and ROI panels,
 grids, original/candidate contours, landmark/ruler overlays and limitations.
 Only the host invokes it. `requirements-review.txt` describes the host-only
-Pillow dependency; the doctor probes supported codecs, EXIF and ICC. Neither
+Pillow dependency; the doctor probes PNG/JPEG/WebP codecs, EXIF and ICC. Neither
 becomes a Blender dependency. Removal affects review output and installed
 dependency guidance; older native production and v2 comparison remain separate.
 
