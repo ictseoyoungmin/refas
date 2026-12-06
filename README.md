@@ -65,7 +65,12 @@ review and reports WebP as unavailable. Animated source images are unsupported.
 Read the [review guide](skills/refas/references/production-review.md) for fixed
 source cameras, grids, same-coordinate crops and `run --feedback`.
 
-Use the versioned GitHub Release archive
+The following 2.5.0 links are prepared release targets. Use them after the
+[release record](https://github.com/ictseoyoungmin/refas/issues/536) records
+publication and verification of the downloaded archive. Until that receipt is
+recorded, use [v2.4.1](https://github.com/ictseoyoungmin/refas/releases/tag/v2.4.1).
+
+The versioned GitHub Release archive is
 [refas-2.5.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.5.0/refas-2.5.0.tgz)
 and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.5.0/refas-2.5.0.tgz.sha256).
 Verify the archive before installing it:
