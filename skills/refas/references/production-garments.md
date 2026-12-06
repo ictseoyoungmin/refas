@@ -1,150 +1,145 @@
-# Continuous garments and folded collars
+# Garment panels, seams, collars and deformation
 
-Use this guide when a garment's silhouette, seams or folded edges are the
-current modeling problem. Work from the whole reference before adding trim.
+Use this guide to construct garment panels, join sleeve and torso boundaries,
+author collar rolls, place trim and fit deformation to a target character.
+
+- [Panel layout and garment envelope](#establish-the-shape)
+- [Seam and armhole continuity](#make-a-seam-continue-in-position-and-direction)
+- [Collar rolls, lapels and hardware](#build-the-fold-then-its-outline)
+- [Cloth shading and fold inspection](#judge-fabric-under-stable-lighting)
+- [Character fitting and deformation](#make-the-garment-wearable)
 
 ## Establish the shape
 
-Choose a common coordinate frame and scale from clearly labelled dimensions.
-Distinguish circumference, flat width and surface length; do not force
-conflicting labels into the same measurement. Compare front, side and back
-landmarks together. A fitted torso has changing cross-sections and a sleeve has
-an elbow and taper; independently scaled cylinders rarely express both.
+Set a common frame and scale from labelled dimensions. Distinguish circumference,
+flat width and surface length; conflicting dimension types are not interchangeable.
+Locate front, side and back landmarks for neckline, chest, waist, hem, armholes,
+elbows and cuffs. Keep intentional openings open. An inferred body or lining is
+a fit aid, not additional source evidence.
 
-Block the garment's open volume first: neckline, chest, waist, hem, armholes
-and wrist openings. Match its negative spaces as well as its outer silhouette.
-Keep intentional openings open. Treat the unseen body or lining as an inferred
-fit aid, not additional reference evidence.
+When sewing patterns are supplied, identify front/back panels, sleeve pieces,
+collar stand and collar leaf; record their seam pairings and grain directions.
+Use the sewing line as the joined boundary and keep seam allowance distinct
+from the finished garment outline. Without patterns, construct the visible
+3D panels from section curves and retain uncertainty about the flat pattern.
 
-Author a sparse cloth cage around the observed sections and folds. When explicit outline/section curves already describe the garment, `sample_profile` and `build_surface` from `surface_patch.py` can interpolate them.
-Define the torso support, collar root, fold and free edge as related boundaries;
-share a named boundary when panels form one shell. See the assembly guide's
-complete rolled-section example. Use extra patches only where a meaningful
-section changes, rather than replacing the garment with dense ellipse rows.
+Author a sparse cloth cage through the required sections. For explicit outline
+or section curves, use `sample_profile` and `build_surface` from
+`surface_patch.py`; see [surface interpolation](production-surfaces.md#create-surfaces-from-outlines-and-sections).
+Define torso support, collar root, roll and free edge as related boundaries.
+Panels forming one shell share named seam boundaries. The
+[rolled-section example](production-surfaces.md#interpolate-corresponding-sections)
+shows independently shaped sections and their interpolation.
 
-For oversized or boxy garments, shape the torso and sleeves as one envelope.
-Compare shoulder slope, the arm-body gap, hem width, neckline opening and sleeve
-volume in a neutral material. Retain the source's ease instead of defaulting to
-a fitted torso. A dropped shoulder may need a shared control surface or local
-sculpting. Resolve that silhouette before adding trim.
+For oversized garments, preserve wearing ease at chest, shoulder and sleeve.
+Shape the torso and sleeves as one envelope with the required shoulder slope,
+arm-body gap, hem width and neckline opening. A dropped shoulder may require a
+shared control surface or local sculpt rather than a cylinder attached to a
+fitted torso. Locate reference-supported tension folds, compression folds and
+hanging folds; place cage rows or sculpt displacement in those regions.
 
 ## Make a seam continue in position and direction
 
-For a continuous cloth shell, construct both sides of a seam from the same
-boundary vertices, with consistent winding. Give the adjoining rows enough
-space to turn gradually into each surface. Welding coincident vertices closes
-a gap but does not repair a sharp tangent change, collapsed faces or a badly
-placed high-valence pole.
+Construct continuous seams from shared boundary vertices with consistent
+winding. Space adjacent rows to carry the tangent direction across the seam.
+Welding closes a positional gap; it does not repair a tangent discontinuity,
+collapsed faces or a pole concentrated at an underarm concavity.
 
-At an armhole, shape a sleeve cap into the torso rather than attaching a flat
-tube end. Distribute the turn across several well-spaced rows and inspect the
-underarm from front and rear oblique views. Avoid concentrating many edges at
-the deepest concavity. Preserve sleeve length and wrist placement while
-adjusting the transition.
+Shape the sleeve cap into the torso armhole and distribute its turn across
+several rows. Preserve sleeve length and cuff position while adjusting the
+cap. Inspect the underarm from front and rear oblique views, including the
+subdivision and thickness result.
 
-For two prepared disjoint loops with equal vertex counts in the same cage,
-`bridge_boundaries(..., closed=True)` can join the armhole to the sleeve with
-explicit correspondence and staged recovery. Align the seam phase and source
-winding first. See the assembly guide for inputs and native interpolation;
-the operation does not design the sleeve cap or establish wearing clearance.
+`bridge_boundaries(..., closed=True)` joins prepared disjoint loops with equal
+vertex counts in the same cage. Align seam phase and source winding and supply
+explicit correspondence. See [boundary bridging](production-surfaces.md#join-existing-cage-boundaries)
+for staged recovery and native interpolation. Bridging does not design the
+sleeve cap or establish wearing clearance.
 
-Review the evaluated subdivision and thickness result, not only the cage.
-Separately subdivided boundaries can pull apart; tight support loops can pinch
-even a welded seam. Change the cage or representation before increasing
-subdivision to hide the defect. Keep a recoverable version of the previous
-shape, especially when joining objects changes later edit selection.
+Separately subdivided borders can pull apart, and tight support loops can pinch
+a welded seam. Correct border ownership, row spacing or pole placement in the
+cage, then reevaluate subdivision. Retain the previous native before joining
+objects when the join changes later object or vertex selection.
 
 ## Build the fold, then its outline
 
-A collar stand wraps the neck opening; the turned collar rolls outward from
-it. A lapel turns out from the front opening along a roll line. Establish that
-relationship with connected or deliberately overlapping cloth strips, then
-shape the notch and tips. A flat polygon floating over the chest can match a
-front outline while failing in depth.
+Construct a collar stand around the neckline, then roll the collar leaf outward
+from it. For a lapel, define the roll line from the front opening and carry the
+cloth section over it. Use connected strips or declared overlaps; a flat chest
+polygon does not supply the roll's depth.
 
-Control section width, depth and turning height independently. Trace a section
-from the neck attachment over the roll to the free leaf, then compare its
-clearance with the shoulder and chest. An over-wide side or back leaf can
-become a projecting shelf even when the front notch improves. Inspect that
-profile before finalizing the front outline. Give the collar border and lapel
-notch one readable edge each; do not accumulate short overlapping trim strokes.
+Control section width, depth and roll height independently. Trace neck root →
+roll → free edge in front, side and back sections. Check the leaf's clearance
+from shoulder and chest, including the side/back projection. Shape notch and
+tips on that rolled surface, with one continuous boundary for each collar edge
+and lapel notch.
 
-Use controlled thickness and softened fold curvature. Check the neckline,
-inside face, lapel-to-body distance and collar-to-shoulder clearance from side
-and rear views. Place piping on the final cloth surface after these forms are
-stable. Decorative strips must not conceal a structural gap.
+Apply thickness with a softened fold radius. Inspect neckline, inner surface,
+rim, lapel-to-body gap and collar-to-shoulder gap. Place piping on the evaluated
+cloth surface. If thickness is fixed, resolve intersections through curvature,
+spacing or fold position. If variable thickness is permitted, define minimum,
+taper and protected regions before applying the
+[thickness field](production-surfaces.md#grade-a-thickness-field).
+The field does not measure shell clearance.
 
-Create buttons and buckles in a local mounting frame and use `place_on_surface`
-on the actual evaluated cloth at first placement. Choose a ray toward the
-intended outer layer and a tangent along it; do not use the camera-facing world
-direction as the cloth normal. If a later initial-build adjustment changes that
-host, regenerate its dependent mounts before saving the assembly. The assembly
-guide describes the existing mounting and stable-topology binding helpers.
-
-Decide whether thickness itself is editable. If its approved value causes an
-intersection, revise the source curvature, spacing or fold while retaining that
-value. Grade variable thickness only within explicit minimum, taper and
-protected-region limits; the assembly guide shows the optional thickness-field
-helper and native application. Inspect the evaluated inner surface, rim and
-nearby layers after either edit. A valid field does not establish shell clearance.
+Create buttons and buckles in a local mounting frame. Use `place_on_surface`
+on the evaluated cloth, with a ray toward the intended outer layer and a
+tangent along it. The mounting normal comes from that surface. Regenerate
+dependent mounts when an initial-build adjustment changes the host; use the
+[assembly mounting and binding operations](production-assemblies.md) for
+subsequent attachment behavior.
 
 ## Judge fabric under stable lighting
 
-Separate base colour, roughness and metal response. Convert an sRGB/hex swatch
-to linear values when assigning it to a linear shader input. Dark fabric can
-still read grey under a bright environment; compare diffuse cloth and metal
-hardware in the same fixed review light before changing either material.
-Do not darken the entire scene to conceal poor form.
+Set base colour, roughness and metal response separately. Convert sRGB/hex
+swatches to linear values for linear shader inputs. Compare diffuse cloth and
+metal hardware under the same fixed review light: a bright environment can
+make dark cloth read grey.
 
-Inspect the largest silhouette or connection defect first, then folds and
-trim. A good still image does not establish cloth simulation, UV quality,
-skinning or deformation.
+Inspect fold cross-sections and grazing highlights to distinguish curvature
+from a painted crease or roughness change. Compare inner and outer fold surfaces
+at fixed camera and lighting before adjusting material values. A static draped
+mesh, skeletal deformation and cloth simulation are separate authored outputs;
+select the required method before interpreting a still render as motion evidence.
 
 ## Make the garment wearable
 
-For game or animated clothing, import a copy of the actual target character
-and inspect its scale, rest pose, body surface, skeleton and existing weights.
-Fit the garment to that body and pose while preserving the design. A jacket
-modeled with lowered arms must be repositioned and reshaped for a T-pose rig;
-parenting the whole jacket to the chest cannot provide sleeve deformation.
-Keep the source character unchanged. Do not shrink the body or hide penetrating
-skin to manufacture a successful fit. Any intentional body masking is a
-separate declared delivery choice, not evidence of geometric clearance.
-Some supplied characters already omit skin under their clothes. Retain the
-actual original undershirt when it is the fit target and state the missing
-body coverage; do not claim clearance against a surface that is absent.
+Import a copy of the actual target character. Inspect scale, rest pose, body
+surface, skeleton and weights, then fit the garment envelope to that pose.
+A lowered-arm jacket needs sleeve repositioning and reshaping for a T-pose rig;
+chest parenting does not deform sleeves. Preserve the source body. Intentional
+body masking is a separate delivery choice and does not establish clearance.
+If the character omits covered skin, retain the original undershirt when it is
+the fit target and report missing body coverage.
 
-Build useful edge flow around the shoulder, armhole, elbow, collar and torso
-bends. Transfer or author skin weights, normalize them and inspect influences
-near the chest/arm boundary. Transfer is a starting point; nearby sleeves and
-torso can receive the wrong bone. Keep ornaments and straps attached to the
-surface or segment they belong to throughout the motion.
+Place deformation loops around shoulder, armhole, elbow, collar and torso
+bends. Transfer or author weights, normalize them and inspect chest/arm
+influences; nearest surfaces can transfer the wrong bone between sleeve and
+torso. Attach ornaments and straps to their intended surface or rigid segment.
 
-For trim on a fitted shell, preserve the attachment to an explicit outer
-triangle rather than applying a nonlinear displacement independently to cloth
-and trim. Move a whole cross-section in the triangle's orthonormal frame to
-retain its thickness. The optional surface-binding helper and coordinate-space
-requirements are described in `references/production-assemblies.md`. Check
-connections between sections; local rigid transport does not guarantee a
-continuous strip or clearance from the lining and nearby hardware.
+For trim on a fitted shell, bind to an explicit outer triangle. Transport each
+cross-section in that triangle's orthonormal frame to retain thickness; do not
+apply a nonlinear displacement independently to cloth and trim. Follow the
+[surface-binding coordinate requirements](production-assemblies.md#follow-a-deforming-surface-with-an-attached-section).
+Check joins between sections: local rigid transport does not ensure strip
+continuity or clearance from lining and hardware.
 
-If useful poses still collapse or intersect after correcting fit and weights,
-author garment corrective shapes and test their intermediate blends. Preserve
-the character body. Bake the corrective weights together with the bone action
-when the consumer cannot evaluate authoring drivers. With the tested Blender
-glTF NLA export, matching track names combine the involved actions into one
-clip; inspect actual clip names and key timestamps after export.
+After correcting fit and weights, use corrective shapes for pose-dependent
+collapses or intersections and test intermediate blends. Preserve the character
+body. Bake corrective weights with the bone action when the consumer cannot
+evaluate authoring drivers. In the tested Blender glTF NLA export, matching
+track names combine involved actions into one clip; verify exported clip names
+and key timestamps.
 
-Check rest pose, arm raising, elbow flexion and a useful torso bend or twist,
-including intermediate frames. Inspect front, side, back and underarm views
-for body penetration, collapsed folds, reversed faces and floating details.
-Keep intentional neck/front/hem/cuff openings distinct from accidental tears.
-Record the exact character and tested range. A body proxy supports a proxy-fit
-claim only; one fitted character does not establish universal sizing.
+Exercise rest pose, arm raise, elbow flexion and torso bend/twist, including
+intermediate frames. Inspect front, side, back and underarm views for body
+penetration, collapsed folds, reversed faces and detached details. Distinguish
+intentional neck/front/hem/cuff openings from tears. Record the character and
+tested range; a proxy supports proxy-fit coverage, and one character does not
+establish other sizes.
 
-Read `references/production-topology.md` for rebuilding and reducing the mesh.
-Apply required static modifiers before skinning/export, or use a separately
-baked delivery mesh while retaining the editable source. Reopen the exported
-skin and animation, and play them in the declared consumer. Keep cloth
-simulation, baked animation and ordinary skeletal deformation as separate
-claims; choose the method needed by the requested use.
+Use [retopology and data transfer](production-topology.md#retopologize-for-function)
+when rebuilding or reducing the mesh. Apply required static modifiers before
+skinning/export, or bake a delivery mesh while retaining the editable source.
+Reopen the exported skin and animation and play them in the declared consumer.
+Record whether the delivered motion is simulated, baked or skeletal.

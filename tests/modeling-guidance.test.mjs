@@ -5,14 +5,16 @@ import test from 'node:test';
 const skillRoot = new URL('../skills/refas/', import.meta.url);
 const read = (path) => fs.readFile(new URL(path, skillRoot), 'utf8');
 
-test('production entry teaches direct authoring without legacy runtime routes', async () => {
-  const skill = await read('SKILL.md');
-  const production = skill;
-  assert.match(production, /scripts\/produce\.py run/);
-  assert.match(production, /scripts\/produce\.py restore/);
-  assert.match(production, /`bpy`/);
-  assert.match(production, /inferred depth and engineered choices/);
-  assert.doesNotMatch(production, /node scripts\/refas\.mjs|references\/INDEX\.md/);
+test('production entry routes native authoring commands without legacy runtime routes', async () => {
+  const [skill, project] = await Promise.all([read('SKILL.md'), read('references/production-project.md')]);
+  assert.match(skill, /\]\(references\/production-project\.md\)/);
+  assert.match(project, /scripts\/produce\.py run/);
+  assert.match(project, /scripts\/produce\.py restore/);
+  assert.match(skill, /`bpy`/);
+  assert.match(skill, /inferred depth and engineered mechanisms/);
+  for (const page of [skill, project]) {
+    assert.doesNotMatch(page, /node scripts\/refas\.mjs|references\/INDEX\.md/);
+  }
   assert.doesNotMatch(skill, /Optional 1\.x project compatibility|scripts\/refas-host\.mjs/);
 });
 

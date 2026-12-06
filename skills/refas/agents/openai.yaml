@@ -1,10 +1,9 @@
 interface:
-  display_name: RefAs
-  short_description: Build, compare and refine editable Blender assets
-  default_prompt: Use $refas to construct a complete, editable 3D asset from this reference.
-    Read internal feature lines and contacts, shape the editable surfaces directly, inspect multiview renders, compare the original and native with a fixed camera and matched detail views, then correct the largest visible differences and recheck the whole.
-  icon_small: assets/icon.svg
-  icon_large: assets/icon.svg
+  display_name: "RefAs"
+  short_description: "Model, compare and revise reference-driven 3D assets"
+  default_prompt: "Use $refas to build a complete, editable 3D asset from this reference through blockout, surface construction and assembly fit, using multiview renders and matched whole/detail comparison to guide corrections."
+  icon_small: "assets/icon.svg"
+  icon_large: "assets/icon.svg"
 policy:
   products:
   - chatgpt

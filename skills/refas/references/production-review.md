@@ -1,23 +1,23 @@
 # Original comparison and production review
 
-Use the original-to-native path for source resemblance and the fixed diagnostic
-path for existing v2 projects. Both retain visual judgment with the author.
+Use v3 `review` to register source frames, capture matched regions, measure
+correspondence and attach observations to an edit. Use v2 fixed views and
+`compare` for retained coverage checks in existing projects.
 
 - [Original-to-native review](#compare-the-original-with-saved-native-geometry)
 - [Coordinates and cameras](#keep-one-source-frame)
 - [Measurements and uncertainty](#measure-only-supported-correspondence)
-- [A corrective feedback loop](#correct-form-from-the-observations)
+- [Feedback provenance and recapture](#correct-form-from-the-observations)
 - [Existing v2 diagnostics](#fixed-production-review-views)
 - [Revision coverage preservation](#optional-coverage-preservation-check)
-- [Visual and practical use](#compare-design-defects-and-use)
+- [Diagnostic capture selection](#compare-design-defects-and-use)
 
 ## Compare the original with saved native geometry
 
-Run `review` after saving the complete primary form. It opens the selected
-native revision, renders fixed source views, and writes `review/current/board.png`
-and `review/current/review.json` without changing the native, HEAD, revision
-sequence or GLB. Open the board and inspect the actual original and rendered
-whole before the detail rows. A baseline is optional and explicit.
+`review` opens a saved native revision, renders fixed source views, and writes
+`review/current/board.png` and `review/current/review.json`. It does not change
+the native, HEAD, revision sequence or GLB. Supply a baseline explicitly when
+comparing two native revisions.
 
 ```bash
 python3 -m pip install -r requirements-review.txt
@@ -37,9 +37,10 @@ an unrelated directory. The default current pair is replaced only after a
 complete capture, measurement and board succeeds. Input masks are retained
 once by content digest in `review/resources/` so feedback survives replacement.
 
-Start with a v3 camera and a few relevant regions. Replace the example's source
-digest, dimensions, world-space camera and region coordinates with observations
-of the actual project. Use `status` to obtain the captured source SHA-256.
+Define the source camera, one context region, and the target/protected regions
+needed for the edit. Replace the example's digest, dimensions, world-space
+camera and region coordinates with project values. `status` supplies the
+captured source SHA-256.
 
 ```json
 {
@@ -77,9 +78,9 @@ baseline and candidate crops share the same source extent and display scale;
 grids, contour overlays and optional rulers refer to that original coordinate
 system. `magnify` enlarges an existing raster; `rerender` samples the same
 camera film at 1×, 2× or 4× before cropping. The report records the actual
-integer border and source mapping. Keep enough context around a detail to see
-how its shoulder, receiver or support joins the whole. A crop cannot redefine
-the camera or automatically fit each object independently.
+integer border and source mapping. Include the target's supporting surface or
+mating boundary in its region. Cropping retains the camera and common film;
+it cannot fit each object independently.
 
 ## Keep one source frame
 
@@ -115,10 +116,10 @@ before interpreting a numerical delta.
 
 ## Measure only supported correspondence
 
-Annotations are optional. Add them when they answer a specific form question.
-Regions may overlap, and each can be context, target or protected. Protected
-observations reveal changes; they do not authorize replacing the author's
-visual assessment with a tolerance pass.
+Annotations are optional; choose them by the quantity to measure. Regions may
+overlap and use
+`context`, `target` or `protected` roles. A protected region reports changes;
+it does not automatically accept the candidate.
 
 | Observation | Input and meaning | Limit |
 | --- | --- | --- |
@@ -146,7 +147,7 @@ the 16-megapixel board budget before rendering; it does not silently omit
 requested regions. Native captures are limited to one megapixel each, with a
 virtual full film of at most 4096 pixels per side and 16 megapixels for a
 cropped rerender. Original images may contain up to 64 megapixels. These are
-processing limits, not model complexity or quality thresholds.
+processing limits; they do not constrain native polygon counts.
 
 Native masks use opaque evaluated geometry regardless of authored transparency
 or emission. `subject: {objects: ["ExactName"]}` or an exact `collection` selects
@@ -176,27 +177,32 @@ remain separate observations.
 
 ## Correct form from the observations
 
-1. Inspect the original whole and candidate at the fixed source camera. Correct
-   identity, body proportions and primary negative spaces before repeated detail.
-2. Select one to three consequential differences. Decide whether each comes
-   from camera, shape, appearance or uncertain source evidence. Use a grid or
-   explicit ratio when visual estimates are unstable.
-3. Inspect the matching enlarged region and an oblique view. Identify the
-   native sections, cage controls, receiver and insert that must change together.
-4. Use `run --feedback PROJECT/review/current/review.json --views ''` with a
-   concrete `--intent`. Record both the change and relationships to preserve.
-5. Review the new native with `--baseline BEFORE_ID` and the same spec. Recheck
-   target, protected areas and the complete silhouette. Inspect motion when the
-   edit affects a mechanism. Restore if the intended improvement did not occur.
+The production correction sequence and reconstruction decision live in
+`SKILL.md`. This section binds an observed difference to its native edit:
 
-Feedback captures the small report and needed annotation resources, not board
-or render duplicates. Its project, source and native bytes must still match
-the edit input. Restoring identical native bytes is allowed and records both
-revision IDs; a different model input must be reviewed first. A new spec is a
-new comparison basis, not a revision of historical measurements. Review output
-is not a state-machine approval gate. If two corrections fail to resolve the
-same major form error, reconsider the camera or construction controls instead
-of accumulating detail and reports.
+1. Record the report's candidate revision as `BEFORE_ID`. Identify the source
+   view, ROI and observation: for example, a section is wider by a stated source
+   pixel span or a landmark ratio differs beyond its annotation uncertainty.
+2. Run the correction script with the report as feedback and an `--intent`
+   naming the affected native controls and relationships to preserve.
+3. Capture the new native with `review --baseline BEFORE_ID` and the same spec.
+   Target and protected deltas then share source coordinates, camera and pose.
+
+```bash
+python3 scripts/produce.py run --root PROJECT --script CORRECTION_SCRIPT \
+  --feedback PROJECT/review/current/review.json \
+  --intent "correct the observed form difference; preserve the accepted junction" --views ''
+python3 scripts/produce.py review --root PROJECT --baseline BEFORE_ID \
+  --review-spec REVIEW_V3_JSON
+```
+
+Feedback captures the small report and required annotation resources, without
+board or render duplicates. Its project, source and native bytes must match the
+edit input. Restoring identical native bytes is allowed and records both
+revision IDs; a different input needs a new review. Changing the source frame,
+camera, pose or annotations creates a new comparison basis: recapture both
+models, and retain historical measurements under their original spec. Review
+output does not change an approval state.
 
 ## Fixed production review views
 
@@ -229,10 +235,8 @@ the CLI's `--size` and `--samples`; hold them constant too. `lighting.center`
 and `lighting.radius` fix the three-area-light rig's location, scale and energy.
 `background` is a linear RGB world colour; `transparent` controls film alpha.
 
-Define only views needed for the current comparison. A native iteration defaults
-to one hero view; delivery defaults to hero and side. A supplied review file
-requests all its views unless `--views` selects a smaller set. Reuse a concise
-specification rather than accumulating diagnostic cameras for every edit.
+A native iteration defaults to one hero view; delivery defaults to hero and
+side. A review file requests all its views unless `--views` selects a subset.
 
 Optionally associate a view with a captured source region:
 
@@ -261,7 +265,7 @@ Pass review, view and render flags on each run; settings are not inherited.
 
 Without a specification, the built-in views use Z up, front looking from -Y,
 back from +Y, side from +X, top from +Z, and an oblique hero view. These are
-diagnostic conventions; orient the asset deliberately and inspect the result.
+diagnostic conventions; align the asset's axes before using them.
 
 Keep geometry evaluation consistent too. Realize Geometry Nodes instances
 before review, and match viewport/render modifier visibility and enabled
@@ -303,31 +307,19 @@ remain unapproved; inspect the images and native target requirement separately.
 
 ## Compare design, defects and use
 
-Inspect the complete original before source-region close-ups. Compare the
-whole silhouette and proportions, then defining parts, connections and finish.
-Record visible mismatches and uncertainty in the source camera. Unregistered
-image crops or a similarity score alone cannot establish accurate 3D shape.
+Select a capture by the unresolved observation. A source-bound view measures
+source correspondence; an additional diagnostic camera exposes geometry that
+the source camera occludes.
 
-Use the neutral whole view to judge identity, proportions and the balance of large and small shapes without paint. Enlarge the few features that carry that identity. Check the width, direction and end of a highlight across a shoulder, the dark return inside a recess, and which surface occludes the next at a joint. A contact sheet of matching outlines can hide a flat face where the source turns. If the close-up reads as generic blocks, change the cage or attachment and reopen the whole view before polishing.
+| Question | Capture or query | Observation |
+| --- | --- | --- |
+| Does a shoulder, recess or rolled edge turn through depth? | Fixed neutral material/light, enlarged ROI and grazing or oblique view | Highlight width and termination, recess return, and occlusion order between surfaces |
+| Is an opening intentional or a mesh defect? | Inside/back view, wireframe and `inspect --topology-details` | Boundary edges, winding, loose elements and the corresponding cage location |
+| Do connected parts intersect during motion? | Declared poses and `inspect --intersections` with motion samples | Crossings, containment, supported contact and sampled coverage; see [intersection inspection](production-topology.md#inspect-intersections-and-motion) |
+| Does a garment fit its target? | Actual target character in rest and deformation poses | Body penetration, armhole collapse and trim attachment; see [garment fitting](production-garments.md#make-the-garment-wearable) |
+| Did reduction or export change the asset? | Matched cameras and poses of source, candidate and reopened export | Silhouette, shading, UV/material boundaries and exported motion; see [delivery validation](production-topology.md#reopen-and-exercise-the-deliverable) |
 
-Use additional diagnostic views for mesh openings, winding, intersections and
-floating attachments: inside/back faces, side/grazing views, wireframe and
-motion frames as needed. Start with `inspect` for a temporary object/frame
-observation when an image is not needed. Identify intentional openings and component gaps;
-do not accept a defect merely because a beauty view hides it. A small mesh
-audit can locate suspected faults, but source intent and actual renders decide
-whether they are faults.
-
-For clothing compare the actual target character wearing it in the declared
-poses. For articulated assets compare the moving whole and its linkages at
-intermediate frames. Compare original and optimized meshes with fixed cameras,
-the same motion, source features and declared budgets. Report source likeness,
-mesh condition, useful deformation/motion and target-consumer behavior as
-separate outcomes. Record a concise finding for failures and untested cases;
-retain detailed dumps only for an unresolved question or a requested handoff.
-
-When comparing production workflows, freeze the same task, source, target
-character or mechanism, motion, budgets and available resources for each path.
-Include these practical criteria in the brief before execution. Later informed
-repairs are valuable development evidence but do not replace an independent
-matched attempt or its elapsed-time and cost record.
+Record each finding with its view or query, object/region, observed defect and
+coverage limit. Use `inspect` when an object/frame query answers the question
+without a render. Keep source correspondence, geometric condition, sampled
+motion and consumer performance as separate observations.

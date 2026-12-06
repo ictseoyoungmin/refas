@@ -274,7 +274,9 @@ assert context()==before
 ''')
 
     def guide_recipe(self, heading, block=0):
-        text = (self.skill / 'references/production-assemblies.md').read_text()
+        guide = ('production-assemblies.md' if heading == 'Shape both sides of an overlap'
+                 else 'production-surfaces.md')
+        text = (self.skill / 'references' / guide).read_text()
         section = text.split('## ' + heading + '\n', 1)[1].split('\n## ', 1)[0]
         return re.findall(r'```python\n(.*?)\n```', section, re.S)[block] + '\n'
 

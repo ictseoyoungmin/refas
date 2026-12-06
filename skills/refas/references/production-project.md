@@ -1,6 +1,51 @@
 # Native project, input and delivery
 
-Read the relevant section when managing project inputs, native compatibility, recovery or export. The main modeling loop stays in `SKILL.md`.
+Use this guide for scene adoption, reference provenance, object protection,
+revision recovery and export settings. `SKILL.md` owns the production sequence.
+
+- [New project and native run](#start-a-new-project)
+- [Existing asset adoption](#start-from-an-existing-asset)
+- [Starting scene selection](#choose-the-starting-scene)
+- [Imported data and manual edits](#preserve-what-the-source-contains)
+- [RefAs 1.x adoption](#adopt-an-asset-from-a-saved-1x-project)
+- [Reference replacement](#adopt-changed-references)
+- [Object protection and concurrency](#protect-an-existing-edit)
+- [Read-only observations](#native-observations)
+- [Supported scene and output scope](#supported-native-scenes-and-output)
+- [Recovery and storage](#keep-source-review-and-recovery-connected)
+- [Delivery and animation export](#review-and-deliver)
+
+## Start a new project
+
+Paths are relative to the installed skill root. Use the entry script's absolute
+path from another directory and keep the production project outside the skill.
+
+```bash
+python3 scripts/produce.py doctor
+python3 scripts/produce.py init --root PROJECT --name asset-name --reference ORIGINAL_IMAGE
+python3 scripts/produce.py status --root PROJECT
+```
+
+Repeat `--reference` for multiple original files; omit it for a text-only brief.
+For existing work, use `status` to identify the current native, renders and
+retained intent before editing.
+
+The first `run` without an explicit input starts from an empty scene, including
+no World datablock. Create the required scene resources. Subsequent runs without
+input flags open the saved native before executing the script. The worker
+provides `bpy`, importable helper modules and the absolute `REFAS_OUTPUT_DIR`.
+Use named objects and controls that subsequent scripts can address.
+
+```bash
+python3 scripts/produce.py run --root PROJECT --script BUILD_SCRIPT \
+  --intent "build the complete primary form" --review-spec REVIEW_JSON
+```
+
+A review specification is optional. Built-in `--views front,side` reframe to
+current bounds; they are neither fixed comparison cameras nor source
+registration. Use the [review camera specification](production-review.md) for
+matched captures. Pass review/view settings on each run. Native output is the
+default; `--views ''` skips images.
 
 ## Start from an existing asset
 
@@ -16,11 +61,8 @@ python3 scripts/produce.py run --root PROJECT --input-glb EXISTING.glb \
 python3 scripts/produce.py status --root PROJECT
 ```
 
-Write the edit script with normal `bpy` operations on the imported scene. Use
-exact imported object names with repeated `--protect-object NAME` flags for
-parts whose recorded state and materials must stay unchanged. Protection starts
-after loading the asset and before applying the script, at the starting frame.
-It does not establish all-frame or visual preservation.
+Write the edit script with `bpy` operations on the imported scene. Select exact
+object names for [protection](#protect-an-existing-edit) before running it.
 
 ## Choose the starting scene
 
@@ -50,11 +92,9 @@ curve conversion, modifiers and other delivery limits.
 
 GLB carries supported glTF scene data; it cannot recover original modifiers,
 construction scripts, sculpt history or other authoring data absent from the
-file. Inspect the imported geometry, materials, UVs, skin weights, shape keys
-and animation that matter to the edit. Preserve them deliberately and verify
-the actual output in its intended consumer. Successful import and native
-save/reopen do not establish reference likeness, lossless conversion of every
-feature or game readiness.
+file. Inventory the imported geometry, materials, UVs, skin weights, shape keys
+and animation required by the edit. Verify those data after export/import;
+a native save/reopen checks only the supported production scene.
 
 For a separately edited `.blend`, use Blender's Save As and pass that separate
 file to `--input-blend`. Keep stored project revision files immutable. Both
@@ -65,8 +105,8 @@ input routes use the production worker's supported scene and output scope.
 Use `import-v1` when continuing an asset recorded in a saved RefAs 1.x project.
 Choose the intended checkpoint and asset from `.refas/project.json` and its
 `.refas/checkpoints/CHECKPOINT_ID.json`. The current old head may contain review
-records rather than a model. Inspect the recorded artifact paths and choose
-deliberately; an import does not accept a candidate merely because it exists.
+records rather than a model. Select the recorded artifact path for the intended
+native scene or GLB.
 
 ```bash
 python3 scripts/produce.py import-v1 --root NEW_PROJECT \
@@ -97,9 +137,8 @@ continuing with ordinary `run` edits.
 | Old project history and approvals | Kept in the unchanged old project | Other checkpoints, review images, journals, gate decisions and certificates are not transferred as new production approval |
 
 The new revision's visual and target-readiness assessments start unevaluated.
-Compare it with the source and the intended old asset, inspect scene/export
-details, and make any required correction. Restore preserves the imported
-artifact/provenance input bytes in the same way as any other production revision.
+Restore preserves its imported artifact and provenance bytes like any other
+production revision.
 
 ## Adopt changed references
 
@@ -109,13 +148,24 @@ To adopt changed references, pass the complete desired set and the `sequence` re
 python3 scripts/produce.py references --root PROJECT --reference ORIGINAL_IMAGE --reference UPDATED_BRIEF --expected-sequence SEQUENCE
 ```
 
-This preserves the model and its history. Use `--clear` instead of reference flags to explicitly remove all active references. Identical file contents are a no-op regardless of paths or order. `status` and `verify` report `evidenceFreshness.status`: `current`, `stale`, or `no-revision`. `stale` means the current bundle used a different reference content set; its files can still have valid integrity. New references require a new edit/review before deciding visual acceptance.
+The command preserves the model and history. Use `--clear` instead of reference
+flags to remove all active references. Identical file contents are a no-op
+regardless of paths or order. `status` and `verify` report
+`evidenceFreshness.status`: `current`, `stale`, or `no-revision`. `stale` means
+the bundle used a different reference content set; its files can retain valid
+integrity. Capture a new edit/review against the active sources before accepting
+their correspondence.
 
 ## Protect an existing edit
 
-Use exact existing object names with repeated `--protect-object` flags to reject changes to their recorded native state and materials. Choose those names from the starting scene. The baseline is that scene at its starting frame, including objects imported from an explicit asset before the script runs. An edit script should modify the existing scene rather than recreate unrelated objects. Drivers and node-group internals are not exhaustive, and the guard does not approve all animation frames or visual quality.
+Use repeated `--protect-object NAME` flags to reject changes to named objects'
+recorded native state and materials. The baseline is the starting scene at its
+saved frame, after any explicit asset import and before the edit script. The
+check does not exhaust driver or node-group internals, sample other frames, or
+measure appearance.
 
-To edit an existing asset, select either `--input-glb ASSET.glb` for a self-contained GLB or `--input-blend ASSET.blend` for a separately saved native. Each flag chooses the complete starting scene; it does not append objects to the current revision. The input-selection and preservation sections above describe this workflow. Omit both flags on later edits to continue the saved native. Use Blender's Save As for manual edits; files returned by `status` are immutable revision files. The worker provides `bpy` and the absolute `REFAS_OUTPUT_DIR` to scripts; the production runner manages the native scene, selected outputs and revision metadata. Use `--expected-revision REVISION_ID --expected-sequence SEQUENCE` to require the revision and reference state you inspected.
+Use `--expected-revision REVISION_ID --expected-sequence SEQUENCE` to require
+the revision and active reference state observed before the edit.
 
 For a native Fast/Float Boolean, Blender can enumerate evaluated mesh elements differently each time it evaluates the same edit. The worker keeps the raw indexed observations. When evaluated vertex positions give an exact one-to-one match, the fingerprint uses oriented faces and triangles, edges, material assignments and UV/color values attached to their original vertices or corners. Coincident positions retain the stricter indexed check. Bind features that require persistent vertex or face indices to a stable cage or an explicitly baked mesh. Authored cages and the order and settings of modifiers keep their normal protection. A failed round trip names the affected object and record. Existing saved revisions keep their original fingerprints.
 
@@ -133,9 +183,17 @@ uses the original file directly and verifies its unchanged hash; it does not
 create a project or copy the model. Its result has `revision: null` and no
 project reference-freshness claim. Revision/sequence guards require `--root`.
 
-The compact JSON describes the requested objects and frames; omit object selection for a scene overview and omit frames for the saved current frame. `--topology` adds complete mesh-condition counts, including the evaluated tessellation of supported classic curves, without location samples. Use `--topology-details` instead when you need bounded locations for selected objects and frames. This read creates no project revision or permanent diagnostic files. Topology observations do not establish collision clearance, continuous animation quality or engine readiness. Retain detailed diagnostics only when needed to resolve a defect.
+Omit object selection for a scene overview and frames for the saved frame.
+`--topology` adds complete condition counts, including evaluated classic-curve
+tessellation; `--topology-details` adds bounded locations. Neither creates a
+revision or permanent diagnostic files. See [mesh observations](production-topology.md#inspect-before-choosing-an-operation)
+for count, sample and uncertainty semantics.
 
-Add `--intersections` for evaluated surface crossings, containment and self-intersection. With no object filter it scans the scene; selected parts are checked against the rest of the scene, with the narrower scope stated in the result. Use `--intersection-spec` for named motion samples and bounded contact acknowledgements. The [intersection guide](production-topology.md#inspect-intersections-and-motion) describes these inputs and their limits. Every delivery records a whole-scene assembly status. Add `--require-clear-intersections` to withhold unresolved or incomplete GLB output while keeping the newly edited native revision for correction.
+Add `--intersections` for surface crossings, containment and self-intersection.
+An unfiltered query scans the scene; selected objects are checked against the
+rest of it. `--intersection-spec` supplies named motion samples and bounded
+contact acknowledgements. See [intersection inspection](production-topology.md#inspect-intersections-and-motion)
+for geometry coverage and delivery status.
 
 ## Supported native scenes and output
 
@@ -143,7 +201,11 @@ Each `run` captures its starting asset, script and supplied render/review option
 
 Native `run` submissions accept portable scenes with visible meshes and classic `CURVE` objects, explicitly marked construction meshes, editable `LATTICE` control cages and packed still-image textures. Link cages to the scene and keep them enabled and visible in the active view layer; a cage may have `hide_render` set because it is not a renderable surface. Unmarked hidden mesh/curve geometry, disabled or excluded construction sources, text (`FONT`), `SURFACE`, modern hair `CURVES` and object instances remain unsupported; convert or realize them explicitly before submission. Temporary `inspect` queries can describe other object types without approving them for submission.
 
-Delivery remains mesh-only and refuses unconverted curves. Choose the final curves and convert them through ordinary `bpy` in a recoverable `run --outputs delivery`; earlier native revisions keep their editable controls. Conversion at one frame does not preserve curve shape-key or geometry animation. Intentionally bake or rebuild required motion in a supported mesh representation and verify the exported playback before delivery.
+Delivery is mesh-only and refuses unconverted curves. Use the
+[curve conversion recipe](production-topology.md#keep-curve-controls-until-mesh-delivery)
+in a recoverable `run --outputs delivery`. A current-frame conversion does not
+preserve curve shape keys or geometry animation; bake or rebuild required motion
+in a supported mesh representation.
 
 Delivery also rejects every remaining scene `LATTICE`. For a static result, apply the intended deformation at the selected frame and remove the cage in a recoverable edit before delivery. Keep the editable cage in the earlier native revision. This does not automatically bake cage or shape-key animation; resolve required motion deliberately before removing its controls.
 
@@ -162,13 +224,18 @@ python3 scripts/produce.py verify --root PROJECT
 python3 scripts/produce.py restore --root PROJECT --revision REVISION_ID
 ```
 
-Use `verify` to check the recorded project artifacts, and inspect `status` after recovery. Restore publishes the selected prior bundle as a new revision and retains history and the currently active references. A restored bundle can therefore be `stale`; restore does not silently re-adopt its old references. Add `--expected-revision` and `--expected-sequence` to protect a planned restore from concurrent changes. File hashes show which bytes were saved; they do not judge resemblance, topology quality, or usability in a game engine. If the project reports missing or changed artifacts, resolve that condition before building on them.
+`verify` checks recorded artifacts. Resolve missing or changed files before the
+next edit. `restore` publishes a prior bundle as a new revision, retaining history
+and active references; it can therefore produce a `stale` bundle. Add
+`--expected-revision` and `--expected-sequence` to guard against concurrent
+changes, then inspect `status`. Hashes establish saved bytes only.
 
-Do not hide an unavailable Blender backend by generating a substitute preview and calling the run successful. Explain the concrete execution failure, retain the prior usable revision, and repair the toolchain or script.
+A backend or script failure retains the prior revision. Diagnose and repair the
+failed execution; a generated substitute preview is not a production result.
 
 Successful runs retain compact execution metadata. Add `--keep-diagnostics` to a run or delivery only when its raw job and Blender log are needed for debugging. Failed runs retain their log and run-local `blender-tmp/` directory, including native crash files when Blender writes them. Render log markers distinguish entering and returning from rendering and scene switches; a missing completion marker narrows the last operation but does not establish its failure cause. Temporary `inspect` observations do not retain these files.
 
-Keep one working project and measure its storage before making copies:
+Inspect storage and preview redundant payload removal:
 
 ```bash
 python3 scripts/produce.py storage --root PROJECT
@@ -176,7 +243,9 @@ python3 scripts/produce.py compact --root PROJECT
 python3 scripts/produce.py compact --root PROJECT --apply
 ```
 
-`compact` previews redundant payload copies in committed run directories; `--apply` removes only copies that exactly match retained revisions. It preserves checkpoints, source files and failed runs. New successful runs move their payload into revision storage. Do not replace this bounded cleanup with deletion of old assets or history.
+`compact --apply` removes only committed-run payload copies that exactly match
+retained revisions. It preserves checkpoints, source files and failed runs.
+New successful runs move their payload into revision storage.
 
 ## Review and deliver
 
@@ -187,7 +256,13 @@ python3 scripts/produce.py doctor --check-export
 python3 scripts/produce.py deliver --root PROJECT --require-clear-intersections
 ```
 
-`deliver` exports the current native without rerunning an edit script. Use `run --outputs delivery` when a final edit and export belong together. Every delivery records whole-scene intersection evidence; use `--require-clear-intersections` for the final handoff. Without that flag, advisory export remains available and its `review-required` or `incomplete` status must accompany the prototype. Delivery defaults to `hero,side`; explicit `--views` or a review specification controls requested renders. `doctor --check-export` checks exporter capabilities and its guarded skin-weight path, not asset quality or engine readiness.
+`deliver` exports the current native without rerunning its edit script.
+`run --outputs delivery` combines a new edit with export. Every delivery records
+whole-scene intersections; `--require-clear-intersections` withholds unresolved
+or incomplete GLB output. Advisory exports retain `review-required` or
+`incomplete` status. Delivery defaults to `hero,side`; `--views` or a review
+specification selects renders. `doctor --check-export` checks exporter
+capabilities and its guarded skin-weight path.
 
 `--animation-mode actions` is the existing default: export the authored actions
 and NLA organization. For dependent rigid transforms or a synchronized scene
@@ -214,17 +289,6 @@ rotation keys/samples; identical 0° and 360° orientations alone do not preserv
 a turn. Portable clip playback does not supply independent runtime input
 controls, and the ordinary geometry round-trip check does not verify playback.
 
-Hand off one selected native/export pair and the necessary scripts, textures and source resources, with only useful review images. Keep recovery history in the working project rather than creating checkpoint archives for each turn. Report the selected revision, useful changes and remaining findings concisely in chat or one summary; keep large logs and full diagnostic arrays for a concrete debugging need. Preserve existing assets and history.
-
-Review three separate questions:
-
-- **Reference fit:** Do silhouette, proportions, distinctive parts, and appearance match the source-visible design? Mark uncertain or invented details as such.
-- **Asset condition:** Are unintended holes, reversed faces, intersections and floating attachments resolved? Are topology, materials, UVs and required deformations suitable for the intended use? Report the tested surfaces and intentional exceptions.
-- **Target readiness:** Can the actual character wear the garment, or can the assembly perform its declared motion with connected parts? Has the engine/export consumer exercised skinning or animation and the chosen geometry/material budget? An exported GLB alone is not an engine test.
-
-A render or technical check can support only the claim it actually demonstrates. Report a prototype as a prototype. Human visual acceptance, technical verification, and a future automated resemblance evaluator are separate evidence.
-
-For an existing production project, inspect `status` and continue its revisions.
-If the source is specifically a saved RefAs 1.x project, this guide also
-describes selecting an archived asset with `import-v1`; previous approvals do
-not approve the new output.
+For mesh, UV, deformation and target-consumer checks, use
+[delivery validation](production-topology.md#reopen-and-exercise-the-deliverable).
+The production handoff record is defined in `SKILL.md`.
