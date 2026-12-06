@@ -10,14 +10,12 @@ skill entry, discovery metadata and one icon. Two `.npmignore` files also live
 in the source folder but are excluded from the package. The complete npm
 package adds the root README, LICENSE, package metadata and
 [Node launcher](../../bin/refas.mjs). The launcher delegates to Python; the
-copied Python skill can run without Node. The 2.3.2 package contains
-**32 installed skill files / 36 package files**, including `sculpt.py`,
-`mesh_form.py`, `reference_space.py` and the focused form guide. Source-bound copied execution and
-publication status are recorded in [work status](../WORK_STATUS.md).
-The 2.4.0 release candidate includes the functional-joint addition `joint.py`,
-bringing the current source to **33 installed skill files / 37 package files**
-without introducing a project schema. Its publication status is recorded in
-the work status linked above.
+copied Python skill can run without Node. The 2.4.1 source contains
+**35 installed skill files / 39 package files**: the 2.4.0 set plus
+`mesh_intersection.py` and `intersection_spec.py`. These add evaluated assembly
+inspection and shared input validation without migrating saved projects.
+Source-bound copied execution and publication status are recorded in
+[work status](../WORK_STATUS.md).
 
 The repository-only [minimal authoring entry](experiments/minimal-authoring-entry.md)
 preserves the exact 423-word startup input used in the guide/feedback experiment.
@@ -54,9 +52,13 @@ flowchart TD
     Project -- "region validation" --> Comparison["production/image_compare.py"]
     Worker -- "compare only" --> Comparison
     Worker -- "curve instance checks and topology" --> Audit["production/mesh_audit.py"]
+    Project -- "validate and capture states" --> InterSpec["production/intersection_spec.py"]
+    Worker --> InterSpec
+    Worker -- "native intersection observations" --> Intersection["production/mesh_intersection.py"]
     Worker -- "runpy inside Blender" --> Script["Project bpy authoring script"]
     Guides -. "authoring guidance" .-> Script
     Script -- "optional import" --> Audit
+    Script -- "optional import" --> Intersection
     Script -- "cut a removable cover in a receiving cage" --> Seat["production/seated_cover.py"]
     Script -- "explicit camera and image points" --> Space["production/reference_space.py"]
     Space -- "chosen plane or explicit multiview correspondence" --> Controls["Authored world coordinates and residuals"]
@@ -87,6 +89,34 @@ flowchart TD
 
 The independent numeric surface-binding and thickness-field imports are
 described in the table below; they do not call these native construction tools.
+
+Native assembly inspection has a separate geometric responsibility from
+single-object topology. The CLI routes whole-scene or selected-part queries
+through the worker; the worker samples saved and explicitly declared states,
+restores native controls and calls the same installed kernel used by optional
+author scripts. Delivery always records a whole-scene result. Strict delivery
+withholds an unresolved GLB while preserving a recoverable native revision.
+Acknowledged contact remains visible and computation limits remain incomplete;
+neither is converted into a visual or physical certification.
+
+```mermaid
+flowchart TD
+    CLI["inspect or deliver"] --> Project["project.py"]
+    Project --> Spec["intersection_spec.py"]
+    Project --> Worker["blender_worker.py"]
+    Worker --> Spec
+    Worker --> Kernel["mesh_intersection.py"]
+    Kernel --> Finding["Scoped geometric observations"]
+    Finding --> Delivery["Assembly status and strict export decision"]
+    Worker --> Native["Recoverable native revision"]
+```
+
+Removing the kernel breaks intersection queries and delivery observations;
+removing the specification validator breaks host/worker agreement on states,
+budgets and contact regions. Update command arguments, revision capture,
+discovery, guide anchors, package membership and native integration tests
+together. The topology and anchor-gap APIs retain their original narrower
+contracts; old model geometry does not become accepted merely by reopening.
 
 The form operations use the same authoring script and ordinary native data.
 This diagram describes their relationships; authors choose the operations and
@@ -237,6 +267,8 @@ Paths in the first column are relative to `skills/refas/`.
 | [scripts/production/review.py](../../skills/refas/scripts/production/review.py) | Validates fixed camera/light specifications in both the host project code and Blender worker. | Both callers and the review guide must agree. Preserve captured settings through save/restore and test actual views where relevant. |
 | [scripts/production/image_compare.py](../../skills/refas/scripts/production/image_compare.py) | Optional alpha coverage comparison. Project validates regions; the temporary Blender worker decodes captured PNGs. | Removal requires retiring `compare`, both callers, review guidance, package allowlist and comparison tests. It does not own edits or baseline approval. |
 | [scripts/production/mesh_audit.py](../../skills/refas/scripts/production/mesh_audit.py) | Observes evaluated topology and anchor gaps. The worker imports its curve-tessellation discriminator at startup and calls `audit_mesh` for topology queries. Authoring scripts can also import it. | It is not optional as a whole: deleting it also breaks normal worker startup and curve instance checks. Follow worker imports, query output, topology guidance and author scripts. |
+| [scripts/production/mesh_intersection.py](../../skills/refas/scripts/production/mesh_intersection.py) | Evaluated triangle crossings, coplanar overlap, containment and self-intersection. The worker calls it for intersection queries and delivery; author scripts may import it. Records bounded witnesses, acknowledged regions and incomplete coverage. | Follow worker calls, installed callable discovery, topology guidance, budgets, coordinate units, package membership and geometric/native regressions. Removing it requires replacing mandatory delivery observations, not only deleting an optional import. |
+| [scripts/production/intersection_spec.py](../../skills/refas/scripts/production/intersection_spec.py) | Shared host/worker validation for named states, numeric controls, contact regions and budgets. The project captures supplied specifications with revisions. | Keep CLI arguments, worker application/restoration, captured input integrity, continuation semantics, guide examples and validation tests aligned. |
 | [scripts/production/surface_mount.py](../../skills/refas/scripts/production/surface_mount.py) | Select an evaluated surface frame and rigidly place or bind a detail with explicit contact samples. Optional binding retains native Surface Deform on a three-vertex construction carrier and triangle parenting. Recess construction reuses evaluated BVH/frame functions; `mesh_form.py` reuses its mesh/numeric input checks. The worker validates saved mount relationships when present. | Keep discovery, guide, package membership, native mounting and static-delivery tests aligned. Removal breaks recess/form imports, author scripts and continuation of native projects containing checked mounts; saved Blender relationships themselves still evaluate without Python. Static export captures the rigid evaluated transform before excluding the carrier. This does not bind arbitrary flexible layers or bake animation. |
 | [scripts/production/reference_space.py](../../skills/refas/scripts/production/reference_space.py) | Optional authoring import maps image points onto chosen planes, projects world controls back to an image and triangulates an explicitly corresponding physical landmark across native cameras. Author scripts consume ordinary coordinates; the form-guide example passes them to existing `local_edit.edit_region`. The catalogue exposes signatures; no core project/worker import or persistent controller is added. | Preserve top-left pixels, PERSP/ORTHO evaluated framing, per-scene aspect, caller-owned camera/depth interpretation and no scene mutation. Triangulation reports returned-point residuals and rejects angularly degenerate or incompatible observations; section contours are not automatically same-point matches. Removal affects author imports, guide example, discovery and actual Blender projection/triangulation tests, not native mesh editing or the independent local-edit module. |
 | [scripts/production/surface_patch.py](../../skills/refas/scripts/production/surface_patch.py) | Optional construction from straight/Bezier profiles, shared-boundary Coons patches or corresponding sections. `build_sections` handles interpolation and feature-column indexing; `build_lapped_shells` derives a cover underside and receiving land with ordinary station/interface groups. The assembly guide and catalogue also expose `edit_lapped_shells`: read a saved compatible pair and change selected world-space lip, wall and clearance controls in place, retaining other exterior rails. Author scripts import these helpers; the core worker does not call them automatically. | Removal affects author imports, source-derived discovery, construction/edit examples, package membership and numeric/copied-Blender tests. Saved meshes remain directly editable without this helper or a controller. Interface editing requires intact paired-strip topology and station relations; dimensions apply to basis cages at stations. It does not infer arbitrary correspondence, replace source interpretation or certify global clearance or fidelity. |
@@ -322,6 +354,7 @@ or render merely to update this map.
 | Fixed review specification | Project capture/restore and validation tests; actual fixed-view Blender tests above |
 | Animation and consumer execution | [Animation tests](../../tests/test_production_animation.py), [engine playback tests](../../tests/test_production_engine_playback.py) |
 | Mesh observations | [Mesh-audit tests](../../tests/test_production_mesh_audit.py), native and curve query tests above |
+| Native assembly intersections | [Geometry regressions](../../tests/test_production_mesh_intersection.py), [public CLI/state/delivery regressions](../../tests/test_production_intersection_integration.py), catalogue and package installation checks; selected exhaust repair and matched native observations remain outside Git |
 | Rigid mounting and native surface attachment | [Blender mounting tests](../../tests/test_production_surface_mount.py), [copied-skill native/static-delivery tests](../../tests/test_production_surface_mount_delivery.py), actual corrected garment and host-edit observations outside Git |
 | Initial shared-boundary and corresponding-section surfaces | [Profile/interpolation and actual copied native construction tests](../../tests/test_production_surface_patch.py), helper-free native edit/reopen and fresh source-based construction outside Git; exact section guide example independently executed |
 | Saved paired interface edits | [Actual Blender edit tests](../../tests/test_production_interface_edit.py): selected stations, preserved coordinates/attributes, independent nonuniform parents, save/reopen, cyclic strips, invalid inputs and atomic rollback. Source-bound motorcycle junction observations remain outside Git; these do not establish whole-asset fidelity. |

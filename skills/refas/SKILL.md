@@ -33,6 +33,7 @@ python3 scripts/produce.py authoring-capabilities --query "mating parts"
 | Give nested parts independent rotation or sliding motion | `steering`, `wheel spin` or `서스펜션` | [Functional assembly](references/production-assemblies.md#design-the-function-with-the-form) |
 | Revise a saved cover and its receiving edge together | `edit paired interface` | [Saved paired interface](references/production-assemblies.md#edit-a-saved-paired-interface) |
 | Place or retain rigid hardware on a host surface | `attachment` | [Rigid surface mounting](references/production-assemblies.md#mount-rigid-details-on-the-actual-surface) |
+| Find parts crossing each other, enclosed solids or self-intersections | `mesh intersection` or `메시 겹침` | [Native intersection and motion inspection](references/production-topology.md#inspect-intersections-and-motion) |
 
 Use `image landmark` for source-camera coordinates, `bridge` for existing cage boundaries, and `hinge` for both mating construction and motion hierarchy. Search uses all supplied terms; shorten a failed query or omit `--query` to list the installed routes. Helpers serve the chosen geometry edit; they do not interpret the reference for you.
 
@@ -49,6 +50,8 @@ Keep broad planar fields planar and add interior controls where the surface chan
 Build an inset as part of the enclosing form: carry the surrounding shoulder, brow and returning side into the same mouth boundary, then make its walls, receiving seat and visible interior. A separate lens or screen fits that boundary; a thickened plate on an uncut host is not a housing. The [enclosure example](references/production-form.md#compose-an-enclosure-around-an-inset) gives curved fields interior controls while retaining deliberate planes, breaks and receiving seats. Begin a Boolean cutter outside all entering material and extend it through the intended empty depth; later shells, supports and trim need compatible openings. Use shared vertices for continuous folds. Spend edges at bends, silhouette breaks, UV boundaries and deformation; a flat rigid rectangle may remain one quad. Keep chips and shallow markings in the surface texture. Hide repeated fittings and markings temporarily: if the masses lose the design or an opening reads as a stripe, correct the host or paired sections before adding detail.
 
 Build a supported moving junction and test its rough sweep with the primary forms. A shaft needs space through every crossed receiver and adjacent casing; a fastener needs a backing seat; a moving rotor needs a slot in its fixed caliper. Bind explicit moving members only after those surfaces exist. Exercise independent and combined motions at intermediate positions while shaping the surrounding shell. Preserve required rig compatibility, but do not freeze a failed exterior merely because its controls work. Resolve movement space through the shell's shaped interior and mechanism layout together; inspect the neutral exterior again after clearance edits. Try necessary pivot or proportion changes in a separate revision.
+
+Use `inspect --intersections` on changed parts and their scene neighbors while fitting them, then on the whole asset before handoff. Include declared neutral, intermediate, extreme and relevant combined motion states. Resolve actual crossings and enclosed material; retain only explicitly justified contact regions. Recheck preserved parts too: unchanged geometry can preserve an old defect. A hollow part needs actual inner walls and an open passage where its function requires one. Read the intersection guide for scoped results, motion inputs and strict delivery; a clean topology count or aligned control does not replace these checks.
 
 ## Build and continue the native asset
 
@@ -101,9 +104,11 @@ Use temporary `inspect --root PROJECT --object NAME` queries for a bounded scene
 Export for the requested handoff or a specific export investigation:
 
 ```bash
-python3 scripts/produce.py deliver --root PROJECT
+python3 scripts/produce.py deliver --root PROJECT --require-clear-intersections
 ```
 
 `deliver` exports the current native without rerunning its script. Use `run --outputs delivery` when a final edit and export belong together. Use `--animation-mode scene` for a synchronized sample of the authored scene range when dependent transforms need it; the default `actions` retains action/NLA delivery. Read the topology/project guide for conversion and animation limits. Reopen the native, operate its independent controls and inspect the export's intermediate playback and affected connections. Native controls, portable clips and interactive engine behavior are separate handoff capabilities.
+
+Delivery always records whole-scene intersection observations. The strict option withholds GLB when unresolved findings or incomplete coverage remain, while retaining the edited native for correction. Supply an `--intersection-spec` for the intended motion states and justified contacts. A non-strict prototype export must retain its `review-required` or `incomplete` assembly status; successful file creation is not assembly acceptance.
 
 Hand off one selected native/export pair, necessary source resources and useful review images. Keep recovery history in the working project. Report reference fit, asset condition and actual target use separately, with remaining visible defects and untested behavior. A prototype should remain described as a prototype; a relative improvement over a poor candidate does not establish source fidelity.

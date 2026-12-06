@@ -1,6 +1,16 @@
 # RefAs work status
 
-## Current resumption point — reference-form release 2.4.0
+## Current resumption point — native assembly inspection 2.4.1
+
+[#528](https://github.com/ictseoyoungmin/refas/issues/528) owns the assembly / `reusable-runtime` correction from published 2.4.0, main `8fbd4ccd9a24212b5db6c264e15ec4d8e3ba3d7f`. The user explicitly authorized resolving the observed exhaust intersections and missing general inspection through release 2.4.1. [#529](https://github.com/ictseoyoungmin/refas/issues/529) tracks the exact-main publication and public-package verification in [milestone 2.4.1](https://github.com/ictseoyoungmin/refas/milestone/15).
+
+The installed native path gains evaluated surface crossing, coplanar overlap, self-intersection and closed-volume containment observations. Selected objects are checked against all scene neighbors; delivery records the whole asset and the saved state plus captured named poses. Exact object pairs, geometric regions and reasons bound intentional contact acknowledgements. Incomplete calculation, unsupported volume interpretation and untested motion remain explicit. Strict delivery withholds GLB while preserving an editable native correction revision. The short entry and existing topology, assembly and project guides lead to this path; two installed modules bring the distribution to 35 skill files / 39 package files.
+
+The working motorcycle repair uses the retained 2.4.0 native with SHA-256 `bb7eba0ef902b1a787f337b3a462ca05277d7a20f47ad10b8024ebf069954381`. Its exhaust outlet, barrel/fairing and support/swingarm defects are reproduced before editing. Repair and motion observations, matched renders, rejected candidates and full-scene findings remain outside Git. A local clear result does not clear the whole model or certify continuous motion, engineering strength or original-reference resemblance. Whole-reference #456, intermittent rendering #448 and timing/cost #436 retain their existing criteria and milestone.
+
+Implementation, native regressions and independent review are in progress on `fix/native-assembly-intersections`. Final exact-source verification and selected native identities will be recorded in the implementing PR before merge; publication follows the existing exact-main manual workflow. No model, render, raw observation array or recovery payload enters Git.
+
+## Published reference-form release 2.4.0
 
 [#526](https://github.com/ictseoyoungmin/refas/issues/526) owns the installed authoring-guidance and production-release boundary, scope `repository`, from main `65a8a00ba6e651204c7e4c330058d125801c0513`. The user authorized original-reference improvements through the next release. The version is 2.4.0 because the accumulated source since published 2.3.2 adds optional authoring APIs and scene-animation delivery; the new form-guide correction does not require another runtime helper.
 

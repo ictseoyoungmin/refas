@@ -4,6 +4,24 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+## 2.4.1 — 2026-12-06
+
+Release record [#529](https://github.com/ictseoyoungmin/refas/issues/529), assembly correction [#528](https://github.com/ictseoyoungmin/refas/issues/528). Existing native projects remain readable without migration.
+
+### Native assembly intersections
+
+- Add evaluated native surface inspection for actual part crossings, coplanar overlap, closed-surface containment and self-intersection. Broad-phase bounds select candidates; geometric predicates determine findings. Record complete counts and bounded witnesses, distinguish material cavities and receiving-face contact, and expose computational or volume-interpretation limits instead of reporting an unqualified clear result.
+- Expose `inspect --intersections` for a whole scene or selected parts against their scene neighbors. Add named control/frame states through `--intersection-spec`, always retain the saved state, and restore controls after observation. State coverage is explicitly sampled, never continuous-motion certification.
+- Require concrete object pairs, finding kinds, finite world-space regions and reasons for intentional-contact acknowledgement. The complete intersection primitive or contained component must fit the declared region; raw findings remain visible. No parent- or name-based blanket exclusions are provided.
+- Record whole-scene intersection observations on every delivery. Add `--require-clear-intersections` to withhold unresolved or incomplete GLB output while retaining a recoverable native edit. Compatible non-strict prototype export returns an explicit assembly status; file creation and geometry acceptance remain separate.
+
+### Authoring and distribution
+
+- Connect `mesh intersection`, `collision`, `메시 겹침` and `관통 검사` to the installed checker and executable CLI examples. The skill's handoff example uses strict delivery and covers preserved parts, real hollow walls and declared motion states.
+- Keep single-object topology and unsigned anchor-gap observations distinct from assembly intersection inspection. Maintain the component map for both new modules, their worker/project consumers, guide routes and package entries.
+- Align package, Python, README and plugin identities at **2.4.1**, with **35 installed skill files / 39 package files**. Preserve the exact-main manual publisher and versioned TGZ/SHA-256 distribution.
+- Retain whole-reference fidelity [#456](https://github.com/ictseoyoungmin/refas/issues/456), intermittent rendering [#448](https://github.com/ictseoyoungmin/refas/issues/448) and prospective timing/cost [#436](https://github.com/ictseoyoungmin/refas/issues/436). Intersection observations do not establish source likeness, support strength or continuous dynamic clearance.
+
 ## 2.4.0 — 2026-12-06
 
 Release record [#526](https://github.com/ictseoyoungmin/refas/issues/526). Existing native projects, revision history and default action export remain compatible. The minor version includes the optional authoring APIs accumulated since 2.3.2; publication and downloaded-package verification are recorded separately.

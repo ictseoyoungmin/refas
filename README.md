@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.4.0.** The package, Python entry and plugin metadata share
+**Package version: 2.4.1.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -15,7 +15,7 @@ published versions and their verified installation archives. Follow the
 
 For a raised shell, shape its outline, broad faces, angular breaks and curved regions from the reference. Keep its exterior independent of the receiving body while coordinating adjoining faces and supports through their shared spatial interface. A flush hatch can share a cut in its housing, and an overlap can be built from one mating lip. The [assembly guide](skills/refas/references/production-assemblies.md) demonstrates distinct planar and curved sections. The [form guide](skills/refas/references/production-form.md#place-reference-landmarks-in-a-chosen-plane) maps image landmarks into explicitly chosen camera/plane coordinates without inferring depth, and constructs neighboring face directions from one 3D crease.
 
-The [2.4.0 release record](https://github.com/ictseoyoungmin/refas/issues/526) tracks the authoring correction, source-bound visual evidence, publication and downloaded-package installation. This version packages 33 installed skill files and 37 files overall. The [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) preserves its verified archive and rejected source-form evidence. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
+The [2.4.1 release record](https://github.com/ictseoyoungmin/refas/issues/529) tracks native assembly intersection inspection, motion samples, delivery evidence, publication and downloaded-package installation. This version packages 35 installed skill files and 39 files overall. The [2.4.0 release record](https://github.com/ictseoyoungmin/refas/issues/526) preserves its reference-form correction and visual limits; the [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) preserves its verified archive and rejected source-form evidence. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
 
 ## Build, inspect, improve
 
@@ -93,18 +93,18 @@ unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
 Use the versioned GitHub Release archive
-[refas-2.4.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.0/refas-2.4.0.tgz)
-and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.0/refas-2.4.0.tgz.sha256).
+[refas-2.4.1.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.1/refas-2.4.1.tgz)
+and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.1/refas-2.4.1.tgz.sha256).
 Verify the archive before installing it:
 
 ```bash
-sha256sum --check refas-2.4.0.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.4.0.tgz
+sha256sum --check refas-2.4.1.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.4.1.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
 
-These are GitHub Release assets, not an assertion that version 2.4.0 is present
+These are GitHub Release assets, not an assertion that version 2.4.1 is present
 in the npm registry. The archive contains the production launcher and skill;
 user models, renders, recovery archives and the retained 1.x runtime are excluded.
 
@@ -125,7 +125,7 @@ To build the same installation format from a source checkout:
 
 ```bash
 npm pack
-npm install --prefix /absolute/new/refas-install ./refas-2.4.0.tgz
+npm install --prefix /absolute/new/refas-install ./refas-2.4.1.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
@@ -263,6 +263,22 @@ is created. See the [surface attachment guide](skills/refas/references/productio
 for evaluated-coordinate handling and the remaining seam/clearance checks.
 
 ## References, observations and recovery
+
+Inspect actual part intersections separately from individual mesh topology:
+
+```bash
+python3 skills/refas/scripts/produce.py inspect --root PROJECT --intersections
+python3 skills/refas/scripts/produce.py deliver --root PROJECT --require-clear-intersections
+```
+
+Selected-object intersection queries include scene neighbors; delivery always
+records whole-scene assembly observations. Supply `--intersection-spec` for
+named motion states and narrowly bounded intentional contacts. Strict delivery
+withholds unresolved or incomplete GLB output while retaining an editable native
+revision. Ordinary prototype export retains explicit assembly status rather
+than implying that successful file creation establishes fit. See the
+[native intersection guide](skills/refas/references/production-topology.md#inspect-intersections-and-motion)
+for scope, budget and sampled-motion limits.
 
 Adopt the complete desired reference set explicitly:
 

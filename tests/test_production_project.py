@@ -1,5 +1,6 @@
 """Production storage/transaction tests; fake worker output is not visual proof."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -30,7 +31,19 @@ def fake_worker(command, cwd, log_file, timeout):
         glb += len(payload).to_bytes(4, "little") + b"JSON" + payload
         (out / "asset.glb").write_bytes(glb)
         outputs["glb"] = "asset.glb"
-    project.atomic_json(out / "scene.json", {"fixture": True})
+    specification = job.get("intersectionSpec", project.default_intersection_spec())
+    specification_sha = hashlib.sha256(json.dumps(specification, sort_keys=True,
+        separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    intersection = {"schema": "refas.production.intersections/v1", "fixture": True,
+        "specification": specification, "specificationSha256": specification_sha,
+        "nativeSha256": project.digest(out / "scene.blend"), "scope": "whole-asset-scene",
+        "status": "clear", "complete": True, "surfaceComplete": True,
+        "stateRestored": True, "continuousMotionVerified": False, "deliveryAssemblyStatus": "clear-at-samples",
+        "motionCoverage": "sampled-states" if specification["states"] else "not-requested", "volumeClearance": "clear",
+        "samples": [{"name": "saved-state", "frame": 1, "subframe": 0.0, "requestedProperties": [], "fixture": True}
+            ] + [{"name": state["name"], "frame": state.get("frame", 1), "subframe": 0.0,
+                  "requestedProperties": state["properties"], "fixture": True} for state in specification["states"]]}
+    project.atomic_json(out / "scene.json", {"fixture": True, "frame": 1, "timing": {"subframe": 0.0}, "intersections": intersection})
     observations = []
     for view in job["views"]:
         (out / (view + ".png")).write_bytes(b"\x89PNG\r\n\x1a\n" + view.encode())
@@ -38,7 +51,7 @@ def fake_worker(command, cwd, log_file, timeout):
     project.atomic_json(out / "result.json", {
         "schema": "refas.production.result/v2", "ok": True, "blenderVersion": "test-double",
         "outputProfile": profile, "outputs": outputs,
-        "observations": observations, "verification": {"fixture": True,
+        "observations": observations, "verification": {"fixture": True, "intersections": intersection,
             "native": {"status": "passed", "fingerprintMatches": True},
             "glb": {"status": "passed" if profile == "delivery" else "not-requested"},
             "protectedObjects": {"status": "passed" if job.get("protectedObjects") else "not-requested",
@@ -86,8 +99,9 @@ class ProductionProjectTests(unittest.TestCase):
         def worker(command, cwd, log_file, timeout):
             elapsed = fake_worker(command, cwd, log_file, timeout)
             out = Path(project.read_json(command[-1])["outputDir"])
+            scene = project.read_json(out / "scene.json")
             project.atomic_json(out / "scene.json", {
-                "fixture": True, "payload": "x" * project.MAX_MANIFEST_BYTES})
+                **scene, "fixture": True, "payload": "x" * project.MAX_MANIFEST_BYTES})
             return elapsed
         first = project.run_edit(self.root, self.script, "large scene report", executor=worker)
         scene = Path(first["outputs"]["scene"])
