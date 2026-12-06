@@ -6,6 +6,12 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES = (
+    ("reference-review", "Compare original images with saved native geometry using fixed cameras, grids, matched zooms and measured feedback.",
+     "reference review original compare feedback silhouette contour grid ratio landmark zoom crop camera 원본 비교 피드백 윤곽 실루엣 격자 비율 치수 확대 카메라",
+     "Production CLI", "production-review.md", (),
+     "Read-only geometric observations with optional Pillow. A completed review is not a source-likeness, assembly or function certification. Single-view proportions do not establish hidden depth or physical dimensions.",
+     "compare-the-original-with-saved-native-geometry",
+     "A saved production native, captured original images and a v3 fixed camera specification. Optional source landmarks, masks, regions and protected relationships; use run --feedback for the next native correction."),
     ("uv-finish", "Paint coating wear, trim markings and surface finish on the host UV image.",
      "wear chipped paint texture roughness scratches surface-only UV 도장 마모 긁힘 칠 벗겨짐 텍스처",
      "Blender Python", "production-form.md", ("surface_finish.paint_uv_polygons",),

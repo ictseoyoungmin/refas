@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 from production import VERSION
 from production.project import (ProductionError, initialize, replace_references, run_edit, status,
                                 verify_project, restore, deliver, inspect_native, export_preflight,
-                                storage_stats, compact, compare_views)
+                                storage_stats, compact, compare_views, review_reference)
 
 
 def parser():
@@ -20,6 +20,7 @@ def parser():
     doctor = commands.add_parser("doctor", help="Inspect the actual Blender executable")
     doctor.add_argument("--blender", default="blender")
     doctor.add_argument("--check-export", action="store_true", help="Probe exporter options and skin-weight preservation before authoring")
+    doctor.add_argument("--check-review", action="store_true", help="Probe optional Pillow image normalization and review-board support")
     capabilities = commands.add_parser("authoring-capabilities", help="Find installed authoring APIs and native recipes without starting Blender")
     lookup = capabilities.add_mutually_exclusive_group()
     lookup.add_argument("--query", help="Short modeling task or API search terms")
@@ -44,9 +45,10 @@ def parser():
     run_source.add_argument("--input-glb", help="Use a self-contained GLB as the complete starting scene for editing")
     run.add_argument("--blender", default="blender")
     run.add_argument("--views", help="Comma-separated views; native defaults to hero, delivery to hero,side, or all supplied review views; empty skips previews")
-    run.add_argument("--review-spec", help="Capture fixed orthographic cameras and lighting from a review JSON file")
-    run.add_argument("--size", type=int, default=384)
-    run.add_argument("--samples", type=int, default=8)
+    run.add_argument("--review-spec", help="Capture fixed v2 diagnostic or v3 reference cameras and lighting")
+    run.add_argument("--feedback", help="Capture a current reference-review report as the basis of this native edit")
+    run.add_argument("--size", type=int)
+    run.add_argument("--samples", type=int)
     run.add_argument("--timeout", type=float, default=180)
     run.add_argument("--expected-revision", help="Reject stale edits; use none for a new project")
     run.add_argument("--expected-sequence", type=int, help="Also reject a changed reference set or project sequence")
@@ -61,8 +63,8 @@ def parser():
     delivery.add_argument("--blender", default="blender")
     delivery.add_argument("--views", help="Comma-separated views; default hero,side or all supplied review views")
     delivery.add_argument("--review-spec")
-    delivery.add_argument("--size", type=int, default=384)
-    delivery.add_argument("--samples", type=int, default=8)
+    delivery.add_argument("--size", type=int)
+    delivery.add_argument("--samples", type=int)
     delivery.add_argument("--timeout", type=float, default=180)
     delivery.add_argument("--expected-revision")
     delivery.add_argument("--expected-sequence", type=int)
@@ -91,6 +93,17 @@ def parser():
         compare.add_argument("--" + name, required=True)
     compare.add_argument("--blender", default="blender")
     compare.add_argument("--timeout", type=float, default=180)
+    review = commands.add_parser("review", help="Compare original references with saved native geometry without editing or exporting")
+    review.add_argument("--root", required=True)
+    review.add_argument("--review-spec", required=True)
+    review.add_argument("--candidate", help="Committed revision or head; default pins the starting HEAD")
+    review.add_argument("--baseline", help="Optional committed revision captured under the same comparison basis")
+    review.add_argument("--views", help="Select up to four spec views; default first reference view")
+    review.add_argument("--out", help="Review output directory; default PROJECT/review/current")
+    review.add_argument("--blender", default="blender")
+    review.add_argument("--timeout", type=float, default=180)
+    review.add_argument("--expected-revision")
+    review.add_argument("--expected-sequence", type=int)
     legacy = commands.add_parser("import-v1", help="Import one explicitly selected archived 1.x asset into a new production project")
     for name in ("root", "source-project", "checkpoint", "artifact", "name"):
         legacy.add_argument("--" + name, required=True)
@@ -121,6 +134,10 @@ def main():
     args = parser().parse_args()
     try:
         if args.command == "doctor":
+            review_dependency = None
+            if args.check_review:
+                from production.reference_review import check_review_dependency
+                review_dependency = check_review_dependency()
             executable = shutil.which(args.blender)
             if not executable:
                 raise ProductionError("Blender executable is unavailable: " + args.blender)
@@ -130,6 +147,8 @@ def main():
                       "scope": "executable probe; render device availability is checked during execution"}
             if args.check_export:
                 output["exportCompatibility"] = export_preflight(executable)
+            if review_dependency is not None:
+                output["reviewCompatibility"] = review_dependency
         elif args.command == "authoring-capabilities":
             from production.capabilities import search
             output = search(query=args.query, route_id=args.id)
@@ -146,7 +165,7 @@ def main():
                               protected_objects=args.protect_object, keep_diagnostics=args.keep_diagnostics,
                               input_glb=args.input_glb, animation_mode=args.animation_mode,
                               intersection_spec=args.intersection_spec,
-                              require_clear_intersections=args.require_clear_intersections)
+                              require_clear_intersections=args.require_clear_intersections, feedback=args.feedback)
         elif args.command == "deliver":
             output = deliver(args.root, blender=args.blender,
                              views=[view.strip() for view in args.views.split(",") if view.strip()] if args.views is not None else None,
@@ -164,6 +183,12 @@ def main():
         elif args.command == "compare":
             output = compare_views(args.root, args.baseline, args.candidate, args.view,
                                    args.regions, args.blender, args.timeout)
+        elif args.command == "review":
+            output = review_reference(args.root, candidate=args.candidate, baseline=args.baseline,
+                                      review_spec=args.review_spec, out=args.out, blender=args.blender,
+                                      views=[v.strip() for v in args.views.split(",") if v.strip()] if args.views is not None else None,
+                                      timeout=args.timeout, expected_revision=args.expected_revision,
+                                      expected_sequence=args.expected_sequence)
         elif args.command == "import-v1":
             from production.asset_import import import_v1
             output = import_v1(args.root, args.source_project, args.checkpoint, args.artifact, args.name,

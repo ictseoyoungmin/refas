@@ -66,6 +66,8 @@ jobs:
           node-version: '22'
       - name: Production package boundary and installed CLI
         run: node --test tests/production-distribution.test.mjs
+      - name: Optional original-image review dependency
+        run: python -m pip install -r skills/refas/requirements-review.txt
       - name: Project revisions, failure recovery and copied-skill CLI
         run: python -B -m unittest discover -s tests -p 'test_production*.py'
       - name: Compile production entry, Blender worker and example scripts

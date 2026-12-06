@@ -10,10 +10,7 @@ skill entry, discovery metadata and one icon. Two `.npmignore` files also live
 in the source folder but are excluded from the package. The complete npm
 package adds the root README, LICENSE, package metadata and
 [Node launcher](../../bin/refas.mjs). The launcher delegates to Python; the
-copied Python skill can run without Node. The 2.4.1 source contains
-**35 installed skill files / 39 package files**: the 2.4.0 set plus
-`mesh_intersection.py` and `intersection_spec.py`. These add evaluated assembly
-inspection and shared input validation without migrating saved projects.
+copied Python skill can run without Node. The 2.5.0 source contains **39 installed skill files / 43 package files**: the 2.4.1 set plus three original-reference review modules and the optional host Pillow requirements file. These add fixed source-camera observation and edit feedback without migrating saved projects.
 Source-bound copied execution and publication status are recorded in
 [work status](../WORK_STATUS.md).
 
@@ -24,6 +21,55 @@ are experiment preparation and reproduction; removing it loses that comparison
 input without affecting native runtime calls or package membership.
 
 ## Relationship map
+
+Original-reference review adds this bounded path. `review.py` owns v2/v3
+validation and canonical raster plans; `reference_space.py` applies/snapshots
+native cameras and fingerprints topology for explicit surface bindings.
+
+```mermaid
+flowchart TD
+    CLI["review / run --feedback"] --> Project["project.py"]
+    Project --> Host["reference_review.py"]
+    Host --> Spec["review.py"]
+    Project --> Worker["blender_worker.py"]
+    Worker --> Space["reference_space.py"]
+    Worker --> Host
+    Host --> Measure["reference_measure.py"]
+    Host --> Board["review_board.py + optional Pillow"]
+    Host --> Current["Current report and board"]
+    Current --> Feedback["Captured edit provenance"]
+    Feedback --> Project
+```
+
+`reference_review.py` resolves original source identity, normalizes EXIF/ICC,
+captures immutable annotation resources, orchestrates read-only native renders,
+verifies compatible sampling and publishes the current report/board as a pair.
+Its feedback and derived-status paths stay usable without Pillow. Removing it
+breaks the new public command, feedback capture and latest-review summaries;
+update `project.py`, `produce.py`, the review guide, catalogue, package allowlist
+and host/native lifecycle tests together.
+
+`reference_measure.py` contains independent stdlib numeric observations:
+tri-state occupancy, weighted exact raster distance transforms, explicit point
+and line measurements, separate scanline intervals and through-gap intrusion.
+The host and board consume it; tests compare it with brute-force geometry.
+Removing or changing it affects measurement schemas, uncertainty semantics,
+contour overlays and independent oracle tests, without changing native meshes.
+
+`review_board.py` renders the shared source-coordinate whole and ROI panels,
+grids, original/candidate contours, landmark/ruler overlays and limitations.
+Only the host invokes it. `requirements-review.txt` describes the host-only
+Pillow dependency; the doctor probes supported codecs, EXIF and ICC. Neither
+becomes a Blender dependency. Removal affects review output and installed
+dependency guidance; older native production and v2 comparison remain separate.
+
+The worker's new read-only operation renders fixed v3 camera films, opaque
+geometry and optional object-ID masks, resolves explicit native point bindings
+and rerenders requested borders without saving or exporting. Removing that
+operation invalidates v3 captures, both standalone and retained in a native
+revision. Keep source and raster transforms, actual camera metadata, sample
+identity and reusable-capture criteria aligned with the host. Source PRs retain
+small synthetic tests; real models, boards and recovery history stay external.
 
 Solid arrows mean an import, command or process invocation. Dotted arrows mean
 discovery or guidance read by the host agent. `production/` abbreviates

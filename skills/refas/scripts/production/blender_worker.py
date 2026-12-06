@@ -22,6 +22,7 @@ from pathlib import Path
 import runpy
 import struct
 import sys
+import time
 import traceback
 
 sys.dont_write_bytecode = True
@@ -938,6 +939,8 @@ def export_scene(out, animation_mode="actions"):
 def render_views(out, views, config, source, specification=None):
     if not views:
         return []
+    if specification and specification["schema"] == "refas.production.review/v3":
+        return render_reference_views(out, views, specification, source.get("fingerprint"))
     print("REFAS_RENDER diagnostic setup start", flush=True)
     original = bpy.context.scene
     review = bpy.data.scenes.new("__RefAsDiagnosticScene")
@@ -1031,6 +1034,300 @@ def render_views(out, views, config, source, specification=None):
                                     "target": vector(target), "orthoScale": number(data.ortho_scale),
                                     "matrixWorld": [vector(row) for row in camera.matrix_world]}})
     return observed
+
+
+def _reference_landmarks(scene, layer, camera, view, plan):
+    """Resolve authored native correspondences, never a source-pixel ray hit."""
+    from reference_space import project_to_image, mesh_topology_sha256
+    layer.update()
+    graph = layer.depsgraph
+    result = {}
+    # These modifiers preserve vertex correspondence; check actual topology too.
+    deform = {"ARMATURE", "LATTICE", "CURVE", "CAST", "DISPLACE", "SIMPLE_DEFORM",
+              "SMOOTH", "CORRECTIVE_SMOOTH", "LAPLACIANSMOOTH", "WARP", "WAVE", "SHRINKWRAP"}
+    frame = plan["framePixels"]
+    size = view["frame"]["imageSize"]
+    for landmark in view.get("landmarks", []):
+        row = {"type": landmark["type"], "status": "unavailable", "pixel": None,
+               "visibility": "unknown"}
+        result[landmark["id"]] = row
+        binding = landmark.get("native")
+        if not binding:
+            row["reason"] = "native-binding-not-specified"
+            continue
+        obj = scene.objects.get(binding["object"])
+        if obj is None or obj.hide_render:
+            row["reason"] = "native-object-missing-or-hidden"
+            continue
+        evaluated = obj.evaluated_get(graph)
+        try:
+            if binding["kind"] == "object-point":
+                point = evaluated.matrix_world @ Vector(binding["localPoint"])
+            else:
+                if obj.type != "MESH":
+                    raise ValueError("vertex-group-requires-mesh")
+                group = obj.vertex_groups.get(binding["group"])
+                if group is None:
+                    raise ValueError("rebind-required:missing-vertex-group")
+                indices = [v.index for v in obj.data.vertices
+                           if any(g.group == group.index and g.weight > 0 for g in v.groups)]
+                if len(indices) != 1:
+                    raise ValueError("rebind-required:vertex-group-must-identify-one-vertex")
+                basis_hash = mesh_topology_sha256(obj.data)
+                if binding.get("basisTopologySha256", basis_hash) != basis_hash:
+                    raise ValueError("rebind-required:basis-topology-changed")
+                if landmark["type"] == "control":
+                    point = evaluated.matrix_world @ obj.data.vertices[indices[0]].co
+                else:
+                    if any(m.show_render and m.type not in deform for m in obj.modifiers):
+                        raise ValueError("rebind-required:unsupported-surface-correspondence")
+                    mesh = evaluated.to_mesh()
+                    try:
+                        if mesh_topology_sha256(mesh) != basis_hash:
+                            raise ValueError("rebind-required:evaluated-topology-changed")
+                        point = evaluated.matrix_world @ mesh.vertices[indices[0]].co
+                    finally:
+                        evaluated.to_mesh_clear()
+            pixel = project_to_image(camera, point, image_size=size, scene=scene)
+            pixel = [frame[0] + pixel[0] * (frame[2] - frame[0]) / size[0],
+                     frame[1] + pixel[1] * (frame[3] - frame[1]) / size[1]]
+            row.update(status="resolved", pixel=vector(pixel), worldPoint=vector(point),
+                       visibility="not-applicable")
+            if landmark["type"] == "surface":
+                # Cast from the same film ray through the bound point. The point
+                # came from the binding above; a ray hit never creates its identity.
+                local = camera.matrix_world.inverted() @ point
+                depth = -local.z
+                if not camera.data.clip_start <= depth <= camera.data.clip_end:
+                    row.update(visibility="unknown", reason="outside-camera-clipping-range")
+                    continue
+                if not getattr(obj, "visible_camera", True):
+                    row.update(visibility="unknown", reason="native-object-camera-hidden")
+                    continue
+                direction = camera.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+                if camera.data.type == "PERSP":
+                    direction = (point - camera.location).normalized()
+                    # Clip distances describe planes perpendicular to camera Z,
+                    # not equal distances along off-axis perspective rays.
+                    origin = camera.location + direction * ((point-camera.location).length *
+                                                             camera.data.clip_start / depth)
+                else:
+                    origin = point - direction * (depth - camera.data.clip_start)
+                distance = (point - origin).length
+                tolerance = max(1e-5, distance * 1e-5)
+                # The viewport ray query includes construction cutters and
+                # camera-hidden geometry that the actual opaque render omits.
+                # Advance through those hits, with a bounded explicit unknown
+                # result if a pathological helper mesh exhausts the query.
+                remaining = distance + tolerance
+                for _ in range(256):
+                    hit, location, _, _, hit_object, _ = scene.ray_cast(
+                        graph, origin, direction, distance=remaining)
+                    if not hit:
+                        row.update(visibility="unknown", reason="surface-visibility-unresolved")
+                        break
+                    hit_original = hit_object.original
+                    if hit_original.hide_render or not getattr(hit_original, "visible_camera", True):
+                        advance = (location-origin).length + tolerance * .25
+                        origin += direction * advance
+                        remaining -= advance
+                        if remaining <= 0:
+                            row.update(visibility="unknown", reason="surface-visibility-unresolved")
+                            break
+                        continue
+                    visible = (hit_original == obj.original and (location-point).length <= tolerance)
+                    row["visibility"] = "visible" if visible else "occluded"
+                    break
+                else:
+                    row.update(visibility="unknown", reason="visibility-query-budget-exceeded")
+                if not (frame[0] <= pixel[0] <= frame[2] and frame[1] <= pixel[1] <= frame[3]):
+                    row["visibility"] = "unknown"
+                    row["reason"] = "outside-source-frame"
+        except (ValueError, RuntimeError) as exc:
+            row.update(status="unavailable", pixel=None, reason=str(exc))
+    return result
+
+
+def _reference_material(name, *, object_color=False):
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+    output = nodes.new("ShaderNodeOutputMaterial")
+    if object_color:
+        shader = nodes.new("ShaderNodeEmission")
+        info = nodes.new("ShaderNodeObjectInfo")
+        links.new(info.outputs["Color"], shader.inputs["Color"])
+    else:
+        shader = nodes.new("ShaderNodeBsdfPrincipled")
+        shader.inputs["Base Color"].default_value = (0.18, 0.18, 0.18, 1)
+        shader.inputs["Roughness"].default_value = 0.75
+    links.new(shader.outputs[0], output.inputs["Surface"])
+    return material
+
+
+def render_reference_views(out, views, specification, scene_fingerprint=None):
+    """Capture fixed full films and true cropped rerenders without saving native."""
+    from review import capture_plan
+    from reference_space import setup_review_camera
+    pipeline = hashlib.sha256()
+    for name in ("blender_worker.py", "review.py", "reference_space.py"):
+        pipeline.update(Path(__file__).with_name(name).read_bytes())
+    pipeline_version = pipeline.hexdigest()
+    original = bpy.context.scene
+    original_frame = (original.frame_current, original.frame_subframe)
+    members, _ = enabled_layer_members()
+    render_members = set()
+
+    def visible_collection(collection, hidden=False):
+        hidden = hidden or collection.hide_render
+        if not hidden:
+            render_members.update(collection.objects)
+        for child in collection.children:
+            visible_collection(child, hidden)
+
+    visible_collection(original.collection)
+    scene = bpy.data.scenes.new("__RefAsReferenceReview")
+    render_flags = {}
+    for obj in original.objects:
+        if obj.type in ASSET_TYPES and obj in members:
+            scene.collection.objects.link(obj)
+            # Linking flattened members must preserve render-hidden collection
+            # membership. These in-memory flags are restored after observation.
+            render_flags[obj] = obj.hide_render
+            obj.hide_render = obj.hide_render or obj not in render_members
+    layer = scene.view_layers[0]
+    scene.render.fps, scene.render.fps_base = original.render.fps, original.render.fps_base
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = specification["render"]["samples"]
+    scene.cycles.seed = specification["render"]["seed"]
+    scene.cycles.use_denoising = False
+    scene.cycles.use_adaptive_sampling = False
+    scene.render.threads_mode, scene.render.threads = "FIXED", 2
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "AgX"
+    scene.world = bpy.data.worlds.new("__RefAsReferenceWorld")
+    scene.world.use_nodes = True
+    background = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
+    background.inputs["Color"].default_value = (*specification["background"], 1)
+    background.inputs["Strength"].default_value = 0.45
+    center, radius = Vector(specification["lighting"]["center"]), specification["lighting"]["radius"]
+    for name, direction, energy, color, scale in [
+            ("Key", (-1.4, -1.8, 2.4), 650, (1, 0.94, 0.86), 2.0),
+            ("Fill", (1.8, -0.6, 0.8), 300, (0.72, 0.82, 1), 1.8),
+            ("Rim", (0.6, 1.5, 2), 900, (0.75, 0.86, 1), 1.3)]:
+        data = bpy.data.lights.new("__RefAsReview" + name, "AREA")
+        data.energy, data.color, data.shape, data.size = energy * radius * radius, color, "DISK", radius * scale
+        light = bpy.data.objects.new(data.name, data)
+        scene.collection.objects.link(light)
+        light.location = center + Vector(direction) * radius
+        light.rotation_euler = (center - light.location).to_track_quat("-Z", "Y").to_euler()
+    camera = bpy.data.objects.new("__RefAsReferenceCamera", bpy.data.cameras.new("__RefAsReferenceCamera"))
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    clay = _reference_material("__RefAsOpaqueClay")
+    id_material = _reference_material("__RefAsSubjectID", object_color=True)
+    colors = {obj: tuple(obj.color) for obj in scene.objects if obj.type in GEOMETRY_TYPES}
+    captures = []
+    try:
+        for view in specification["views"]:
+            if view["name"] not in views:
+                continue
+            started = time.monotonic()
+            pose = view.get("pose", {"frame": original_frame[0], "subframe": original_frame[1]})
+            scene.frame_set(pose["frame"], subframe=pose["subframe"])
+            plan = capture_plan(view, specification["render"])
+            # Canonical full-film projection is independent of integer render
+            # downsampling. Border is set only after all point observations.
+            canonical = dict(plan, fullImageSize=view["frame"]["imageSize"],
+                             imageSize=view["frame"]["imageSize"], pixelAspect=[1.0, 1.0], border=None)
+            setup_review_camera(camera, view, canonical, scene)
+            layer.update()
+            landmarks = _reference_landmarks(scene, layer, camera, view, plan)
+            canonical_matrix = camera.calc_matrix_camera(layer.depsgraph,
+                x=view["frame"]["imageSize"][0], y=view["frame"]["imageSize"][1], scale_x=1, scale_y=1)
+            subjects = {obj.name for obj in colors if not obj.hide_render and getattr(obj, "visible_camera", True)}
+            selection = view.get("subject")
+            if selection:
+                if "objects" in selection:
+                    subjects = set(selection["objects"])
+                else:
+                    collection = bpy.data.collections.get(selection["collection"])
+                    if collection is None:
+                        raise ValueError("review subject collection is missing: " + selection["collection"])
+                    subjects = {obj.name for obj in collection.all_objects if obj.type in GEOMETRY_TYPES}
+                missing = subjects - {obj.name for obj in colors if not obj.hide_render and getattr(obj, "visible_camera", True)}
+                if missing:
+                    raise ValueError("review subject missing or hidden: " + ", ".join(sorted(missing)))
+                if not subjects:
+                    raise ValueError("review subject resolves to no visible geometry")
+            def capture(plan, stem):
+                # The preceding ID pass must not leak its label colors into
+                # authored Object Info Color shaders or a later detail image.
+                for obj, color in colors.items():
+                    obj.color = color
+                setup_review_camera(camera, view, plan, scene)
+                layer.update()
+                projection = camera.calc_matrix_camera(layer.depsgraph,
+                    x=scene.render.resolution_x, y=scene.render.resolution_y,
+                    scale_x=scene.render.pixel_aspect_x, scale_y=scene.render.pixel_aspect_y)
+                if max(abs(projection[i][j] - canonical_matrix[i][j])
+                       for i in range(4) for j in range(4)) > 2e-5:
+                    raise ValueError("review raster changes the canonical camera projection")
+                layer.material_override = clay if specification["render"]["materialMode"] == "clay" else None
+                scene.view_settings.view_transform = "AgX"
+                path = out / (stem + ".png")
+                scene.render.filepath = str(path)
+                with bpy.context.temp_override(scene=scene, view_layer=layer):
+                    bpy.ops.render.render(write_still=True, scene=scene.name)
+                row = {"path": path.name, "sha256": file_hash(path), "imageSize": plan["imageSize"],
+                       "sourceRectPixels": plan["sourcePixels"],
+                       "camera": {**view["camera"], "matrixWorld": [vector(r) for r in camera.matrix_world],
+                                  "projectionMatrix": [vector(r) for r in projection]},
+                       "renderer": {"engine": "CYCLES", "device": "CPU", "samples": scene.cycles.samples,
+                                    "pipelineVersion": pipeline_version,
+                                    "seed": scene.cycles.seed, "size": plan["imageSize"],
+                                    "fullImageSize": plan["fullImageSize"], "pixelAspect": plan["pixelAspect"],
+                                    "border": plan["border"], "transparent": True, "viewTransform": "AgX",
+                                    "materialMode": specification["render"]["materialMode"],
+                                    "geometryMask": "opaque-clay-alpha"},
+                       "pose": {"frame": scene.frame_current, "subframe": scene.frame_subframe}}
+                if selection or specification["render"]["materialMode"] != "clay":
+                    for obj in colors:
+                        obj.color = (1, 1, 1, 1) if obj.name in subjects else (0, 0, 0, 1)
+                    layer.material_override = id_material
+                    scene.view_settings.view_transform = "Raw"
+                    mask = out / (stem + "-mask.png")
+                    scene.render.filepath = str(mask)
+                    with bpy.context.temp_override(scene=scene, view_layer=layer):
+                        bpy.ops.render.render(write_still=True, scene=scene.name)
+                    row.update(maskPath=mask.name, maskSha256=file_hash(mask))
+                    row["renderer"]["geometryMask"] = "opaque-object-id"
+                return row
+
+            whole = capture(plan, "view-" + view["name"])
+            whole.update(view=view["name"], sourceSceneFingerprint=scene_fingerprint,
+                         registration=view.get("source", {}).get("cameraBasis", "diagnostic"),
+                         framing="fixed-reference-spec", landmarks=landmarks,
+                         subjectObjects=sorted(subjects), details=[])
+            for region in view.get("regions", []):
+                if region.get("detail", {}).get("mode") == "rerender":
+                    detail_plan = capture_plan(view, specification["render"], region=region)
+                    detail = capture(detail_plan, "view-" + view["name"] + "-" + region["id"])
+                    detail["region"] = region["id"]
+                    whole["details"].append(detail)
+            whole["elapsedSeconds"] = round(time.monotonic() - started, 6)
+            captures.append(whole)
+    finally:
+        for obj, color in colors.items():
+            obj.color = color
+        for obj, hidden in render_flags.items():
+            obj.hide_render = hidden
+        original.frame_set(original_frame[0], subframe=original_frame[1])
+    return captures
 
 
 def exact_objects(names, field):
@@ -1333,8 +1630,8 @@ def export_preflight():
 
 
 def validate_job(job):
-    if job.get("operation") not in {"edit", "inspect", "query", "preflight", "compare"}:
-        raise ValueError("operation must be edit, inspect, query, preflight or compare")
+    if job.get("operation") not in {"edit", "inspect", "query", "preflight", "compare", "review"}:
+        raise ValueError("operation must be edit, inspect, query, preflight, compare or review")
     if job.get("outputProfile", "delivery") not in {"native", "delivery"}:
         raise ValueError("outputProfile must be native or delivery")
     if job.get("animationMode", "actions") not in ("actions", "scene"):
@@ -1375,9 +1672,13 @@ def validate_job(job):
     specification = None
     if job.get("reviewSpec"):
         path = Path(job["reviewSpec"])
-        if not path.is_absolute() or not path.is_file() or path.stat().st_size > 65536:
-            raise ValueError("reviewSpec must be an existing absolute JSON file under 64 KiB")
+        if not path.is_absolute() or not path.is_file() or path.stat().st_size > 262144:
+            raise ValueError("reviewSpec must be an existing absolute JSON file under 256 KiB")
         specification = validate_review(json.loads(path.read_text(encoding="utf-8")))
+    if job["operation"] == "review" and (job.get("script") or job.get("baseGlb") or
+            not specification or specification["schema"] != "refas.production.review/v3" or
+            not job.get("baseBlend")):
+        raise ValueError("review requires a native input and v3 specification, without an edit script")
     supported = {view["name"] for view in specification["views"]} if specification else set(VIEWS)
     if not isinstance(views, list) or len(views) != len(set(views)) or any(view not in supported for view in views):
         raise ValueError("views must be unique names from: " + ", ".join(sorted(supported)))
@@ -1427,7 +1728,7 @@ def execute(job):
         result["verification"]["exportCompatibility"] = preflight
         write_json(out / "result.json", result)
         return result
-    source_sha = file_hash(job["baseBlend"]) if job["operation"] == "query" else None
+    source_sha = file_hash(job["baseBlend"]) if job["operation"] in {"query", "review"} else None
     if job.get("baseBlend"):
         bpy.ops.wm.open_mainfile(filepath=job["baseBlend"], load_ui=False, use_scripts=False)
         if job.get("legacyImport"):
@@ -1441,6 +1742,20 @@ def execute(job):
         if job.get("baseGlb"):
             if "FINISHED" not in bpy.ops.import_scene.gltf(filepath=job["baseGlb"], disable_bone_shape=True):
                 raise RuntimeError("GLB import did not finish")
+    if job["operation"] == "review":
+        require_supported_objects()
+        require_matching_modifier_evaluation()
+        observed = render_reference_views(out, views, specification)
+        if file_hash(job["baseBlend"]) != source_sha:
+            raise ValueError("native input changed during review")
+        capture = {"nativeSha256": source_sha, "blenderVersion": bpy.app.version_string,
+                   "observations": observed}
+        write_json(out / "capture.json", capture)
+        result.update(ok=True, outputs={"capture": "capture.json"}, observations=observed, warnings=[])
+        result["verification"]["native"] = {"status": "passed", "scope": "read-only reference observation",
+                                              "sourceSha256": source_sha, "inputUnchanged": True}
+        write_json(out / "result.json", result)
+        return result
     if job["operation"] == "query":
         query = query_native(job, source_sha)
         write_json(out / "query.json", query)

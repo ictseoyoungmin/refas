@@ -289,3 +289,172 @@ def triangulate_landmark(observations, *, max_reprojection_error,
     return {'point': point, 'reprojection_errors': errors, 'max_reprojection_error': maximum,
             'ray_distances': distances, 'ray_angle_degrees': angle,
             'quantization_error': math.dist(point, solved)}
+
+
+def mesh_topology_sha256(mesh):
+    """Hash ordered mesh connectivity, excluding all vertex coordinates.
+
+    This is a binding fingerprint, not a geometry or identity certificate.
+    Callers must separately check the named group's unique vertex and permit
+    only evaluation paths whose vertex correspondence is known.  Reordering,
+    adding or deleting connectivity changes the fingerprint.  No ``bpy``
+    import is needed, which also allows independent small test meshes.
+    """
+    import hashlib
+    import json
+    count = len(mesh.vertices)
+    if count < 0:
+        raise ValueError('invalid mesh vertex count')
+    def indices(elements, minimum, maximum=None):
+        result = []
+        for element in elements:
+            row = list(element.vertices)
+            if (len(row) < minimum or (maximum is not None and len(row) > maximum)
+                    or any(type(index) is not int or not 0 <= index < count for index in row)):
+                raise ValueError('mesh connectivity contains invalid vertex indices')
+            result.append(row)
+        return result
+    payload = {'vertexCount': count, 'edges': indices(mesh.edges, 2, 2),
+               'polygons': indices(mesh.polygons, 3)}
+    digest = hashlib.sha256()
+    encoder = json.JSONEncoder(sort_keys=True, separators=(',', ':'), allow_nan=False)
+    for chunk in encoder.iterencode(payload):
+        digest.update(chunk.encode('utf-8'))
+    return digest.hexdigest()
+
+
+def setup_review_camera(camera, view, plan, scene):
+    """Configure a caller-created diagnostic camera from a validated v3 view.
+
+    ``plan`` is produced by ``production.review.capture_plan``.  Its
+    ``fullImageSize`` always owns the full raster; ``border`` only selects
+    output pixels and does not fit or move the camera.  To evaluate points in
+    the canonical full frame, pass its image size, pixelAspect=[1,1] and
+    border=None.  This function changes only the explicitly supplied review
+    scene and camera; never call it on a user's authored camera for inspection.
+
+    V3 orthographic scale is the vertical world span.  Sensor-fit VERTICAL
+    preserves that meaning for rectangular frames.  Authored perspective
+    roll, sensor fit and shift are retained.
+    """
+    import bpy
+    from mathutils import Quaternion, Vector
+    if not isinstance(scene, bpy.types.Scene):
+        raise ValueError('review scene must be a Blender Scene')
+    if (not isinstance(camera, bpy.types.Object) or camera.type != 'CAMERA'
+            or scene.objects.get(camera.name) != camera):
+        raise ValueError('review camera must be linked to the supplied scene')
+    if camera.parent is not None or camera.constraints or camera.animation_data is not None:
+        raise ValueError('review camera must be an unparented diagnostic object without animation or constraints')
+    specification = view['camera']
+    projection = specification.get('projection')
+    if projection not in {'perspective', 'orthographic'}:
+        raise ValueError('review camera supports only perspective or orthographic projection')
+    dimensions = _image_size(plan['fullImageSize'])
+    if any(not 4 <= value <= 65536 for value in dimensions):
+        raise ValueError('review raster dimensions exceed Blender resolution limits')
+    aspect = _coordinates(plan['pixelAspect'], 2, 'pixelAspect')
+    if any(not 1 <= value <= 200 for value in aspect):
+        raise ValueError('pixelAspect must fit Blender values 1..200')
+    position = _vector(specification['position'], 'camera.position')
+    quaternion = _coordinates(specification['rotationQuaternionWXYZ'], 4, 'camera.rotationQuaternionWXYZ')
+    if math.hypot(*quaternion) < 1e-12:
+        raise ValueError('camera rotation quaternion must be nonzero')
+    shift = _coordinates(specification['shift'], 2, 'camera.shift')
+    clip = _coordinates(specification['clip'], 2, 'camera.clip')
+    # Inspect RNA hard bounds before mutating the diagnostic scene: Blender
+    # otherwise silently clamps some optical values to its supported interval.
+    optical = {'shift_x': shift[0], 'shift_y': shift[1], 'clip_start': clip[0], 'clip_end': clip[1]}
+    if projection == 'perspective':
+        optical.update(lens=specification['lensMm'], sensor_width=specification['sensorWidthMm'],
+                       sensor_height=specification['sensorHeightMm'])
+        fit = specification['sensorFit']
+        if fit not in {'HORIZONTAL', 'VERTICAL'}:
+            raise ValueError('review perspective sensorFit must be explicit')
+    else:
+        optical['ortho_scale'] = specification['orthoScale']
+        fit = 'VERTICAL'
+    for key, value in optical.items():
+        prop = camera.data.bl_rna.properties[key]
+        if (isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value)
+                or not prop.hard_min <= value <= prop.hard_max):
+            raise ValueError('camera.' + key + ' exceeds the current Blender supported range')
+    if not 0 < clip[0] < clip[1]:
+        raise ValueError('camera clipping range is invalid')
+    border = plan.get('border')
+    if border is not None:
+        border = _coordinates(border, 4, 'render border')
+        if not 0 <= border[0] < border[2] <= 1 or not 0 <= border[1] < border[3] <= 1:
+            raise ValueError('review render border is invalid')
+    camera.location = position
+    camera.rotation_mode = 'QUATERNION'
+    camera.rotation_quaternion = Quaternion(quaternion).normalized()
+    camera.scale = Vector((1, 1, 1))
+    camera.data.type = 'PERSP' if projection == 'perspective' else 'ORTHO'
+    camera.data.sensor_fit = fit
+    for key, value in optical.items():
+        setattr(camera.data, key, value)
+    scene.camera = camera
+    render = scene.render
+    render.resolution_x, render.resolution_y = dimensions
+    render.resolution_percentage = 100
+    render.pixel_aspect_x, render.pixel_aspect_y = aspect
+    render.use_multiview = False
+    render.use_border = border is not None
+    render.use_crop_to_border = border is not None
+    if border is not None:
+        render.border_min_x, render.border_min_y, render.border_max_x, render.border_max_y = border
+    scene.view_layers[0].update()
+    # The caller uses the actual projection and world transform as capture
+    # metadata, checking raster/canonical equivalence before any rendering.
+    graph = scene.view_layers[0].depsgraph
+    evaluated = camera.evaluated_get(graph)
+    matrix = evaluated.calc_matrix_camera(graph, x=dimensions[0], y=dimensions[1],
+                                         scale_x=render.pixel_aspect_x, scale_y=render.pixel_aspect_y)
+    return {'matrixWorld': [list(row) for row in evaluated.matrix_world],
+            'projectionMatrix': [list(row) for row in matrix],
+            'imageSize': list(dimensions),
+            'pixelAspect': [render.pixel_aspect_x, render.pixel_aspect_y],
+            'border': [render.border_min_x, render.border_min_y, render.border_max_x, render.border_max_y]
+                      if border is not None else None}
+
+
+def snapshot_review_camera(camera, *, image_size, scene=None):
+    """Read an authored camera into a v3 camera snapshot without changing it.
+
+    Supply a square-pixel canonical full frame.  A camera interpreted from a
+    source remains an authored estimate; this operation does not calibrate it.
+    Automatic sensor fit is resolved for this frame.  An orthographic camera
+    is converted to vertical-span/vertical-fit semantics with its shift
+    adjusted so the projected image remains the same.
+    """
+    import bpy
+    scene = bpy.context.scene if scene is None else scene
+    kind, size, world, _, _ = _camera(camera, image_size, scene)
+    if not math.isclose(scene.render.pixel_aspect_x, scene.render.pixel_aspect_y, rel_tol=1e-7):
+        raise ValueError('snapshot a square-pixel canonical frame, not a reduced sampling raster')
+    rotation = world.to_quaternion().normalized()
+    if (world.to_3x3().determinant() <= 0 or
+            max(abs(world[i][j] - rotation.to_matrix()[i][j]) for i in range(3) for j in range(3)) > 1e-5):
+        raise ValueError('a sheared or reflected camera cannot be represented by a v3 rigid camera snapshot')
+    graph = (bpy.context.view_layer if scene == bpy.context.scene else scene.view_layers[0]).depsgraph
+    data = camera.evaluated_get(graph).data
+    fit = data.sensor_fit
+    automatic_fit = fit == 'AUTO'
+    if fit == 'AUTO':
+        fit = 'HORIZONTAL' if size[0] >= size[1] else 'VERTICAL'
+    result = {'projection': 'perspective' if kind == 'PERSP' else 'orthographic',
+              'position': list(world.translation), 'rotationQuaternionWXYZ': list(rotation),
+              'shift': [data.shift_x, data.shift_y], 'clip': [data.clip_start, data.clip_end]}
+    if kind == 'PERSP':
+        # Blender's AUTO uses sensor_width for its physical sensor size even
+        # when the raster resolves the fit direction to VERTICAL.  Making the
+        # fit explicit must carry that effective size into sensor_height.
+        result.update(lensMm=data.lens, sensorWidthMm=data.sensor_width,
+                      sensorHeightMm=data.sensor_width if automatic_fit and fit == 'VERTICAL' else data.sensor_height,
+                      sensorFit=fit)
+    else:
+        factor = size[0] / size[1] if fit == 'HORIZONTAL' else 1.0
+        result['orthoScale'] = data.ortho_scale / factor
+        result['shift'] = [value * factor for value in result['shift']]
+    return result

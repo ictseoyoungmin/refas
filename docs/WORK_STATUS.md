@@ -1,6 +1,18 @@
 # RefAs work status
 
-## Current resumption point — native assembly inspection 2.4.1
+## Current resumption point — original reference review 2.5.0
+
+[#531](https://github.com/ictseoyoungmin/refas/issues/531) owns visual-observation / `reusable-runtime` from 2.4.1 main `6c2891ee5b8539c1b2007ad267a352b884c05d67`. The user authorized implementing the reviewed original-comparison design and evolving the installed skill. The source identities advance to 2.5.0; Release and registry publication remain separate.
+
+The new read-only `review` command connects fixed perspective/orthographic source cameras, canonical image coordinates, whole/target/protected regions, grids, enlarged crops and true cropped rerenders. Opaque native geometry, explicit landmarks, distances/ratios/angles, separate spans and annotated gaps provide bounded observations. Unknown source pixels, occlusion, unresolved bindings and projection uncertainty remain visible. `run --feedback` retains observation/source/native provenance for a recoverable native correction. Existing v2 observations and `compare` keep their prior contracts. Pillow is an optional host dependency, outside ordinary Blender editing and the stdlib project path.
+
+The [component map](development/refas-2-skill-map.md) records the host orchestrator, board compositor, pure numerical helper, camera/schema extensions and their callers/removal impact. The installed package contains 39 skill files / 43 total files; private source images, user models, renders, measurements and recovery projects stay outside Git.
+
+An actual original-image comparison uses the retained motorcycle and a fixed side camera estimated from axle datums. Its bounded cage edit reduces the upper tank/head envelope without moving the comparison camera. Whole projected occupancy IoU changes from 0.76670 to 0.79694; head-region IoU changes from 0.67042 to 0.75229 and source-to-native p95 contour displacement from 18.34 to 10.26 source pixels. The protected rear-wheel occupancy is identical before/after. These values concern one authored projection and do not approve general source fidelity, hidden depth, assembly or professional asset readiness. The original whole/detail board is inspected directly; further oblique, native-control, independent-code and fresh-use checks are recorded in the implementing PR before acceptance.
+
+Recovery remains in one external native project: baseline `b12e595b077e450ea698d0eca791c945`, feedback-driven candidate `95663e1447e2413db288befa037d6a68`. The report remains an observation, not an acceptance authority. Stronger source evidence, changed camera/capture/binding inputs, a protected-region regression or a feedback identity failure reopens this capability. General source fidelity #456, rendering stability #448 and prospective timing/cost #436 retain their criteria.
+
+## Published native assembly inspection 2.4.1
 
 [#528](https://github.com/ictseoyoungmin/refas/issues/528) owns the assembly / `reusable-runtime` correction from published 2.4.0, main `8fbd4ccd9a24212b5db6c264e15ec4d8e3ba3d7f`. The user explicitly authorized resolving the observed exhaust intersections and missing general inspection through release 2.4.1. [#529](https://github.com/ictseoyoungmin/refas/issues/529) tracks the exact-main publication and public-package verification in [milestone 2.4.1](https://github.com/ictseoyoungmin/refas/milestone/15).
 
