@@ -338,6 +338,65 @@ def _incident_straddles(data, triangle_index, point, plane_point, normal, shift,
     return False if found else None
 
 
+def _separating_support_plane(a, b, ia, ib, point, shift, tolerance, error, budget, checked, statistics):
+    """Prove whole evaluated solids lie on opposite sides of a support plane.
+
+    Two capped tubes can meet at a common rim while their incident faces each
+    straddle the other's *infinite* plane. That is insufficient for penetration.
+    Only an actual separating plane tested against every vertex can clear this
+    ambiguous edge case. No material region or object pair is excluded by name.
+    """
+    if not a["volumeUsable"] or not b["volumeUsable"] or error >= tolerance/2:
+        return None
+    candidates=[]
+    for data,index,offset in ((a,ia,(0,0,0)),(b,ib,shift)):
+        indices=data["triangles"][index][0]
+        adjacent={index}
+        for u,v in zip(indices,indices[1:]+indices[:1]):
+            start,end=_add(data["vertices"][u],offset),_add(data["vertices"][v],offset)
+            edge=_sub(end,start);length=_length(edge)
+            if length>tolerance and _length(_cross(edge,_sub(point,start)))/length <= tolerance*2:
+                adjacent.update(data["edgeTriangles"].get(tuple(sorted((u,v))),()))
+        for face in sorted(adjacent):
+            key=(data["name"],face)
+            normal=data["triangleNormals"][face]
+            if key not in checked and normal is not None:
+                checked.add(key)
+                candidates.append((normal,_add(data["trianglePoints"][face][0],offset)))
+    for normal,origin in candidates:
+        statistics["supportPlaneTests"]+=1
+        intervals=[];projection_error=0.0
+        for data,offset in ((a,(0,0,0)),(b,shift)):
+            low,high=math.inf,-math.inf
+            for vertex in data["vertices"]:
+                budget.tick()
+                delta=_sub(_add(vertex,offset),origin)
+                distance=_dot(delta,normal)
+                projection_error=max(projection_error,math.fsum(abs(delta[k]*normal[k]) for k in range(3))*2**-46)
+                low=min(low,distance);high=max(high,distance)
+                # This solid already occupies both half-spaces: the plane cannot
+                # separate the entire pair, so later vertices cannot rescue it.
+                if low < -tolerance and high > tolerance:
+                    break
+            intervals.append((low,high))
+            if low < -tolerance and high > tolerance:
+                break
+        if len(intervals)!=2:
+            continue
+        band=tolerance-error-projection_error
+        if band<=0:
+            continue
+        (alo,ahi),(blo,bhi)=intervals
+        opposite=((alo>=-band and bhi<=band and ahi>band and blo<-band)
+                  or (blo>=-band and ahi<=band and bhi>band and alo<-band))
+        # Each half-space has a tolerance band. Their combined overlap must
+        # still fit ONE declared tolerance, never two independently added bands.
+        interval_overlap=min(ahi,bhi)-max(alo,blo)
+        if opposite and interval_overlap<=band:
+            return {"normal":normal,"origin":origin,"intervalA":intervals[0],"intervalB":intervals[1]}
+    return None
+
+
 def _prepare(obj, depsgraph, meters_per_unit, tolerance):
     data = _audit._surface(obj, depsgraph, meters_per_unit)
     if data["calculationErrorBoundM"] > tolerance/4:
@@ -504,12 +563,14 @@ def audit_intersections(objects, *, meters_per_unit, depsgraph=None, tolerance_m
             complete=False
             warn({"object":obj.name,"reason":str(error)})
     pairs = {}
+    contact_proofs=[]
     budget = _Budget(max_tests)
     budget_exhausted = False
     stats = {"objects":len(objects),"evaluatedObjects":len(meshes),"triangles":sum(len(d["triangles"]) for d in meshes),
              "candidateObjectPairs":0,"triangleTests":0,"containmentPointTests":0,"contactTrianglePairs":0,
              "findingCount":0,"allowedCount":0,"unallowedCount":0,
-             "interObjectPairs":0,"selfObjects":0,"interTriangleTests":0,"selfTriangleTests":0}
+             "interObjectPairs":0,"selfObjects":0,"interTriangleTests":0,"selfTriangleTests":0,
+             "supportPlaneTests":0,"supportPlaneContactPairs":0}
 
     def record(a,b,kind,witness,primitive):
         if kind == "self-intersection":
@@ -563,6 +624,8 @@ def audit_intersections(objects, *, meters_per_unit, depsgraph=None, tolerance_m
         stats["candidateObjectPairs"]+=1
         stats["selfObjects" if same else "interObjectPairs"]+=1
         intersected_a,intersected_b=set(),set()
+        support_planes_checked=set()
+        support_separated=False
         error=a["calculationErrorBoundM"]+b["calculationErrorBoundM"]+_relative_error(a,b,meters_per_unit)
         epsilon=max(tolerance,error,(_box_size(a["bounds"])+_box_size(b["bounds"])+_length(shift))*1e-14)
         for i,j in _candidate_triangles(a["tree"],b["tree"],shift,tolerance,same):
@@ -585,6 +648,21 @@ def audit_intersections(objects, *, meters_per_unit, depsgraph=None, tolerance_m
             if kind=="contact":
                 stats["contactTrianglePairs"]+=1
                 continue
+            if kind == "crossing" and not same and result["boundaryA"] and result["boundaryB"]:
+                if not support_separated:
+                    proof=_separating_support_plane(a,b,i,j,result["midpoint"],shift,tolerance,error,
+                                                   budget,support_planes_checked,stats)
+                    if proof is not None:
+                        support_separated=True
+                        stats["supportPlaneContactPairs"]+=1
+                        if len(contact_proofs)<max_details:
+                            contact_proofs.append({"objectA":a["name"],"objectB":b["name"],
+                                "planeNormal":list(proof["normal"]),"planePointM":world([proof["origin"]],a)[0],
+                                "signedIntervalAM":list(proof["intervalA"]),"signedIntervalBM":list(proof["intervalB"]),
+                                "scope":"all evaluated vertices on opposite sides within the declared tolerance"})
+                if support_separated:
+                    stats["contactTrianglePairs"]+=1
+                    continue
             if kind == "crossing" and (result["boundaryA"] or result["boundaryB"]):
                 states = []
                 if result["boundaryA"]:
@@ -724,6 +802,7 @@ def audit_intersections(objects, *, meters_per_unit, depsgraph=None, tolerance_m
             "pose":"current evaluated pose","surfacePredicates":"positive-length triangle intersection and positive-area coplanar overlap",
             "containment":"oriented closed-surface winding; unavailable for invalid solids"},
             "metersPerUnit":meters_per_unit,"toleranceM":tolerance,"maxTests":max_tests,"statistics":stats,"pairs":rows,
+            "supportPlaneContacts":contact_proofs,"supportPlaneContactsTruncated":stats["supportPlaneContactPairs"]>len(contact_proofs),
             "containmentUnavailable":unavailable,"containmentUnavailableCount":unavailable_count,
             "containmentUnavailableTruncated":unavailable_count>len(unavailable),
             "volumeClearance":"not-established" if unavailable_count or not complete else "findings" if stats["unallowedCount"] else "clear",

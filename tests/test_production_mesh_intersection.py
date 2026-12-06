@@ -133,6 +133,46 @@ large_allow={'objects':['AllowanceA','AllowanceB'],'kinds':['crossing','coplanar
              'boundsM':{'min':[base,-10,-10],'max':[base+32,10,10]},'reason':'positive x half only'}
 r['largeAllowance']=check([allow_a,allow_b],allowed_contacts=[large_allow])
 
+# Closed straight and tapered tubes meet only at the common annular cap. Their
+# incident side/cap planes straddle each other, but the solid interiors do not.
+from math import sin,cos,pi
+from mathutils import Matrix
+
+def tube(name,z0,z1,outer0,outer1,inner0,inner1):
+    n=8
+    vertices=[(radius*cos(2*pi*k/n),radius*sin(2*pi*k/n),z)
+              for z,radius in [(z0,outer0),(z1,outer1),(z0,inner0),(z1,inner1)] for k in range(n)]
+    faces=[]
+    for x in range(n):
+        y=(x+1)%n
+        faces.extend([(x,y,n+y,n+x),(2*n+x,3*n+x,3*n+y,2*n+y),
+                      (x,2*n+x,2*n+y,y),(n+x,n+y,3*n+y,3*n+x)])
+    return make(name,vertices,faces)
+straight=tube('Straight tube',0,1,.6,.6,.4,.4)
+tapered=tube('Tapered tube',1,2,.6,.4,.4,.2)
+r['annularButt']=check([straight,tapered])
+r['annularButtReverseOrder']=check([tapered,straight])
+# Reverse one complete winding, then apply a common oblique rigid transform.
+for polygon in tapered.data.polygons: polygon.flip()
+rotation=Matrix.Rotation(.37,4,'X') @ Matrix.Rotation(-.61,4,'Y')
+straight.matrix_world=rotation;tapered.matrix_world=rotation
+r['annularButtObliqueInverted']=check([straight,tapered])
+# A true intrusion ten times the tolerance must not receive that proof.
+tapered.matrix_world=rotation @ Matrix.Translation((0,0,-1e-5))
+r['annularIntrusion']=check([straight,tapered])
+tapered.matrix_world=rotation @ Matrix.Translation((0,0,1e-5))
+r['annularGap']=check([straight,tapered])
+# Both cap surfaces deviate into the other's side. The individual bands are
+# below one tolerance, but their combined overlap exceeds it.
+warp_a=tube('Warped straight',0,1,.6,.6,.4,.4)
+warp_b=tube('Warped taper',1,2,.6,.4,.4,.2)
+heights=[0,0,9e-7,9e-7,0,0,-9e-7,-9e-7]
+for k,height in enumerate(heights):
+    for index in (8+k,24+k): warp_a.data.vertices[index].co.z+=height
+    for index in (k,16+k): warp_b.data.vertices[index].co.z-=height
+warp_a.data.update();warp_b.data.update()
+r['annularWarpedIntrusion']=check([warp_a,warp_b])
+
 r['errors']={}
 invalid={
  'unit':lambda: mi.audit_intersections([a],meters_per_unit=0),
@@ -300,6 +340,24 @@ class ProductionMeshIntersectionTests(unittest.TestCase):
             self.assertEqual(value['volumeClearance'],'not-established')
         self.assertTrue(self.result['budget']['budgetExhausted'])
         self.assertFalse(self.result['separated']['budgetExhausted'])
+
+    def test_closed_annular_butt_seams_need_a_whole_solid_support_plane_proof(self):
+        for name in ('annularButt','annularButtReverseOrder','annularButtObliqueInverted'):
+            value=self.result[name]
+            self.assertEqual(value['status'],'clear',(name,value))
+            self.assertGreater(value['statistics']['supportPlaneContactPairs'],0)
+            self.assertTrue(value['supportPlaneContacts'])
+        self.assertEqual(self.result['annularGap']['status'],'clear')
+        self.assertEqual(self.result['annularIntrusion']['status'],'findings')
+        self.assertEqual(self.result['annularIntrusion']['statistics']['supportPlaneContactPairs'],0)
+
+    def test_two_support_bands_do_not_double_the_declared_tolerance(self):
+        self.assertNotEqual(self.result['annularWarpedIntrusion']['status'],'clear')
+        for name in ('annularButt','annularButtReverseOrder','annularButtObliqueInverted','annularWarpedIntrusion'):
+            value=self.result[name]
+            for proof in value['supportPlaneContacts']:
+                a,b=proof['signedIntervalAM'],proof['signedIntervalBM']
+                self.assertLessEqual(min(a[1],b[1])-max(a[0],b[0]),value['toleranceM'])
 
     def test_invalid_parameters_and_blanket_waivers_reject(self):
         self.assertTrue(all(self.result['errors'].values()),self.result['errors'])

@@ -1082,6 +1082,19 @@ def bound_intersection_details(observed, state_count):
             truncated = True
             pair["witnessesTruncated"] = True
         pair["witnesses"] = samples
+    proofs = observed.get("supportPlaneContacts", [])
+    retained_proofs = []
+    for proof in proofs:
+        size = len(json.dumps(proof, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+        if remaining_witnesses > 0 and size <= remaining_bytes:
+            retained_proofs.append(proof)
+            remaining_witnesses -= 1
+            remaining_bytes -= size
+    if "supportPlaneContacts" in observed:
+        observed["supportPlaneContacts"] = retained_proofs
+        observed["supportPlaneContactsTruncated"] = (
+            observed.get("supportPlaneContactsTruncated", False) or len(retained_proofs) != len(proofs))
+        truncated = truncated or observed["supportPlaneContactsTruncated"]
     observed["pairs"] = retained
     observed["pairDetailsTotal"] = len(pairs)
     observed["pairDetailsTruncated"] = len(retained) != len(pairs)
