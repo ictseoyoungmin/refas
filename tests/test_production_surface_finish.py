@@ -15,7 +15,7 @@ BLENDER = os.environ.get('BLENDER_EXE') or shutil.which('blender')
 @unittest.skipUnless(os.environ.get('REFAS_BLENDER_TESTS') == '1' and BLENDER, 'opt-in Blender')
 class SurfaceFinishTests(unittest.TestCase):
     def test_guide_reopens_and_exports_its_painted_texture_without_extra_geometry(self):
-        page = (SKILL/'references/production-form.md').read_text().split('## Paint a surface finish on the host', 1)[1]
+        page = (SKILL/'references/production-surfaces.md').read_text().split('## Paint a surface finish on the host', 1)[1]
         recipe = page.split('```python\n', 1)[1].split('\n```', 1)[0]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -97,7 +97,7 @@ class ProductionNativeShellTests(unittest.TestCase):
             root = Path(directory)
             skill = root / 'installed-skill'
             shutil.copytree(SKILL, skill, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-            guide = (skill / 'references/production-assemblies.md').read_text()
+            guide = (skill / 'references/production-surfaces.md').read_text()
             section = guide.split('## Give an authored skin an inward wall\n', 1)[1].split('\n## ', 1)[0]
             create, edit = re.findall(r'```python\n(.*?)\n```', section, re.S)
             before, after = root / 'before.blend', root / 'after.blend'

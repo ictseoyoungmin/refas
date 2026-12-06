@@ -157,7 +157,7 @@ print('Exact enclosure build/reopen/edit: camber, planes, break, seats and mater
                      "Set REFAS_BLENDER_TESTS=1 with Blender for enclosure regression")
 class ProductionEnclosureTests(unittest.TestCase):
     def test_exact_enclosure_blocks_keep_curved_fields_and_actual_receiving_surfaces(self):
-        guide=(ROOT/"skills/refas/references/production-form.md").read_text()
+        guide=(ROOT/"skills/refas/references/production-surfaces.md").read_text()
         section=guide.split("## Compose an enclosure around an inset\n",1)[1].split("\n## ",1)[0]
         blocks=re.findall(r"```python\n(.*?)\n```",section,re.S)
         self.assertEqual(len(blocks),3)

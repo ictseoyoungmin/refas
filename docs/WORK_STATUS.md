@@ -1,12 +1,47 @@
 # RefAs work status
 
-## Current resumption point — original reference review 2.5.0
+## Current resumption point — authoring instruction graph
+
+[#533](https://github.com/ictseoyoungmin/refas/issues/533) owns installed authoring
+instructions and discovery navigation / `repository`, from main
+`ca21c3b019e7124d3cc3a15bc9dabc963d3953ae`. The user requested removal of abstract
+and repeated guidance and a graph organized by professional modeling operations.
+The working branch is `refactor/authoring-workflow`; source remains 2.5.0 unreleased.
+
+The entry owns stage transitions and the control-edit versus reconstruction
+choice. Reference analysis, native surface construction and interface
+fit/kinematics have separate guides; project, review, topology and garment
+guides retain their task-specific contracts. The surface guide relocates
+existing executable examples, bringing the distribution to 40 skill files /
+44 package files. Catalogue paths and copied-guide tests follow the new owner.
+Runtime APIs, commands and saved-project semantics are unchanged.
+
+The entry decreases from 2,463 to 1,178 whitespace-delimited words. Across the
+entry and guides, prose outside fenced code decreases by 11.7%; all 46 original
+Python/JSON example blocks remain byte-identical. Twenty catalogue regressions
+pass. The moved copied-guide suites pass 25 cases without skips: 17 actual
+Blender cases and 8 numerical cases, covering 14 copied Python blocks in eight
+sections, native reopen, saved edits and delivery. Installed links and anchors
+resolve; the distribution remains an independent Python skill and npm package.
+
+Independent source review checked the actual instruction/consumer graph and
+technical contracts. It identified and verified corrections for final strict
+delivery guidance, the exact `clear-at-samples` state, stale maintenance-map
+owners and tests tied to the former command location. The implementing PR owns
+required repository-gate results, exact source/CI identity and integration.
+
+This instruction change has no new model-fidelity result. The rejected
+motorcycle and failed fresh comparisons remain evidence for #456; they are not
+accepted by reorganizing the instructions. No tag, release or registry
+publication is part of this work.
+
+## Merged original reference review 2.5.0
 
 [#531](https://github.com/ictseoyoungmin/refas/issues/531) owns visual-observation / `reusable-runtime` from 2.4.1 main `6c2891ee5b8539c1b2007ad267a352b884c05d67`. The user authorized implementing the reviewed original-comparison design and evolving the installed skill. The source identities advance to 2.5.0; Release and registry publication remain separate.
 
 The new read-only `review` command connects fixed perspective/orthographic source cameras, canonical image coordinates, whole/target/protected regions, grids, enlarged crops and true cropped rerenders. Opaque native geometry, explicit landmarks, distances/ratios/angles, separate spans and annotated gaps provide bounded observations. Unknown source pixels, occlusion, unresolved bindings and projection uncertainty remain visible. `run --feedback` retains observation/source/native provenance for a recoverable native correction. Existing v2 observations and `compare` keep their prior contracts. Pillow is an optional host dependency, outside ordinary Blender editing and the stdlib project path.
 
-The [component map](development/refas-2-skill-map.md) records the host orchestrator, board compositor, pure numerical helper, camera/schema extensions and their callers/removal impact. The installed package contains 39 skill files / 43 total files; private source images, user models, renders, measurements and recovery projects stay outside Git.
+The [component map](development/refas-2-skill-map.md) records the host orchestrator, board compositor, pure numerical helper, camera/schema extensions and their callers/removal impact. That comparison addition contained 39 skill files / 43 total files; private source images, user models, renders, measurements and recovery projects stay outside Git.
 
 An actual original-image comparison uses the retained motorcycle and a fixed side camera estimated from axle datums. Its bounded cage edit reduces the upper tank/head envelope without moving the comparison camera. Whole projected occupancy IoU changes from 0.76670 to 0.79694; head-region IoU changes from 0.67042 to 0.75229 and source-to-native p95 contour displacement from 18.34 to 10.26 source pixels. The protected rear-wheel occupancy is identical before/after. These values concern one authored projection and do not approve general source fidelity, hidden depth, assembly or professional asset readiness. The original whole/detail board and matched oblique output were inspected directly. A native audit finds 26 changed mesh cages and 755 unchanged objects among 781 objects; topology, parent/modifier identities and eight controls across twelve sampled states remain identical. [PR #532](https://github.com/ictseoyoungmin/refas/pull/532) records independent code review, copied-package and fresh-use evidence before acceptance.
 

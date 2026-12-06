@@ -4,6 +4,12 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## 2.5.0 — unreleased
 
+### Authoring instruction graph
+
+- Reorganize the installed workflow around reference breakdown, blockout, primary/secondary form construction, matched comparison, interface fit and finishing ([#533](https://github.com/ictseoyoungmin/refas/issues/533)). Give the entry sole ownership of stage transitions and control-edit versus reconstruction decisions.
+- Separate source/form analysis, native surface recipes and assembly fit/kinematics. Remove repeated workflow prose from operation guides while retaining executable examples, coordinate domains and API limits. Update catalogue destinations and copied-guide tests together.
+- Add one surface-construction guide: **40 installed skill files / 44 package files**. Runtime APIs, saved projects and source version remain unchanged; instruction routing is not evidence of improved model likeness.
+
 ### Original reference comparison and native feedback
 
 Capability [#531](https://github.com/ictseoyoungmin/refas/issues/531) adds an observation path without migrating saved projects or approving source resemblance.
@@ -14,7 +20,7 @@ Capability [#531](https://github.com/ictseoyoungmin/refas/issues/531) adds an ob
 - Use opaque evaluated geometry masks independently of material transparency, with explicit subjects and retained context occlusion. Expose same-basis source/baseline/candidate observations and keep assembly/function judgments separate.
 - Capture review provenance through `run --feedback`; reject changed native/source inputs and retain required annotation resources by digest. Allow identical restored native bytes, record changed comparison bases and derive latest-review freshness without an authoritative approval state.
 - Keep Pillow optional and lazy, with `doctor --check-review`, bounded host processing, exact immutable capture reuse, safe output replacement and v2/compare compatibility. Add original-comparison discovery and a whole → detail → correction → whole/protected-region loop to the skill.
-- Align package, Python and plugin source identities at 2.5.0, with 39 skill files and 43 package files. Release publication remains separate; unresolved general source likeness #456, renderer stability #448 and prospective cost evidence #436 retain their criteria.
+- Align package, Python and plugin source identities at 2.5.0; the original-comparison addition initially contained 39 skill files and 43 package files. Release publication remains separate; unresolved general source likeness #456, renderer stability #448 and prospective cost evidence #436 retain their criteria.
 
 ## 2.4.1 — 2026-12-06
 

@@ -19,6 +19,7 @@ export const PRODUCTION_SKILL_FILES = Object.freeze([
   'references/production-garments.md',
   'references/production-project.md',
   'references/production-review.md',
+  'references/production-surfaces.md',
   'references/production-topology.md',
   'scripts/produce.py',
   'scripts/production/__init__.py',

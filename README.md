@@ -13,75 +13,37 @@ published versions and their verified installation archives. Follow the
 [2.0 evidence ledger](docs/development/refas-2-progress.md) and
 [work status](docs/WORK_STATUS.md) for the demonstrated scope.
 
-For a raised shell, shape its outline, broad faces, angular breaks and curved regions from the reference. Keep its exterior independent of the receiving body while coordinating adjoining faces and supports through their shared spatial interface. A flush hatch can share a cut in its housing, and an overlap can be built from one mating lip. The [assembly guide](skills/refas/references/production-assemblies.md) demonstrates distinct planar and curved sections. The [form guide](skills/refas/references/production-form.md#place-reference-landmarks-in-a-chosen-plane) maps image landmarks into explicitly chosen camera/plane coordinates without inferring depth, and constructs neighboring face directions from one 3D crease.
-
 The [2.4.1 release record](https://github.com/ictseoyoungmin/refas/issues/529) tracks native assembly intersection inspection, motion samples, delivery evidence, publication and downloaded-package installation. That release packages 35 installed skill files and 39 files overall. The [2.4.0 release record](https://github.com/ictseoyoungmin/refas/issues/526) preserves its reference-form correction and visual limits; the [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) preserves its verified archive and rejected source-form evidence. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
 
-The 2.5.0 source adds [original-to-native review and measured feedback](https://github.com/ictseoyoungmin/refas/issues/531): fixed perspective/orthographic cameras, whole and enlarged source regions, grids, geometric observations and recoverable native corrections. It packages 39 installed skill files and 43 files overall. Pillow is optional for host image review. Saved projects and v2 comparisons remain compatible; this development version does not imply that a 2.5.0 Release has been published.
+The 2.5.0 source adds [original-to-native review and measured feedback](https://github.com/ictseoyoungmin/refas/issues/531): fixed perspective/orthographic cameras, whole and enlarged source regions, grids, geometric observations and recoverable native corrections. The reorganized authoring guides bring it to 40 installed skill files and 44 files overall. Pillow is optional for host image review. Saved projects and v2 comparisons remain compatible; this development version does not imply that a 2.5.0 Release has been published.
 
-## Build, inspect, improve
+## Authoring workflow
 
-The agent reads the original reference, establishes the whole silhouette,
-proportions and main volumes, then refines the necessary openings, edges and
-details. Inspect real output from useful angles and return to the main forms
-whenever they need correction. Choose native mesh/cage edits, sculpting, curves,
-modifiers, section surfaces or shared-boundary patches according to the shape
-controls needed. Place the main mass, openings and major plate boundaries in a
-source-relevant view, then define each part's broad faces and changes of direction.
-Curved regions need controls inside their perimeter; planar regions and creases
-retain their own spans. Keep face shape separate from wall thickness,
-mounting clearance and bevel. Change construction when its controls cannot
-express the intended form; no modeling method takes precedence.
+The installed [skill entry](skills/refas/SKILL.md) owns the production sequence
+and the decision to edit existing controls or reconstruct a cage or boundary.
+Its comparison loop returns whole-form and enlarged-region observations to a
+specific modeling operation. The operation guides own the following details:
 
-For a folded housing, shape the rib or recess in the host faces so that the
-surrounding skin shares its rim. A removable cover uses the same mating
-profile and a moving link keeps its own pivot and clearance. A rigid planar
-field can stay one quad wherever its perimeter and surface data allow it.
-The installed catalogue routes these edits and the assembly guide shows the
-native region operation.
+| Task | Guide |
+| --- | --- |
+| Reference landmarks, section profiles and blockout | [Form analysis](skills/refas/references/production-form.md) |
+| Cage, section, patch, sculpt, Boolean and surface finish | [Surface construction](skills/refas/references/production-surfaces.md) |
+| Contact, clearance, receiving supports and kinematics | [Assembly construction](skills/refas/references/production-assemblies.md) |
+| Garment panels, seams, folds and wearing | [Garments](skills/refas/references/production-garments.md) |
+| Matched cameras, whole/detail comparison, grids and feedback | [Review](skills/refas/references/production-review.md) |
+| Mesh repair, retopology, UV and export conditions | [Topology and delivery](skills/refas/references/production-topology.md) |
+| Project inputs, saved-native continuation and recovery | [Project lifecycle](skills/refas/references/production-project.md) |
 
-The [enclosure example](skills/refas/references/production-form.md#compose-an-enclosure-around-an-inset)
-uses interior cage controls for curvature in both directions, alongside
-deliberate planar fields and creases. Its real opening, receiving walls, seat
-and insert share the relevant boundaries through a saved native edit. Exterior
-shape, wall thickness and support geometry remain distinct authoring decisions.
-
-Design basic and source-visible functions with the form. The
-[supported-joint example](skills/refas/references/production-assemblies.md#construct-a-supported-native-joint)
-connects explicitly named receivers and moving members through authored axes.
-`joint.cut_axial_passage` cuts the declared receiving path, and `joint.bind_joint`
-preserves neutral placement while supplying native revolute or slider controls.
-Build the support geometry and exercise relevant combined poses, including
-steering and independent wheel rotation for a motorcycle. Saved controls and
-scene-animation delivery provide different handoff capabilities.
-
-The native form operations provide spatial cage brushes, editable
-mesh difference/union/intersection, and path-based engraving. They complement
-the existing recess, mounting, boundary, projection and local-edit tools.
-Choose operations for a visible construction need; using more helpers is not
-a quality criterion. Their current implementation and verification status is
-recorded in the authoring plan above.
-
-RefAs records the native `.blend`,
-requested observations, executed script and source identities together. Normal
-CLI iterations save native scenes with one hero preview; GLB export and reimport
-are reserved for explicit delivery or an export-specific check. Successful
-execution and file integrity remain separate from visual
-acceptance or target-engine readiness.
-
-For game or cinematic garments and articulated mechanisms, the workflow targets
-actual character wearing and useful motion. Review the source likeness,
-unintended holes/winding/intersections and attachment gaps, then exercise
-skinning or connected mechanisms in the exported consumer. Retopology and
-mesh optimization are part of this production route; a static figure or a
-lower triangle count alone does not establish that intended use. Follow the
-[topology guide](skills/refas/references/production-topology.md) and the
-[expanded acceptance protocol](docs/development/evidence/usable-assets/PROTOCOL.md).
+RefAs records the native `.blend`, requested observations, executed script and
+source identities together. Normal CLI iterations save native scenes with one
+hero preview; GLB export and reimport occur on explicit delivery or an
+export-specific check. Source resemblance and target use still require inspection
+of the actual asset. [Work status](docs/WORK_STATUS.md) retains the failed
+whole-reference results and the scope demonstrated by each operation.
 
 The installed skill contains the production path only. The old JavaScript
-capability runtime, certification graph, schemas, templates, host facade and
-CPU renderers are retained in the repository for explicit compatibility and
-comparative work; they are outside the production package.
+runtime, schemas, templates and CPU renderers remain in the repository for
+explicit compatibility and comparative work, outside the production package.
 
 ## Install
 
@@ -236,7 +198,7 @@ Native controls and cutter/receiver relationships remain editable after saving.
 
 For a lens or screen surrounded by shaped bodywork, use
 `authoring-capabilities --query "integrated enclosure"`. The
-[native enclosure example](skills/refas/references/production-form.md#compose-an-enclosure-around-an-inset)
+[native enclosure example](skills/refas/references/production-surfaces.md#compose-an-enclosure-around-an-inset)
 builds the host around a real opening, with returning walls, a receiving seat
 and a fitted insert. Its outer form, aperture and inset depth have separate
 editable controls. Working motion does not establish the exterior's likeness;
@@ -388,7 +350,7 @@ Use ordinary `bpy` to change the cage; observations and renders use the affected
 host's evaluated surface. Cage points do not count as surface geometry or enlarge
 asset bounds. Keep cages linked to the scene and visible/enabled in the active
 view layer; `hide_render` is allowed for these non-renderable controls. See the
-[lattice authoring guide](skills/refas/references/production-assemblies.md#shape-a-region-with-an-editable-lattice).
+[lattice authoring guide](skills/refas/references/production-surfaces.md#shape-a-region-with-an-editable-lattice).
 
 Delivery remains mesh-only and refuses unconverted curves. Explicitly convert
 the selected final curves through ordinary Blender scripting in a recoverable

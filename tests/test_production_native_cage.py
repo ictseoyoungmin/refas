@@ -241,7 +241,7 @@ class ProductionNativeCageTests(unittest.TestCase):
             root = Path(directory)
             skill, project = root / "installed-refas", root / "project"
             shutil.copytree(SKILL, skill, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-            guide = (skill / "references/production-form.md").read_text()
+            guide = (skill / "references/production-surfaces.md").read_text()
             section = guide.split("## Shape a sparse native cage\n", 1)[1].split("\n## ", 1)[0]
             blocks = re.findall(r"```python\n(.*?)\n```", section, re.S)
             self.assertEqual(len(blocks), 2)
