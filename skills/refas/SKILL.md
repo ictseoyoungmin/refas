@@ -1,6 +1,6 @@
 ---
 name: refas
-description: Build and revise reference-driven 3D assets with Blender, preserve editable source and useful renders, and resume local changes from saved project revisions. Use for modeling from images and improving an existing asset.
+description: Build and revise reference-driven 3D assets with Blender, compare original images and native geometry with matched cameras, grids and detail views, and improve editable form through recoverable revisions. Use for modeling from images and correcting an existing asset.
 ---
 
 # RefAs — Reference Asset Foundry
@@ -34,6 +34,7 @@ python3 scripts/produce.py authoring-capabilities --query "mating parts"
 | Revise a saved cover and its receiving edge together | `edit paired interface` | [Saved paired interface](references/production-assemblies.md#edit-a-saved-paired-interface) |
 | Place or retain rigid hardware on a host surface | `attachment` | [Rigid surface mounting](references/production-assemblies.md#mount-rigid-details-on-the-actual-surface) |
 | Find parts crossing each other, enclosed solids or self-intersections | `mesh intersection` or `메시 겹침` | [Native intersection and motion inspection](references/production-topology.md#inspect-intersections-and-motion) |
+| Compare the original silhouette, proportions, openings and local changes | `reference review` or `원본 비교` | [Original-to-native review](references/production-review.md#compare-the-original-with-saved-native-geometry) |
 
 Use `image landmark` for source-camera coordinates, `bridge` for existing cage boundaries, and `hinge` for both mating construction and motion hierarchy. Search uses all supplied terms; shorten a failed query or omit `--query` to list the installed routes. Helpers serve the chosen geometry edit; they do not interpret the reference for you.
 
@@ -79,14 +80,22 @@ To start from an existing asset, use `--input-blend EXISTING.blend` or `--input-
 ## Revise from visible differences
 
 1. **Construct the whole.** Resolve silhouette, proportions, thickness, negative space, and component relationships. For a character, establish face and body identity before clothing detail or accessories.
-2. **Inspect real output.** Compare a neutral whole view with the original for identity and proportion. Enlarge a defining interior feature under grazing light, then inspect the seam from an oblique angle and in wireframe. Check the resulting depth, curvature, continuity, fit and visual appeal while they can still be changed. For moving parts, also inspect an intermediate pose.
-3. **Make a focused correction.** State the visible problem and the accepted relationships to preserve. If the defect spans an enclosure and its inserts, revise that assembly's primary form together. Change the responsible objects or parameters, then compare the new render with both the source and the prior revision.
+2. **Inspect real output.** Use `review` with a fixed v3 source camera. Open the actual board: inspect the original and neutral whole first, then corresponding detail crops with their surrounding context. Use the grid, landmarks and ratios to locate proportion errors; inspect a defining interior feature under grazing light and its seam from an oblique angle. If the camera itself is wrong, correct that hypothesis and recapture both revisions. Preserve the source frame and camera scale while comparing geometry. Check depth, curvature, continuity and fit while they can still be changed; for moving parts, inspect an intermediate pose.
+3. **Make a focused correction.** Choose the largest one to three visible differences and distinguish camera, form, appearance and uncertain evidence. Name the responsible objects or section controls, the intended correction and accepted relationships to preserve. If the defect spans an enclosure and its inserts, revise that assembly's primary form together. Pass the current report with `run --feedback`, then compare the source, baseline and candidate under the same spec. Recheck the whole, target and protected regions; a local improvement can damage the silhouette elsewhere.
 4. **Keep or restore.** A successful command records an output revision; it does not decide whether the shape is better. Restore the earlier revision if the change damages accepted work or fails to improve the target defect.
 5. **Reconsider an unproductive approach.** If repeated edits do not improve the visible difference, change the controls, camera or construction method. Fix unresolved major shape defects before polish; more reports are not a modeling correction.
 
 ```bash
+python3 scripts/produce.py review --root PROJECT --review-spec REVIEW_V3_JSON
+python3 scripts/produce.py run --root PROJECT --script CORRECTION_SCRIPT \
+  --feedback PROJECT/review/current/review.json \
+  --intent "correct the observed form difference; preserve the accepted junction" --views ''
+python3 scripts/produce.py review --root PROJECT --baseline BEFORE_ID \
+  --review-spec REVIEW_V3_JSON
 python3 scripts/produce.py restore --root PROJECT --revision REVISION_ID
 ```
+
+Read the [review guide](references/production-review.md) for source-camera setup, canonical pixel coordinates and optional annotations. Begin with the whole and a few defining regions; add measurements to answer an actual uncertainty. A grid measures projected proportions, not hidden depth or physical dimensions from one image. Contour proximity does not prove that two features correspond. A completed report is an observation, not acceptance of visual quality. Keep unresolved major differences visible and change the construction when a correction loop stalls.
 
 Use temporary `inspect --root PROJECT --object NAME` queries for a bounded scene question. Add topology details or motion frames only when needed. Use `verify` when checking recorded artifact integrity; hashes and topology counts do not judge resemblance or usability.
 

@@ -2,7 +2,19 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
-## Unreleased
+## 2.5.0 — unreleased
+
+### Original reference comparison and native feedback
+
+Capability [#531](https://github.com/ictseoyoungmin/refas/issues/531) adds an observation path without migrating saved projects or approving source resemblance.
+
+- Add read-only `review` for original images and committed native revisions, with an explicit optional baseline. Keep the native bytes, HEAD and revision sequence unchanged; publish only the current report and board outside immutable revisions.
+- Add strict review/v3 fixed perspective/orthographic camera snapshots, canonical EXIF source coordinates, source-frame crops, overlapping context/target/protected regions, grids and true high-resolution detail rerenders. Preserve camera film aspect through odd raster dimensions and record actual crop transforms.
+- Measure tri-state silhouettes, missing/excess coverage, symmetric contour displacement, explicit native landmarks, projected distances/ratios/angles, separate scanline spans and annotated through-gaps. Preserve unknown boundaries, visibility failures, unsupported surface bindings and resolution uncertainty; no aggregate quality score or automatic likeness PASS.
+- Use opaque evaluated geometry masks independently of material transparency, with explicit subjects and retained context occlusion. Expose same-basis source/baseline/candidate observations and keep assembly/function judgments separate.
+- Capture review provenance through `run --feedback`; reject changed native/source inputs and retain required annotation resources by digest. Allow identical restored native bytes, record changed comparison bases and derive latest-review freshness without an authoritative approval state.
+- Keep Pillow optional and lazy, with `doctor --check-review`, bounded host processing, exact immutable capture reuse, safe output replacement and v2/compare compatibility. Add original-comparison discovery and a whole → detail → correction → whole/protected-region loop to the skill.
+- Align package, Python and plugin source identities at 2.5.0, with 39 skill files and 43 package files. Release publication remains separate; unresolved general source likeness #456, renderer stability #448 and prospective cost evidence #436 retain their criteria.
 
 ## 2.4.1 — 2026-12-06
 

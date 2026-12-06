@@ -287,6 +287,7 @@ def status(root):
 
 def _status(meta, state):
     current = _verify_state(meta, state)
+    from .reference_review import latest_review_status
     revisions = []
     committed_run_ids = set()
     for revision_id in state["revisionDigests"]:
@@ -328,6 +329,7 @@ def _status(meta, state):
             "deliveryBlocked": current.get("deliveryBlocked", False) if current else False,
             "assemblyInspection": current.get("verification", {}).get("intersections", {"status": "not-run"}) if current else {"status": "not-run"},
             "evidenceFreshness": _evidence_freshness(state, current),
+            "latestReview": latest_review_status(meta.parent, state, current),
             "referenceResemblance": "not-evaluated", "gameReadiness": "not-evaluated"}
 
 
@@ -533,10 +535,10 @@ def _validate_worker_result(artifact_dir, output_profile="delivery", protected_o
 
 
 def run_edit(root, script, intent, blender="blender", input_blend=None, views=None,
-             size=384, samples=8, timeout=180, expected_revision=None, executor=None, review_spec=None,
+             size=None, samples=None, timeout=180, expected_revision=None, executor=None, review_spec=None,
              expected_sequence=None, _import_bundle=None, output_profile="delivery", protected_objects=(),
              keep_diagnostics=False, *, input_glb=None, animation_mode="actions",
-             intersection_spec=None, require_clear_intersections=False):
+             intersection_spec=None, require_clear_intersections=False, feedback=None):
     root, meta = _meta(root)
     base = load_project(root)
     _check_expected(base, expected_revision, expected_sequence)
@@ -556,24 +558,32 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
         raise ProductionError("protected objects must be unique, exact nonempty object names")
     if input_blend is not None and input_glb is not None:
         raise ProductionError("input_blend and input_glb are mutually exclusive")
+    if feedback and (input_blend is not None or input_glb is not None or not current):
+        raise ProductionError("feedback requires the reviewed current native; review a replacement input first")
     if _import_bundle is not None and (input_blend is not None or input_glb is not None or base["head"] is not None):
         raise ProductionError("legacy import inputs require a new project without another asset input")
     if not isinstance(intent, str) or not intent.strip():
         raise ProductionError("a concrete edit intent is required")
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 3600:
         raise ProductionError("timeout must be between 1 and 3600 seconds")
-    if type(size) is not int or not 64 <= size <= 2048 or type(samples) is not int or not 1 <= samples <= 256:
-        raise ProductionError("invalid render size or sample count")
     if review_spec:
         review_spec = Path(review_spec).expanduser().resolve()
-        if not review_spec.is_file() or review_spec.stat().st_size > 65536:
-            raise ProductionError("review specification must be a JSON file under 64 KiB")
+        if not review_spec.is_file() or review_spec.stat().st_size > 262144:
+            raise ProductionError("review specification must be a JSON file under 256 KiB")
     review = validate_review(read_json(review_spec)) if review_spec else None
+    reference_review = review is not None and review["schema"] == "refas.production.review/v3"
+    if reference_review and (size is not None or samples is not None):
+        raise ProductionError("v3 render sizing and samples belong in the review specification; omit size and samples")
+    size, samples = 384 if size is None else size, 8 if samples is None else samples
+    if type(size) is not int or not 64 <= size <= 2048 or type(samples) is not int or not 1 <= samples <= 256:
+        raise ProductionError("invalid render size or sample count")
     if review:
         supported_views = {v["name"] for v in review["views"]}
         source_digests = {source["sha256"] for source in base["sources"]}
         if any(v.get("reference", {}).get("sourceSha256") not in source_digests
                for v in review["views"] if "reference" in v):
+            raise ProductionError("review references a source outside this project's captured inputs")
+        if any(v["source"]["sourceSha256"] not in source_digests for v in review["views"] if "source" in v):
             raise ProductionError("review references a source outside this project's captured inputs")
     else:
         supported_views = {"hero", "front", "back", "side", "top"}
@@ -600,6 +610,7 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
            "diagnosticsKept": bool(keep_diagnostics)}
     atomic_json(run_dir / "run.json", run)
     try:
+        review_resources = []
         if intersection is not None:
             intersection_sha = digest(intersection_path)
             shutil.copy2(intersection_path, inputs / "intersections.json")
@@ -615,6 +626,9 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
                 raise ProductionError("review specification changed during capture")
             if validate_review(read_json(inputs / "review.json")) != review:
                 raise ProductionError("review specification changed before capture")
+            if reference_review:
+                from .reference_review import snapshot_review_resources
+                review_resources = snapshot_review_resources(review, source_review, inputs)
         script_sha = digest(script)
         shutil.copy2(script, inputs / "edit.py")
         if digest(inputs / "edit.py") != script_sha or digest(script) != script_sha:
@@ -659,6 +673,13 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
             shutil.copytree(bundle, inputs / "import")
             check_inventory(inputs / "import", captured)
             check_inventory(bundle, captured)
+        feedback_metadata = None
+        if feedback:
+            from .reference_review import capture_feedback
+            feedback_metadata = capture_feedback(root, feedback, inputs, native_path=inputs / "base.blend",
+                                                 current_revision=current, review_spec=review)
+        if review_resources:
+            atomic_json(inputs / "review-resources.json", review_resources)
         frozen_inputs = inventory(inputs)
         job = {"operation": "edit", "baseBlend": str(inputs / "base.blend") if source_blend else None,
                "script": str(inputs / "edit.py"), "inputDir": str(inputs), "outputDir": str(artifact_dir),
@@ -676,6 +697,8 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
             job["legacyImport"] = True
         if review:
             job["reviewSpec"] = str(inputs / "review.json")
+        if review_resources:
+            job["reviewAssets"] = review_resources
         atomic_json(run_dir / "job.json", job)
         worker = Path(__file__).with_name("blender_worker.py")
         command = [executable or blender, "-b", "--factory-startup", "--threads", "2", "--python-exit-code", "1",
@@ -704,6 +727,8 @@ def run_edit(root, script, intent, blender="blender", input_blend=None, views=No
                     "assessment": {"referenceResemblance": "not-evaluated", "gameReadiness": "not-evaluated"}}
         if migration:
             revision.update(kind="import-v1", migration=migration)
+        if feedback_metadata:
+            revision["feedback"] = feedback_metadata
         # Keep interrupted publication discoverable when staged payloads have
         # already moved into a candidate that was never made current.
         run["candidateRevision"] = revision_id
@@ -779,7 +804,7 @@ def restore(root, revision_id, expected_revision=None, expected_sequence=None):
     return status(root)
 
 
-def deliver(root, blender="blender", views=None, size=384, samples=8, timeout=180,
+def deliver(root, blender="blender", views=None, size=None, samples=None, timeout=180,
             expected_revision=None, expected_sequence=None, review_spec=None, executor=None,
             keep_diagnostics=False, animation_mode="actions", intersection_spec=None,
             require_clear_intersections=False):
@@ -902,6 +927,74 @@ def inspect_native(root=None, objects=(), frames=(), topology=False, blender="bl
 
 def export_preflight(blender="blender", timeout=60, executor=None):
     return _temporary_observation({"operation": "preflight"}, "preflight", blender, timeout, executor)
+
+
+def review_reference(root, *, candidate=None, baseline=None, review_spec, views=None, out=None,
+                     blender="blender", timeout=180, expected_revision=None, expected_sequence=None,
+                     executor=None, capture=None):
+    """Observe immutable native revisions against a fixed original-image basis."""
+    from .reference_review import review_reference as host_review, check_review_dependency
+    check_review_dependency()
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 3600:
+        raise ProductionError("timeout must be between 1 and 3600 seconds")
+    if capture is None:
+        executable = shutil.which(blender)
+        if not executable and executor is None:
+            raise ProductionError("Blender executable is unavailable: " + blender)
+
+        def capture(native_path, resolved_spec, view_names, output_dir, role, timeout):
+            output_dir = Path(output_dir)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            # The host may already have copied immutable captures for other
+            # views here. New rendering still needs a fresh worker directory.
+            rendered = output_dir / "captured"
+            folder = output_dir.parent / (role + "-worker")
+            folder.mkdir()
+            job_path, spec_path = folder / (role + "-job.json"), folder / (role + "-spec.json")
+            log = folder / (role + "-blender.log")
+            atomic_json(spec_path, resolved_spec)
+            before = digest(native_path)
+            job = {"operation": "review", "baseBlend": str(native_path), "outputDir": str(rendered),
+                   "reviewSpec": str(spec_path), "views": list(view_names)}
+            atomic_json(job_path, job)
+            command = [executable or blender, "-b", "--factory-startup", "--threads", "2", "--python-exit-code", "1",
+                       "--python", str(Path(__file__).with_name("blender_worker.py")), "--", "--job", str(job_path)]
+            try:
+                elapsed = (executor or _execute)(command, folder, log, timeout)
+                result = read_json(rendered / "result.json")
+                if (result.get("schema") != "refas.production.result/v2" or result.get("ok") is not True or
+                        result.get("operation") != "review" or result.get("outputs") != {"capture": "capture.json"}):
+                    raise ProductionError("worker did not return the requested reference capture")
+                recorded = read_json(rendered / "capture.json")
+                if recorded.get("nativeSha256") != before or digest(native_path) != before:
+                    raise ProductionError("native changed during reference capture")
+                if sorted(row.get("view") for row in recorded.get("observations", [])) != sorted(view_names):
+                    raise ProductionError("worker did not capture exactly the selected reference views")
+                for row in recorded["observations"]:
+                    for item in [row, *row.get("details", [])]:
+                        for key in ("path", "maskPath"):
+                            if key in item:
+                                item[key] = str(relative_file(rendered, item[key]))
+                recorded["timing"] = {"blenderSeconds": elapsed}
+                return recorded
+            except (ProductionError, ValueError, OSError) as exc:
+                tail = ""
+                if log.is_file():
+                    with log.open("rb") as stream:
+                        stream.seek(max(0, log.stat().st_size - 2048))
+                        tail = stream.read().decode("utf-8", errors="replace")
+                raise ProductionError(str(exc) + ("\nBlender diagnostic tail:\n" + tail if tail else "")) from exc
+
+        if executable and executor is None:
+            probe = subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=15, check=True)
+            version = probe.stdout.splitlines()[0].removeprefix("Blender ")
+            pipeline = hashlib.sha256()
+            for name in ("blender_worker.py", "review.py", "reference_space.py"):
+                pipeline.update(Path(__file__).with_name(name).read_bytes())
+            capture.identity = {"blenderVersion": version, "pipelineVersion": pipeline.hexdigest()}
+    return host_review(root, candidate=candidate, baseline=baseline, review_spec=review_spec, views=views,
+                       out=out, blender=blender, timeout=timeout, expected_revision=expected_revision,
+                       expected_sequence=expected_sequence, capture=capture)
 
 
 def _comparison_view(meta, state, revision_id, view):

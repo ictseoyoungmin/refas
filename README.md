@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.4.1.** The package, Python entry and plugin metadata share
+**Package version: 2.5.0.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -15,7 +15,9 @@ published versions and their verified installation archives. Follow the
 
 For a raised shell, shape its outline, broad faces, angular breaks and curved regions from the reference. Keep its exterior independent of the receiving body while coordinating adjoining faces and supports through their shared spatial interface. A flush hatch can share a cut in its housing, and an overlap can be built from one mating lip. The [assembly guide](skills/refas/references/production-assemblies.md) demonstrates distinct planar and curved sections. The [form guide](skills/refas/references/production-form.md#place-reference-landmarks-in-a-chosen-plane) maps image landmarks into explicitly chosen camera/plane coordinates without inferring depth, and constructs neighboring face directions from one 3D crease.
 
-The [2.4.1 release record](https://github.com/ictseoyoungmin/refas/issues/529) tracks native assembly intersection inspection, motion samples, delivery evidence, publication and downloaded-package installation. This version packages 35 installed skill files and 39 files overall. The [2.4.0 release record](https://github.com/ictseoyoungmin/refas/issues/526) preserves its reference-form correction and visual limits; the [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) preserves its verified archive and rejected source-form evidence. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
+The [2.4.1 release record](https://github.com/ictseoyoungmin/refas/issues/529) tracks native assembly intersection inspection, motion samples, delivery evidence, publication and downloaded-package installation. That release packages 35 installed skill files and 39 files overall. The [2.4.0 release record](https://github.com/ictseoyoungmin/refas/issues/526) preserves its reference-form correction and visual limits; the [2.3.2 release record](https://github.com/ictseoyoungmin/refas/issues/502) preserves its verified archive and rejected source-form evidence. General resemblance, native diagnostic rendering and prospective time/cost evidence have separate open records in [work status](docs/WORK_STATUS.md).
+
+The 2.5.0 source adds [original-to-native review and measured feedback](https://github.com/ictseoyoungmin/refas/issues/531): fixed perspective/orthographic cameras, whole and enlarged source regions, grids, geometric observations and recoverable native corrections. It packages 39 installed skill files and 43 files overall. Pillow is optional for host image review. Saved projects and v2 comparisons remain compatible; this development version does not imply that a 2.5.0 Release has been published.
 
 ## Build, inspect, improve
 
@@ -92,6 +94,13 @@ skin-weight preservation path before delivery. A different Blender exporter's
 unsupported structure fails explicitly; a version report alone is not an export
 compatibility or asset-readiness test.
 
+Original-image review adds an optional host dependency. Install
+`skills/refas/requirements-review.txt` with the Python that runs `produce.py`,
+then use `doctor --check-review`. Pillow is not installed into Blender and is
+not required by existing native editing, inspect or v2 comparison commands.
+Read the [review guide](skills/refas/references/production-review.md) for fixed
+source cameras, grids, same-coordinate crops and `run --feedback`.
+
 Use the versioned GitHub Release archive
 [refas-2.4.1.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.1/refas-2.4.1.tgz)
 and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.4.1/refas-2.4.1.tgz.sha256).
@@ -121,11 +130,14 @@ The Claude, Codex and generic-agent plugin manifests all discover the same
 `./skills/` folder. There is no second plugin-specific runtime. Instructions
 for published 1.x versions are in the [legacy guide](docs/legacy-1x.md).
 
-To build the same installation format from a source checkout:
+To build the same installation format from this source checkout, create the
+local archive and its `refas-2.5.0.tgz.sha256` checksum. This does not publish a
+Release:
 
 ```bash
 npm pack
-npm install --prefix /absolute/new/refas-install ./refas-2.4.1.tgz
+sha256sum refas-2.5.0.tgz > refas-2.5.0.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.5.0.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```

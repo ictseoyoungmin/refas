@@ -32,12 +32,15 @@ class CapabilityTests(unittest.TestCase):
                                 ("surface binding", "surface-binding"), ("lattice", "native-lattice"),
                                 ("joint handles", "local-edit"), ("국소", "local-edit"),
                                 ("closed loop", "boundary-bridge"), ("암홀", "boundary-bridge"),
-                                ("compare", "fixed-view-comparison"),
                                 ("attach badge", "surface-mount"), ("decal", "surface-projection"),
                                 ("stand-off", "support-pads"),
                                 ("underlap", "lapped-shells"), ("겹판", "lapped-shells"),
                                 ("wheel arch", "boundary-bridge")):
             self.assertEqual([row["id"] for row in search(query=query)["matches"]], [expected])
+        self.assertEqual({row["id"] for row in search(query="compare")["matches"]},
+                         {"reference-review", "fixed-view-comparison"})
+        for query in ("reference review", "원본 비교", "격자", "확대"):
+            self.assertEqual([row["id"] for row in search(query=query)["matches"]], ["reference-review"])
         for query in ("thickness", "두께"):
             self.assertEqual({row["id"] for row in search(query=query)["matches"]},
                              {"native-shell", "thickness-field", "interface-edit"})

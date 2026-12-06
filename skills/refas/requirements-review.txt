@@ -1,0 +1,2 @@
+# Optional host-only dependency for original-image review; Blender uses its own Python.
+Pillow>=12.0,<14
