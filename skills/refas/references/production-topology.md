@@ -29,7 +29,9 @@ For folds introduced by an inward wall on a clear skin, see
 Check both sides of the affected section. On a twisted quad, inspect the
 two triangles even if the average polygon normal barely changed.
 Trace the inner profile through the bend. A reversal can pinch the
-highlight even when the intersection count reaches zero.
+highlight even when the intersection count reaches zero. Use the wall
+helper with `require_oriented=True` and `max_move=0` to locate a suspect
+edge or triangle across the paired layers before selecting cage controls.
 
 Inspect self-intersections and contact separately. Whole-object signed volume
 can hide an inverted component inside an outward one; interpret negative object

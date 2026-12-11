@@ -4,6 +4,11 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Add opt-in `require_oriented=True` to inward wall repair. Inspect both
+  layers without edits at zero budget, or fit reversed projections even
+  on crossing-free walls. Existing callers keep the local default
+  ([#550](https://github.com/ictseoyoungmin/refas/issues/550)).
+
 - Rank inward wall repairs by evaluated exterior travel, normal turns and
   bend changes. Add optional `max_exterior_move` and peak locations. The
   existing turn limit now includes triangles on both diagonal splits, so a
