@@ -167,6 +167,19 @@ class ProductionSectionSamplesTests(unittest.TestCase):
         self.assertEqual(self.rows((7, -3), **args, mode='PCHIP'),
                          self.rows((7, -3), **args, mode='LINEAR'))
 
+    def test_pchip_extreme_station_units_preserve_shape(self):
+        profiles = [[('LINEAR', ((0, j, z), (1, j, z)))]
+                    for j, z in enumerate((0, 2.5e-16, 2.49e-16))]
+        def samples(parameters):
+            rows, _, _ = MODULE._section_rows(profiles, parameters, (1,), (16, 16), (), 'PCHIP')
+            return [row[0][2] for row in rows]
+        for normal, extreme in (((0, 5, 8), (0, 1e308, 1.6e308)),
+                                ((0, 1, 2), (0, 2e-323, 4e-323))):
+            for a, b in zip(samples(normal), samples(extreme)):
+                self.assertAlmostEqual(a, b, delta=1e-30)
+        with self.assertRaises(ValueError):
+            samples((0, 1e-300, 1e300))
+
     def test_bad_parameter_and_correspondence_inputs_reject(self):
         profile = [('LINEAR', ((0, 0, 0), (1, 0, 0)))]
         other = [('LINEAR', ((0, 1, 0), (1, 1, 0)))]

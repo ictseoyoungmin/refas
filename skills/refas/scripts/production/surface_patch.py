@@ -18,6 +18,7 @@ from collections.abc import Mapping
 import math
 from numbers import Integral, Real
 import struct
+import sys
 
 
 def _point(value):
@@ -307,9 +308,8 @@ def build_surface(name, *, boundaries, patches):
     return _create_mesh(name, vertices, faces, groups, patch_ids)
 
 
-def _pchip_slopes(parameters, profiles):
+def _pchip_slopes(widths, profiles):
     """Shape-preserving Hermite derivatives per sampled column and coordinate."""
-    widths = [b-a for a, b in zip(parameters, parameters[1:])]
     secants = [tuple(_point((y-x)/dt for x, y in zip(p, q)) for p, q in zip(a, b))
                for dt, a, b in zip(widths, profiles, profiles[1:])]
 
@@ -332,10 +332,7 @@ def _pchip_slopes(parameters, profiles):
         return scale / (w*(scale/a) + (1-w)*(scale/b))
 
     def derivative(i, j, rule):
-        total = widths[i] + widths[j]
-        if not math.isfinite(total):
-            raise ValueError('section parameter span exceeds the supported numeric range')
-        t = widths[i]/total
+        t = widths[i]/(widths[i]+widths[j])
         return tuple(_point(rule(a, b, t) for a, b in zip(p, q))
                      for p, q in zip(secants[i], secants[j]))
 
@@ -381,6 +378,7 @@ def _section_rows(sections, parameters, profile_divisions, section_divisions,
 
     if interpolation == 'PCHIP' and len(profiles) == 2:
         interpolation = 'LINEAR'
+    widths = [b-a for a, b in zip(parameters, parameters[1:])]
     slopes = []
     if interpolation == 'CUBIC':
         for i in range(len(profiles)):
@@ -391,12 +389,18 @@ def _section_rows(sections, parameters, profile_divisions, section_divisions,
             slopes.append(tuple(_point(tuple((q-p)/dt for p, q in zip(a, b)))
                                 for a, b in zip(profiles[lo], profiles[hi])))
     elif interpolation == 'PCHIP':
-        slopes = _pchip_slopes(parameters, profiles)
+        # A common change of units cancels in the Hermite tangents. Normalize
+        # before division so extreme station scales don't quantize secants.
+        exponent = math.frexp(max(widths))[1]
+        widths = [math.ldexp(dt, -exponent) for dt in widths]
+        if min(widths) < sys.float_info.min:
+            raise ValueError('section interval ratio exceeds the supported numeric range')
+        slopes = _pchip_slopes(widths, profiles)
 
     rows, authored_rows = [profiles[0]], [0]
     for i, count in enumerate(section_divisions):
         a, b = profiles[i], profiles[i+1]
-        dt = parameters[i+1]-parameters[i]
+        dt = widths[i]
         for j in range(1, int(count)):
             u = j/count
             if interpolation == 'LINEAR':
