@@ -164,6 +164,11 @@ saved frame, after any explicit asset import and before the edit script. The
 check does not exhaust driver or node-group internals, sample other frames, or
 measure appearance.
 
+Keep editable Hook modifiers and Child Of constraints when continuing an
+assembly. The protected object's record includes its inverse matrices, even
+at zero influence. Protect the target separately if its state must stay fixed.
+After a pivot edit, reopen and check the driven part at the working pose.
+
 Use `--expected-revision REVISION_ID --expected-sequence SEQUENCE` to require
 the revision and active reference state observed before the edit.
 

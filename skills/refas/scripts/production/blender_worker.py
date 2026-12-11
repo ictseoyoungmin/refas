@@ -32,7 +32,7 @@ from mesh_audit import _is_curve_tessellation
 from intersection_spec import validate_intersection_spec, default_intersection_spec
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
 SCHEMA = "refas.production.result/v2"
@@ -93,7 +93,7 @@ def values_hash(collection, name, width=1, code="f"):
 
 
 def properties(owner, excluded=()):
-    """Record scalar RNA properties without traversing Blender's object graph."""
+    """Record RNA values and arrays without traversing Blender's object graph."""
     result = {}
     for prop in owner.bl_rna.properties:
         key = prop.identifier
@@ -102,7 +102,10 @@ def properties(owner, excluded=()):
         if prop.type not in {"BOOLEAN", "INT", "FLOAT", "STRING", "ENUM"}:
             continue
         value = getattr(owner, key)
-        if getattr(prop, "is_array", False):
+        if isinstance(value, Matrix):
+            # Hook and Child Of inverse matrices iterate over Vector rows.
+            value = [vector(row) for row in value]
+        elif getattr(prop, "is_array", False):
             value = [number(x) if isinstance(x, float) else x for x in value]
         elif isinstance(value, float):
             value = number(value)
