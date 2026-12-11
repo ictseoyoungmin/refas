@@ -10,7 +10,9 @@ skill entry, discovery metadata and one icon. Two `.npmignore` files also live
 in the source folder but are excluded from the package. The complete npm
 package adds the root README, LICENSE, package metadata and
 [Node launcher](../../bin/refas.mjs). The launcher delegates to Python; the
-copied Python skill can run without Node. The 2.5.0 source contains **40 installed skill files / 44 package files**: the 2.4.1 set plus three original-reference review modules, the optional host Pillow requirements file and the separated surface-construction guide. The added guide changes instruction routing; fixed source-camera observation and edit feedback preserve saved-project compatibility.
+copied Python skill can run without Node. Version 2.6.0 contains **41 installed skill files / 45 package files**.
+The new module since 2.5.0 is `wall_repair.py`. Existing modules host
+the added fitting, attachment, section, pose and gap operations.
 Source-bound copied execution and publication status are recorded in
 [work status](../WORK_STATUS.md).
 

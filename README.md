@@ -4,7 +4,7 @@ RefAs helps agents build and revise editable 3D assets from visual references.
 The production workflow connects ordinary Blender scripts, a native scene,
 GLB export, actual renders and recoverable revisions.
 
-**Package version: 2.5.0.** The package, Python entry and plugin metadata share
+**Package version: 2.6.0.** The package, Python entry and plugin metadata share
 this version. Publication is a separate verified action: a source checkout or
 locally packed archive does not establish that a release is available. The
 [GitHub Releases](https://github.com/ictseoyoungmin/refas/releases) page identifies
@@ -13,9 +13,18 @@ published versions and their verified installation archives. Follow the
 [2.0 evidence ledger](docs/development/refas-2-progress.md) and
 [work status](docs/WORK_STATUS.md) for the demonstrated scope.
 
-The [2.5.0 release record](https://github.com/ictseoyoungmin/refas/issues/536) tracks original-reference comparison, authoring-guide reorganization, still WebP support, actual vehicle evaluation, publication and downloaded-package installation. The [2.4.1 record](https://github.com/ictseoyoungmin/refas/issues/529) preserves native assembly inspection and its publication receipt. General resemblance, native diagnostic rendering and prospective time/cost evidence retain separate open records in [work status](docs/WORK_STATUS.md).
+[Version 2.6.0](https://github.com/ictseoyoungmin/refas/issues/552) adds native
+surface fitting, shape-preserving section interpolation, coupled attachment edits
+and inward-wall repair. Use the [assembly guide](skills/refas/references/production-assemblies.md#construct-a-supported-native-joint)
+to measure radial gaps inside each receiver and axial endplay against each
+stop. Check the other side and intermediate motion poses. These measurements
+cover selected surfaces and poses. Verify attachment and strength separately.
 
-Version 2.5.0 adds [original-to-native review and measured feedback](https://github.com/ictseoyoungmin/refas/issues/531): fixed perspective/orthographic cameras, whole and enlarged source regions, grids, geometric observations and recoverable native corrections. The reorganized authoring guides bring it to 40 installed skill files and 44 files overall. PNG, JPEG and still WebP originals retain their captured identities. Pillow is optional for host image review; saved projects and v2 comparisons remain compatible. The release record distinguishes the tagged preparation snapshot from the actual publication receipt.
+The archive contains 41 skill files and 45 files overall. Existing projects,
+CLI commands and original-image reviews remain compatible. The stricter wall
+checks can reject a previously accepted twist. Review the reported region
+before changing its limits. See the [change notes](CHANGELOG.md) and
+[previous release](https://github.com/ictseoyoungmin/refas/issues/536).
 
 ## Authoring workflow
 
@@ -65,24 +74,24 @@ review and reports WebP as unavailable. Animated source images are unsupported.
 Read the [review guide](skills/refas/references/production-review.md) for fixed
 source cameras, grids, same-coordinate crops and `run --feedback`.
 
-The following 2.5.0 links are prepared release targets. Use them after the
-[release record](https://github.com/ictseoyoungmin/refas/issues/536) records
+The following 2.6.0 links are prepared release targets. Use them after the
+[release record](https://github.com/ictseoyoungmin/refas/issues/552) records
 publication and verification of the downloaded archive. Until that receipt is
-recorded, use [v2.4.1](https://github.com/ictseoyoungmin/refas/releases/tag/v2.4.1).
+recorded, use [v2.5.0](https://github.com/ictseoyoungmin/refas/releases/tag/v2.5.0).
 
 The versioned GitHub Release archive is
-[refas-2.5.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.5.0/refas-2.5.0.tgz)
-and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.5.0/refas-2.5.0.tgz.sha256).
+[refas-2.6.0.tgz](https://github.com/ictseoyoungmin/refas/releases/download/v2.6.0/refas-2.6.0.tgz)
+and its [SHA-256 file](https://github.com/ictseoyoungmin/refas/releases/download/v2.6.0/refas-2.6.0.tgz.sha256).
 Verify the archive before installing it:
 
 ```bash
-sha256sum --check refas-2.5.0.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.5.0.tgz
+sha256sum --check refas-2.6.0.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.6.0.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```
 
-These are GitHub Release assets, not an assertion that version 2.5.0 is present
+These are GitHub Release assets, not an assertion that version 2.6.0 is present
 in the npm registry. The archive contains the production launcher and skill;
 user models, renders, recovery archives and the retained 1.x runtime are excluded.
 
@@ -100,13 +109,13 @@ The Claude, Codex and generic-agent plugin manifests all discover the same
 for published 1.x versions are in the [legacy guide](docs/legacy-1x.md).
 
 To build the same installation format from this source checkout, create the
-local archive and its `refas-2.5.0.tgz.sha256` checksum. This does not publish a
+local archive and its `refas-2.6.0.tgz.sha256` checksum. This does not publish a
 Release:
 
 ```bash
 npm pack
-sha256sum refas-2.5.0.tgz > refas-2.5.0.tgz.sha256
-npm install --prefix /absolute/new/refas-install ./refas-2.5.0.tgz
+sha256sum refas-2.6.0.tgz > refas-2.6.0.tgz.sha256
+npm install --prefix /absolute/new/refas-install ./refas-2.6.0.tgz
 /absolute/new/refas-install/node_modules/.bin/refas --version
 /absolute/new/refas-install/node_modules/.bin/refas doctor
 ```

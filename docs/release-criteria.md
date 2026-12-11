@@ -1,5 +1,31 @@
 # RefAs release criteria
 
+## 2.6.0 native shape and assembly boundary
+
+[Preparation #559](https://github.com/ictseoyoungmin/refas/issues/559)
+aligns the release identities, change notes and fresh public archive check.
+[Release #552](https://github.com/ictseoyoungmin/refas/issues/552) tracks
+the complete feature series, release commit, certificate and receipt.
+
+- Inspect the source, whole asset and enlarged interfaces. Preserve accepted
+  exterior contours through surface and wall edits. Record remaining
+  whole-object limitations even when local measurements pass.
+- Exercise installed guides in Blender, reopen saved revisions and sample
+  radial bearing surfaces and both axial stops at intermediate and extreme
+  poses. Bound claims to the inspected sections. No strength certification.
+- Require the repository checks, complete example, package audit, copied
+  skill validation, fresh installation and exact-main push checks on Node
+  22 and 24, including all 17 named release steps and production CI.
+- Only the manual publisher accepts an authorized current main SHA and
+  `PUBLISH`. Verify the immutable tag, public metadata, anonymous TGZ and
+  checksum downloads. Install the byte-matched public TGZ offline and check
+  CLI behavior, the standalone skill and all 45 package files against source.
+  Retain the verified 2.5.0 archive as the fallback.
+
+The [2.7.0 milestone](https://github.com/ictseoyoungmin/refas/milestone/17)
+keeps #456, #448 and #436 open. The release does not certify general likeness,
+resolve all native render crashes or claim time and cost savings.
+
 ## 2.5.0 original-reference review boundary
 
 [#536](https://github.com/ictseoyoungmin/refas/issues/536) tracks the release of
