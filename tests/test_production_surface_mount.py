@@ -113,6 +113,30 @@ for p in footprint:
     assert .002 - report['tolerance'] <= gap <= .01
 ''')
 
+    def test_small_oblique_mount_separates_basis_precision_from_gap(self):
+        self.probe('''
+host = plane()
+host.data.transform(Matrix.Diagonal((.005,.005,.005,1)))
+host.rotation_euler = (.37,.51,.3)
+bpy.context.view_layer.update()
+basis = host.matrix_world.to_3x3()
+axis = basis @ Vector((0,0,1))
+contacts = [Vector(p)*.005 for p in footprint]
+for angle in (0,.65,1.57,2.2,2.85,3.14,3.8,4.71):
+    detail = part()
+    detail.data.transform(Matrix.Diagonal((.005,.005,.005,1)))
+    detail.location = (0,0,.002)
+    tangent = basis @ Vector((math.cos(angle),math.sin(angle),0))
+    report = place_on_surface(detail, host, ray_origin=axis*.003, ray_direction=-axis,
+                              contact_points=contacts, tangent=tangent, max_distance=.006,
+                              clearance=.000005, max_gap=.000010)
+    assert .000005 <= report['minGap'] <= report['maxGap'] <= .000010
+    close(detail.matrix_world.to_3x3().col[0], tangent, 2e-6)
+    close(detail.matrix_world.to_3x3().col[2], axis, 2e-6)
+    for point in contacts:
+        assert .000005 <= (detail.matrix_world @ point).dot(axis) <= .000010
+''')
+
     def test_evaluated_modifier_is_resampled_after_edit(self):
         self.probe('''
 host = plane()

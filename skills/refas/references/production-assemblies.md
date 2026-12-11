@@ -523,7 +523,10 @@ Add one entry per seat in construction order. Use distinct visible,
 unparented static meshes. Prepare the hardware assembly with its internal
 fits already resolved. Keep face diagonals stable on curved panels before
 cutting. Reopen, edit the panel, then rerun the same ordered terminal set of
-names with revised dimensions or anchors. The objects, cutters and native
+names with revised dimensions or anchors. Keep one seat group per host.
+The cutters record their ordered names to prevent incomplete revisions.
+Use a gap that keeps the actual bearing below the original surface anchor.
+The objects, cutters and native
 Boolean modifiers stay editable. Changed topology invalidates bindings.
 The call restores its own cuts and hardware transforms on failure. A prior
 panel edit remains in place, so keep a native revision before editing.

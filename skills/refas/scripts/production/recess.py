@@ -6,9 +6,12 @@ wall bounds concern the documented samples, not global minimum thickness.
 """
 from __future__ import annotations
 
+import json
 import math
 
 from surface_mount import _frame, _mesh_object, _number, _surface
+
+_SEATS = 'refas_seat_group'
 
 
 def _pair(value, label):
@@ -108,7 +111,8 @@ def _feature(host, name, *, last=True):
     allowed = {'BOOLEAN', 'BEVEL', 'SOLIDIFY', 'SUBSURF', 'TRIANGULATE', 'WEIGHTED_NORMAL'}
     if any(m.type not in allowed or m.show_viewport != m.show_render for m in host.modifiers):
         raise ValueError("host has an unsupported or viewport/render-mismatched modifier")
-    if not isinstance(name, str) or not name.strip() or len(name.encode('utf-8')) > 63:
+    if (not isinstance(name, str) or not name.strip() or '\x00' in name
+            or len(name.encode('utf-8')) > 63):
         raise ValueError("feature name must contain 1 to 63 UTF-8 bytes")
     modifier = host.modifiers.get(name)
     if modifier is None:
@@ -131,6 +135,8 @@ def _feature(host, name, *, last=True):
             or cutter.data.animation_data is not None or cutter.rigid_body is not None or not cutter.is_editable
             or cutter.data.shape_keys is not None or cutter.data.users != 1):
         raise ValueError("managed cutter must be unmodified and unshared before revision")
+    if last and _SEATS in cutter:
+        raise ValueError('revise grouped seats together using seat_inserts')
     # Object.users excludes Boolean references. Check actual ID consumers,
     # including a second Boolean on the same host, rather than counting links.
     pending, visited = [cutter], set()
@@ -365,12 +371,15 @@ def _cut(host, name, feature, checks, *, ray_origin, ray_direction, tangent, out
                 hit, n = cast(tree, start - axis * (2*tolerance), axis, 4*tolerance)
                 if (hit-start).length > tolerance or n.dot(axis) > -.99:
                     raise ValueError('another cut changed the seat boundary')
-                if tree.ray_cast(start + axis*tolerance, axis, length)[0] is not None:
+                exit_point, exit_normal = cast(tree, start + axis*tolerance, axis, reach)
+                remaining = (exit_point-start).dot(axis)
+                if exit_normal.dot(axis) < 1e-4 or remaining < length+tolerance:
                     raise ValueError('insufficient material behind the finished seat')
-            for point in inner:
-                interval(position(point, -depth), -normal, min_floor)
-            for midpoint, fraction, outward in wall_probes:
-                interval(position(midpoint, -depth*fraction), outward, min_wall)
+                return remaining
+            backing = min(interval(position(p, -depth), -normal, min_floor) for p in inner)
+            sides = min(interval(position(p, -depth*f), axis, min_wall)
+                        for p, f, axis in wall_probes)
+            return min(backing, min(floors)), sides
         checks.append(check_finished)
     elif old_mesh is not None and old_mesh.users == 0:
         bpy.data.meshes.remove(old_mesh)
@@ -428,16 +437,24 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
     from collections.abc import Mapping
     from mathutils import Vector
     from mesh_intersection import audit_intersections
-    from surface_mount import _independent_host, _part_scale, place_on_surface
+    from surface_mount import _independent_host, _part_scale, _vector, place_on_surface
 
     bpy.context.view_layer.update()
     travel = _number(max_travel, 'max_travel')
     if travel <= 0 or not isinstance(seats, Mapping) or not seats:
         raise ValueError('provide named seats and a positive max_travel')
     features = {name: _feature(host, name, last=False) for name in seats}
+    if not host.visible_get() or host.hide_render or host.get('refas_role', 'asset') != 'asset':
+        raise ValueError('seat host must be a visible asset')
     existing = [mod for mod, _ in features.values() if mod is not None]
-    if existing and (len(existing) != len(seats)
-                     or existing != list(host.modifiers)[-len(seats):]):
+    # Names record the complete transaction. A valid suffix alone could
+    # otherwise move the last cutter into a preceding seat's protected wall.
+    signature = json.dumps(list(seats), ensure_ascii=False)
+    grouped = [m for m in host.modifiers if m.type == 'BOOLEAN' and m.object
+               and _SEATS in m.object]
+    if existing != grouped or (existing and (
+            any(m.object.get(_SEATS) != signature for m in existing)
+            or len(existing) != len(seats) or existing != list(host.modifiers)[-len(seats):])):
         raise ValueError('revise the complete ordered terminal seat stack or add new seats')
     members, plans = {}, []
     keys = {'part', 'companions', 'contact_points', 'clearance', 'max_gap'}
@@ -450,7 +467,7 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
         part = spec['part']
         try:
             group = (part, *spec.get('companions', ()))
-            points = [tuple(p) for p in spec['contact_points']]
+            points = [_vector(p, 'contact point') for p in spec['contact_points']]
         except TypeError as exc:
             raise ValueError('supply sequences for companions and contact_points') from exc
         for obj in group:
@@ -460,10 +477,22 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
                     or obj.get('refas_role', 'asset') != 'asset'
                     or any(m.show_render != m.show_viewport for m in obj.modifiers)):
                 raise ValueError('each group requires distinct visible static hardware meshes')
-            _part_scale(obj)
+            scales = _part_scale(obj)
+            if obj is part:
+                bearing_scale = scales
             _independent_host(host, obj)
             members[obj] = obj.matrix_world.copy()
         cut = {k: v for k, v in spec.items() if k not in keys}
+        if len(points) < 3:
+            raise ValueError('at least three bearing points are required')
+        # Project the exact same scaled, centered footprint used by rigid
+        # placement into the seat frame. Check material under each contact.
+        center = tuple(math.fsum(p[i] for p in points)/len(points) for i in range(2))
+        offsets = [tuple((p[i]-center[i])*bearing_scale[i] for i in range(2)) for p in points]
+        try:
+            cut['floor_samples'] = (*cut.get('floor_samples', ()), *offsets)
+        except TypeError as exc:
+            raise ValueError('floor_samples must be a sequence of XY points') from exc
         plans.append((name, group, points, cut, spec['clearance'], spec['max_gap']))
     try:
         neighbors = tuple(neighbors)
@@ -475,6 +504,7 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
         _mesh_object(obj, 'neighbor')
         if obj in members or obj == host or not obj.visible_get():
             raise ValueError('neighbors must be distinct enabled obstacles')
+        _independent_host(obj, host)
         for member in members:
             _independent_host(obj, member)
 
@@ -482,9 +512,12 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
     old = {}
     for mod, cutter in features.values():
         if cutter is not None:
+            if cutter.material_slots:
+                raise ValueError('use unmodified construction cutters without material slots')
             saved[cutter] = _channels(cutter)
             old[cutter] = cutter.data
     created, checks, reports = [], [], {}
+    previous_active = host.modifiers.active
     try:
         # Reconstruct the prefix in order, never ray-cast into stale holes.
         for mod in existing:
@@ -496,10 +529,14 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
             result = _cut(host, name, (mod, cutter), checks, **cut)
             if mod is None:
                 created.append((host.modifiers[name], host.modifiers[name].object))
+                host.modifiers[name].object[_SEATS] = signature
+                # Linking into the active collection can add an operand to
+                # an unrelated collection Boolean. Reject shared use now.
+                _feature(host, name, last=False)
             reports[name] = result
         finished = _surface(host)
-        for check in checks:
-            check(finished)
+        for result, check in zip(reports.values(), checks):
+            result['minSampledFloor'], result['minSampledWall'] = check(finished)
         for name, group, points, cut, clearance, max_gap in plans:
             part = group[0]
             seat = reports[name]
@@ -513,6 +550,10 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
             if (Vector(placement['frame']['position'])-floor).length > seat['tolerance']:
                 raise ValueError('the seat floor no longer matches the requested depth')
             _check_bearing(part, points, placement, floor, normal, clearance, max_gap, seat['tolerance'])
+            insertion = depth - placement['maxGap']
+            if insertion <= seat['tolerance']:
+                raise ValueError('the bearing must enter the seat below its original anchor')
+            placement['minInsertion'] = insertion
             delta = part.matrix_world @ members[part].inverted()
             for obj in group[1:]:
                 obj.matrix_world = delta @ members[obj]
@@ -548,6 +589,8 @@ def seat_inserts(host, *, seats, max_travel, meters_per_unit, neighbors=(), tole
                     bpy.data.meshes.remove(data)
         for mod in existing:
             mod.show_viewport = mod.show_render = True
+        if previous_active is not None:
+            host.modifiers.active = previous_active
         for obj, channels in saved.items():
             for key, value in channels.items():
                 setattr(obj, key, value)
