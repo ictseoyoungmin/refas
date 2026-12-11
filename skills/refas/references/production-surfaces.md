@@ -1059,6 +1059,54 @@ exporting. Earlier native revisions retain the editable controls. Required
 animated deformation needs deliberate baking or rebuilding into the delivered
 mesh/rig; applying a modifier at one frame does not bake that motion.
 
+## Repair local folds in an inward wall
+
+When the outside is sound but the inside turns back on itself, try a
+bounded cage edit before thinning the material. This can occur around a
+garment fold, a rolled lip or a concave housing return. If the source
+already crosses itself, correct the skin first. Use the [intersection
+inspector](production-topology.md#inspect-intersections-and-motion) to
+distinguish a self-crossing from contact with a separate part.
+
+```python
+from wall_repair import repair_inward_wall
+
+result = repair_inward_wall(skin, max_move=.001, meters_per_unit=1.,
+                            tolerance_m=1e-8, movable=editable_indices,
+                            max_turn_degrees=20.)
+```
+
+Here the object uses metres and each permitted control can move at most
+1 mm. Omit `movable` to allow automatic selection across the cage. Use a
+single connected, single-user, static open mesh without a parent at unit scale with optional
+Catmull-Clark Subdivision at matching levels, then Simple Solidify with
+positive thickness, offset -1 and filled rims. Disable even offset, flip,
+clamping and thickness groups. Work before adding other modifiers.
+
+The operation checks the cage and subdivided skin, then searches near
+edges where the inner offset has reversed or nearly collapsed. This
+first search uses Blender's NumPy and up to 48 nearby permitted controls.
+If necessary a second search widens tight returns along cage normals.
+It uses the actual crossings to locate patches and fades the movement
+over cage edges up to 12 wall widths away. It may move more controls.
+Use `movable` to freeze accepted seams and supports. The wall settings
+and topology stay fixed. `clear`
+leaves an already clear wall alone. `repaired` requires a complete clear
+self-intersection scan at the supplied tolerance. `blocked` leaves the
+original control positions intact. Invalid inputs raise an error.
+
+Read `changed`, `maxMove` and `maxTurnDegrees` in the returned record.
+The example limits each evaluated exterior polygon normal to a 20 degree
+turn. The default 180 degrees permits a large local change even with a
+small movement budget. Set a tighter limit where curvature matters.
+`max_iterations` bounds the first search. The second tries up to 24 offsets.
+
+Keep a pre-edit revision. Review the changed exterior, curvature and seams.
+A fixed control stays in place but the nearby subdivided surface can move.
+Paired vertex lengths do not guarantee minimum material thickness. Check
+neighbors, motion states and the finished wall separately. Distant surface
+collisions or tight folds may need new sections or a revised profile.
+
 ## Give an authored skin an inward wall
 
 Shape one exterior skin with the planar fields, angular breaks and curved

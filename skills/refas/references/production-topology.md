@@ -24,6 +24,9 @@ chain links and inner shell surfaces before changing connectivity.
 | Loose vertices or edges | Remove unused elements after checking construction and attachment roles | Connected components and required controls |
 | Inconsistent winding or inward closed component | Correct face orientation per component | Outer/inner shell convention and evaluated normals |
 
+For folds introduced by an inward wall on a clear skin, see
+[local wall repair](production-surfaces.md#repair-local-folds-in-an-inward-wall).
+
 Inspect self-intersections and contact separately. Whole-object signed volume
 can hide an inverted component inside an outward one; interpret negative object
 scale and inner shells explicitly. Verify attachments against their evaluated

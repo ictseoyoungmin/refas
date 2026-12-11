@@ -49,6 +49,7 @@ export const PRODUCTION_SKILL_FILES = Object.freeze([
   'scripts/production/surface_project.py',
   'scripts/production/local_edit.py',
   'scripts/production/thickness_field.py',
+  'scripts/production/wall_repair.py',
   'scripts/production/capabilities.py',
 ]);
 const SKILL_IGNORE_FILES = ['.npmignore', 'scripts/.npmignore'];

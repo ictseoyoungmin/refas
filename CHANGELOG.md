@@ -4,6 +4,10 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Repair local inward Solidify folds within a cage displacement budget.
+  Check the resulting wall and restore the original on failure
+  ([#546](https://github.com/ictseoyoungmin/refas/issues/546)).
+
 - Keep flexible mesh skins and Bezier trim on an edited panel with native
   modifiers, a bounded group install and a post-edit control check
   ([#544](https://github.com/ictseoyoungmin/refas/issues/544)).
