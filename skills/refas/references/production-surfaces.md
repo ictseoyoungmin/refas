@@ -304,6 +304,15 @@ can overshoot and does not guarantee smoothness across profile junctions or
 prevent intersections. Use `interpolation='LINEAR'` for deliberate straight
 longitudinal spans. Inspect ridges, hollows and end transitions in the render.
 
+Choose `interpolation='PCHIP'` when each coordinate of a rail must stay
+between neighboring station values. For example, matching heights at the
+start and end of a seat keep that span level even beside a steep rise.
+The cubic uses a shared slope per coordinate, zero at plateaus and reversals,
+a weighted harmonic mean inside monotone runs and limited one-sided slopes
+at the ends. Two stations give straight rails. Orient the input axes to the
+dimensions to preserve. Rotating the input can change the result. Check
+oblique faces, transverse profiles, modifier output and clearance separately.
+
 The result has `section:0`, `section:1`, … groups for the authored rows and
 `feature:<name>` groups along segment junctions. Omitted feature names default
 to `0`, `1`, … . Groups are ordinary selections, not live profile controls.
