@@ -19,12 +19,22 @@ class CapabilityTests(unittest.TestCase):
         for query in ("mesh intersection", "collision", "penetration", "메시 겹침",
                       "관통 검사", "자기교차", "motion collision"):
             rows = search(query=query)["matches"]
-            self.assertEqual([row["id"] for row in rows], ["mesh-intersection"], query)
+            expected = ["mesh-intersection", "wall-repair"] if query == "자기교차" else ["mesh-intersection"]
+            self.assertEqual([row["id"] for row in rows], expected, query)
             self.assertEqual(rows[0]["guideAnchor"], "inspect-intersections-and-motion")
             call = rows[0]["callables"][0]
             self.assertEqual(call["name"], "mesh_intersection.audit_intersections")
             self.assertIn("max_tests", call["signature"])
             self.assertIn("Sampled states", rows[0]["limitations"])
+
+    def test_inward_fold_repair_is_distinct_from_read_only_inspection(self):
+        for query in ("self intersection repair", "Solidify fold", "자기교차 수정", "접힘 교정"):
+            routes = search(query=query)["matches"]
+            self.assertEqual([r["id"] for r in routes], ["wall-repair"], query)
+            self.assertEqual(routes[0]["guideAnchor"], "repair-local-folds-in-an-inward-wall")
+            self.assertEqual(routes[0]["callables"][0]["authoringImport"],
+                             "from wall_repair import repair_inward_wall")
+            self.assertIn("blocked", routes[0]["limitations"])
 
     def test_short_tasks_find_existing_contracts(self):
         for query, expected in (("chipped paint", "uv-finish"), ("도장 마모", "uv-finish"),
