@@ -50,10 +50,12 @@ def _search(source, active, outer, edges, sample, radius, iterations):
         tangent = skin[a] - skin[b]
         length = np.linalg.norm(tangent, axis=1)
         if np.any(length == 0):
-            raise ValueError('collapsed outer edge')
+            return None
         return np.einsum('ij,ij->i', tangent, inside[a]-inside[b])/length - .08*length
 
     r = residual(outer)
+    if r is None:
+        raise ValueError('collapsed outer edge')
     length = np.linalg.norm(outer[edges[:, 0]]-outer[edges[:, 1]], axis=1)
     margin = np.minimum(.015, .15*length)
     bad = np.unique(edges[r < 0])
@@ -77,12 +79,20 @@ def _search(source, active, outer, edges, sample, radius, iterations):
         step = min(.002, radius/4)
         for i in use:
             for axis in range(3):
-                probe = current.copy()
-                h = -step if current[i, axis] > source[i, axis] else step
-                probe[i, axis] += h
-                d = probe[i]-source[i]
-                probe[i] = source[i] + d*(radius/max(radius, np.linalg.norm(d)))
-                columns.append((residual(sample(probe))[near]-r[near])/h)
+                # A temporary probe can land on a neighbor of a valid
+                # narrow edge. Try a shorter step before dropping this axis.
+                direction = -step if current[i, axis] > source[i, axis] else step
+                for h in (direction, direction*.5):
+                    probe = current.copy()
+                    probe[i, axis] += h
+                    d = probe[i]-source[i]
+                    probe[i] = source[i] + d*(radius/max(radius, np.linalg.norm(d)))
+                    value = residual(sample(probe))
+                    if value is not None:
+                        columns.append((value[near]-r[near])/h)
+                        break
+                else:
+                    columns.append(np.zeros_like(r[near]))
         jac = np.array(columns).T
         offset = current[use]-source[use]
         # Penalize total displacement, not just the latest increment.
@@ -98,6 +108,8 @@ def _search(source, active, outer, edges, sample, radius, iterations):
             trial = current.copy()
             trial[use] = source[use] + move
             value = residual(sample(trial))
+            if value is None:
+                continue
             score = np.linalg.norm(np.minimum(value-margin, 0))
             if score < best:
                 best, accepted = score, (trial, value)

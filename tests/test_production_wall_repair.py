@@ -207,6 +207,19 @@ peak=max(math.degrees(normal(before,t).angle(normal(after,t))) for t in t0+t1)
 assert abs(peak-r['maxTriangleTurnDegrees'])<.01,(peak,r)
 """)
 
+    def test_probe_landing_on_a_neighbor_does_not_abort_valid_narrow_edge(self):
+        self.run_scene("""
+obj=arch(width=.0625)
+for i in (2,3,4,5):
+    obj.data.vertices[i].co.x=0. if i<4 else .000125
+obj.data.update()
+original=state(obj)
+r=repair(obj)
+assert r['status']=='repaired' and r['originalFindings']>0,r
+assert r['maxMove']<=.1 and state(obj)[1:]==original[1:]
+assert repair(obj)['status']=='clear'
+""")
+
     def test_offset_requires_positive_area_and_edge_directions_in_changed_region(self):
         self.run_scene("""
 import numpy as np
