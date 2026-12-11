@@ -540,13 +540,15 @@ audit blocks the edit. Remaining wall and floor checks are finite samples.
 Inspect the whole assembly separately and recheck motion after refitting.
 
 Compare a matched highlight across the uncut and cut panel. A small pocket
-can leave a faceted reflection on a smooth curved skin. For finishing, keep
-a hidden, non-rendering construction copy with the same cage and pre-cut
-modifiers. After the seats, use Data Transfer for custom corner normals
-only, with nearest-face interpolation and a distance limited to coincident
-skin. Inspect the rim and inner faces and verify unchanged evaluated
-geometry. Keep the pre-finish revision for refitting with the seats last.
-Recheck trim and markings separately after moving a panel.
+can leave a faceted reflection on a smooth curved skin. For finishing,
+copy the evaluated cut mesh as a hidden, non-rendering construction mesh.
+On this copy, interpolate the pre-cut normals only at coincident outer
+skin corners. Preserve the cut walls and floor, even where they share
+rim vertices. After the seats, use Data Transfer for custom corner normals
+by matching topology. Direct nearest-face transfer onto the whole object
+can bend the wall normals. Check both sides of the rim and unchanged
+evaluated geometry. Keep the pre-finish revision with the seats last.
+Rebuild the normals after refitting and recheck trim and markings.
 
 ## Mount rigid details on the actual surface
 
