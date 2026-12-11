@@ -191,28 +191,97 @@ def _spread(source, active, mesh, distance, radius):
                 yield source + amount*min(radius, 1.)*offset
 
 
-def _edge_pairs(source, active, mesh, distance, radius):
-    """Try a local edge rotation or stretch without shifting its midpoint."""
-    from itertools import product
+def _unfold(source, active, outer, edges, tri, sample, radius, initial, iterations=6):
+    """Polish a nearly resolved offset without reversing the exterior."""
     import numpy as np
+    from mathutils.kdtree import KDTree
 
-    editable = set(active)
-    edges = []
-    for edge in mesh.edges:
-        i, j = sorted(edge.vertices)
-        if i in editable and j in editable:
-            d = max(distance[i], distance[j])
-            if d <= 3:
-                edges.append((d, i, j))
-    # A fixed object-space stencil bounds the cost even on a dense patch.
-    for _, i, j in heapq.nsmallest(4, edges):
-        for axis in product((-1., 0., 1.), repeat=3):
-            if any(axis):
-                step = min(radius, .375)*np.asarray(axis)/math.hypot(*axis)
-                proposal = source.copy()
-                proposal[i] += step
-                proposal[j] -= step
-                yield proposal
+    n = len(outer)//2
+    # Bound optional polish and its dense Jacobian on large meshes.
+    if initial is None or len(tri) > 10000:
+        return
+    i, j = edges.T
+
+    def dot(a, b):
+        return (a*b).sum(axis=1)
+
+    def norm(a):
+        return np.linalg.norm(a, axis=-1)
+
+    def projected(x):
+        d = x[i]-x[j]
+        return dot(d, x[i+n]-x[j+n])/np.maximum(dot(d, d), 1e-30)
+
+    def areas(x):
+        a, b, c = x[tri.T]
+        return np.cross(b-a, c-a)
+
+    bad = np.unique(edges[projected(outer) < .08])
+    if not len(bad):
+        return
+    local = np.isin(tri, bad).any(axis=1)
+    tree = KDTree(len(bad))
+    for index in bad:
+        tree.insert(outer[index], int(index))
+    tree.balance()
+    distances = sorted((tree.find(source[k])[2], k) for k in active)
+    use = sorted(k for d, k in distances[:16] if d < 3.5)
+    if not use:
+        return
+    t = _triangle_normals(outer, tri)
+    if t is None:
+        return
+
+    def data(q):
+        x = sample(q)
+        a = areas(x)
+        b = areas(x[n:])
+        s = a/np.maximum(norm(a), 1e-15)[:, None]
+        ratio = dot(a, b)/np.maximum(dot(a, a), 1e-30)
+        # Soft targets for directed edge length, local projected area and
+        # exterior cosine. Preserve the rest of the surface in wall units.
+        slack = np.r_[projected(x)-.12, ratio[local]-.08, dot(t, s)-.04]
+        shape = np.r_[.006*(s-t).ravel(), .2*(x[:n]-outer[:n]).ravel(),
+                      .02*(q[use]-source[use]).ravel()]
+        return slack, shape
+
+    def score(y, z):
+        return norm(np.minimum(y, 0))**2+norm(z)**2
+
+    # Damped Gauss-Newton, activating only constraints near their limits.
+    q = initial
+    y, z = data(q)
+    best = score(y, z)
+    for _ in range(iterations):
+        near = y < .03
+        columns = []
+        for k in use:
+            for axis in range(3):
+                probe = q.copy()
+                h = min(.001, radius/4)
+                probe[k, axis] += h
+                move = probe[k]-source[k]
+                if norm(move) > radius:
+                    probe[k] = source[k]+move*(radius/norm(move))
+                u, w = data(probe)
+                columns.append(np.r_[(u-y)[near], w-z]/h)
+        J = np.array(columns).T
+        L = np.r_[y[near]-.006, z]
+        delta = -np.linalg.solve(J.T@J+.003*np.eye(len(columns)), J.T@L).reshape(-1, 3)
+        delta *= .25/max(.25, norm(delta).max())
+        accepted = None
+        for factor in (1., .5, .25, .125, .0625, .03125, .015625):
+            move = q[use]-source[use]+factor*delta
+            trial = q.copy()
+            trial[use] = source[use]+move*(radius/np.maximum(radius, norm(move)))[:, None]
+            u, w = data(trial)
+            value = score(u, w)
+            if value < best:
+                accepted, best = (trial, u, w), value
+        if accepted is None:
+            return
+        q, y, z = accepted
+        yield q
 
 
 def _has_crossing(mesh, triangles):
@@ -239,6 +308,35 @@ def _triangle_normals(vertices, triangles):
     if np.any(length == 0):
         return None
     return normal/length[:, None]
+
+
+def _offset_margin(vertices, triangles, original):
+    """Keep the local offset oriented on both side triangulations."""
+    import numpy as np
+
+    skin, inner = np.split(vertices, 2)
+    n = len(skin)
+    # Ignore the rim. The inside layer has opposite winding. Compare
+    # corresponding corners in the same order on each side.
+    ids = triangles[(triangles < n).all(axis=1) | (triangles >= n).all(axis=1)] % n
+    moved = np.any(vertices != original, axis=1)
+    ids = ids[(moved[:n] | moved[n:])[ids].any(axis=1)]
+    if not len(ids):
+        return False
+    outer = _triangle_normals(skin, ids)
+    inside = _triangle_normals(inner, ids)
+    if outer is None or inside is None:
+        return False
+    alignment = np.einsum('ij,ij->i', outer, inside)
+    if alignment.min() <= 0:
+        return False
+    # A half turn can reverse both principal directions while preserving
+    # the triangle winding. Check corresponding edge tangents as well.
+    i, j, k = ids.T
+    for a, b in ((i, j), (j, k), (k, i)):
+        if np.any(np.einsum('ij,ij->i', skin[a]-skin[b], inner[a]-inner[b]) <= 0):
+            return False
+    return True
 
 
 def _hinges(faces):
@@ -309,7 +407,7 @@ def _exterior_comparison(exterior, original_normals, faces, tri, width):
         # peaks so a single folded highlight cannot hide in a large mesh.
         # Weight distributed motion to avoid trading a small crease for a
         # much wider change. This preference never overrides a hard limit.
-        score = (drift.max()+4*_rms(drift))/width+peak+_rms(turns)+_rms(bends)
+        score = 2*(drift.max()+4*_rms(drift))/width+peak+_rms(turns)+_rms(bends)
         if not math.isfinite(score):
             return None
         return dict(score=float(score), maxTurnDegrees=math.degrees(turns.max()),
@@ -326,9 +424,8 @@ def _peak_turn(item):
     return max(item['maxTurnDegrees'], item['maxTriangleTurnDegrees'])
 
 
-def _ranked_edits(proposals, fallback, base, width, radius, measure, turn_limit, exterior_limit):
+def _ranked_edits(proposals, fallback, base, measure, turn_limit, exterior_limit):
     """Refine close candidates. The caller still owns the complete audit."""
-    import numpy as np
 
     def eligible(item):
         return _peak_turn(item) <= turn_limit and item['maxExteriorMove'] <= exterior_limit
@@ -355,26 +452,6 @@ def _ranked_edits(proposals, fallback, base, width, radius, measure, turn_limit,
                     item = result
         return item
 
-    def slide(item):
-        # Release the midpoint constraint. Sample the small six-dimensional
-        # neighborhood deterministically, contracting toward the source.
-        rng = np.random.default_rng(0)
-        indices = item['indices']
-        for fraction in (.25, .18, .125, .09, .0625, .04, .025, .015):
-            for _ in range(12):
-                delta = item['points']-base[indices]
-                step = fraction*item['maxMove']/width
-                trial = base.copy()
-                move = (1.-.5*fraction)*delta+step*rng.standard_normal(delta.shape)
-                if np.linalg.norm(move, axis=1).max() > radius:
-                    continue
-                trial[indices] += move
-                result = measure(trial)
-                if result and rank(result) < rank(item):
-                    item = result
-                    indices = item['indices']
-        return item
-
     pool = []
     for trial in proposals:
         result = measure(trial)
@@ -384,29 +461,23 @@ def _ranked_edits(proposals, fallback, base, width, radius, measure, turn_limit,
         small = refine(item)
         if small is not item:
             pool.append(small)
-    # Defer the expensive two-control search if a modest edit looks
+    # Defer the more expensive solve if a modest edit looks
     # viable. A failed full audit still resumes this generator.
     ready = sorted(filter(eligible, pool), key=rank)
     if ready and _peak_turn(ready[0]) <= 30:
         yield from ready
         pool.clear()
-    pairs = []
+    # Prefer the most converged feasible iterate. Its objective includes
+    # inner margins, which cannot be recovered from exterior travel alone.
+    polished = []
     for trial in fallback:
         result = measure(trial)
-        if result:
-            pairs.append(result)
-    for item in sorted(pairs, key=rank)[:2]:
-        small = refine(item)
-        shifted = slide(small)
-        if small is not item:
-            pool.append(small)
-        if shifted is not small:
-            pool.append(shifted)
-            reduced = refine(shifted)
-            if reduced is not shifted:
-                pool.append(reduced)
-    pool.extend(pairs)
+        if result and eligible(result):
+            polished.append(result)
+    if polished:
+        pool.append(polished.pop())
     yield from sorted(filter(eligible, pool), key=rank)
+    yield from reversed(polished)
 
 
 def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=None,
@@ -514,7 +585,7 @@ def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=N
         mesh = obj.evaluated_get(graph).data
         current = np.empty((len(mesh.loop_triangles), 3), dtype=np.int32)
         mesh.loop_triangles.foreach_get('vertices', current.ravel())
-        if _has_crossing(mesh, current):
+        if not _offset_margin(evaluated, current, scaled) or _has_crossing(mesh, current):
             return None
         distance = np.linalg.norm(np.array([v.co[:] for v in obj.data.vertices])-source, axis=1)
         changed = np.flatnonzero(distance)
@@ -533,17 +604,24 @@ def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=N
         candidate[item['indices']] = item['points']
         return candidate
 
+    seeds = []
+
     def proposals():
-        yield from _search(base, active, scaled, edges, sample, min(radius, max_iterations*.4), max_iterations)
+        for trial in _search(base, active, scaled, edges, sample, min(radius, max_iterations*.4), max_iterations):
+            seeds[:] = seeds[-1:]+[trial]
+            yield trial
         write(source)
         yield from _spread(base, active, obj.data, patch, radius)
+
+    def fallback():
+        # Start one step before the edge-only solve locks in a sharp turn.
+        yield from _unfold(base, active, scaled, edges, tri, sample, radius, seeds[0] if seeds else None)
 
     # BVH is only a prefilter. Re-evaluate the exact stored edit and
     # require both independent full scans before committing it.
     committed = False
     try:
-        fallback = _edge_pairs(base, active, obj.data, patch, radius)
-        ranked = _ranked_edits(proposals(), fallback, base, width, radius, measure, turn_limit, exterior_limit)
+        ranked = _ranked_edits(proposals(), fallback(), base, measure, turn_limit, exterior_limit)
         for item in ranked:
             final = measure(coordinates(item))
             if not final or _peak_turn(final) > turn_limit or final['maxExteriorMove'] > exterior_limit:

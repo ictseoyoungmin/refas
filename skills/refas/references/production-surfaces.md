@@ -1112,11 +1112,21 @@ angles along shared edges. Broad motion carries extra weight. It tests
 smaller moves toward the original. The edge solve uses up to 48 controls
 and `max_iterations` iterations. Up to 24 offsets spread along cage
 normals over at most 12 wall widths. If the preferred edit turns over
-30° or no edit passes, a slower search can adjust the endpoints of up
-to four nearby edges. This threshold selects a search strategy. Only the
-author's bounds govern acceptance. Search is finite and may miss solutions.
+30° or no edit passes, a second solve can ease pressure across nearby
+controls. This threshold selects a search strategy. The second solve
+requires an edge proposal and at most 10,000 exterior triangles. It uses
+up to 16 allowed controls and six iterations. Search is finite and may
+miss solutions.
 
-- `clear` leaves the original wall alone. `blocked` restores it. For a tight
+An inside edge can double back without crossing another triangle. For an
+edit, the helper checks corresponding edge directions and triangle areas
+on both layers wherever evaluated vertices moved. It rejects a collapsed
+or reversed projection. This conservative check can reject tight bends.
+It skips the connecting rim and untouched regions. Inspect those regions
+separately, especially where an existing fold meets the repaired section.
+
+- `clear` leaves a crossing-free wall alone without evaluating the shape
+  of its returns. `blocked` restores the original. For a tight
   return that cannot fit, add sections or rework the profile at the bend.
   Invalid inputs raise an error.
 - `repaired` requires a complete clear wall scan at the supplied tolerance.

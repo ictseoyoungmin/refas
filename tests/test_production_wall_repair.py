@@ -146,7 +146,7 @@ def proposals(base, *args):
         yield trial
 wr._search=proposals
 wr._spread=lambda *a: ()
-wr._edge_pairs=lambda *a: ()
+wr._unfold=lambda *a: ()
 r=repair(obj)
 assert r['status']=='repaired' and r['maxExteriorMove']<=.0451,r
 assert set(r['changed'])=={2,3,4,5} and original[1:]==state(obj)[1:]
@@ -207,6 +207,23 @@ peak=max(math.degrees(normal(before,t).angle(normal(after,t))) for t in t0+t1)
 assert abs(peak-r['maxTriangleTurnDegrees'])<.01,(peak,r)
 """)
 
+    def test_offset_requires_positive_area_and_edge_directions_in_changed_region(self):
+        self.run_scene("""
+import numpy as np
+skin=np.array([[0.,0,0],[2.,0,0],[1.,.1,0],[5.,0,0],[7.,0,0],[6.,.1,0]])
+inner=skin-[0,0,.1]
+inner[5,1]*=-1  # An unrelated existing inversion.
+source=np.vstack([skin,inner])
+tri=np.array([[0,1,2],[3,4,5],[8,7,6],[11,10,9]])
+v=source.copy()
+v[[2,8],0]+=.01
+assert wr._offset_margin(v,tri,source)
+v[8,1]*=-1  # All edge dots are positive, but the area reverses.
+assert not wr._offset_margin(v,tri,source)
+v[6:9,:2]=-v[:3,:2]  # Half turn preserves winding but reverses edges.
+assert not wr._offset_margin(v,tri,source)
+""")
+
     def test_failed_full_scan_reaches_deferred_search_and_restores_on_exhaustion(self):
         self.run_scene("""
 obj=arch()
@@ -223,7 +240,7 @@ def fallback(*args):
     calls.append('fallback')
     yield from ()
 wr._scan=inspect
-wr._edge_pairs=fallback
+wr._unfold=fallback
 r=repair(obj)
 assert calls and calls[0]=='audit' and calls[-1]=='fallback',calls
 assert r['status']=='blocked' and state(obj)==original,r
