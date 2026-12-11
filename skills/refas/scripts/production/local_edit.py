@@ -582,7 +582,12 @@ def _first_distance(points, triangles, origin, direction):
         if ((ax > 0 and bx > 0 and cx > 0) or (ax < 0 and bx < 0 and cx < 0)
                 or (ay > 0 and by > 0 and cy > 0) or (ay < 0 and by < 0 and cy < 0)):
             continue
+        # A hit inside a projected edge can suffer cancellation even
+        # when neither endpoint lies on an axis. Only snap at roundoff.
         a, b, c = bx*cy-by*cx, cx*ay-cy*ax, ax*by-ay*bx
+        size = max(map(abs, (ax, ay, az, bx, by, bz, cx, cy, cz)))
+        area_error = 32*math.ulp(size)*max(map(abs, (ax, ay, bx, by, cx, cy)))
+        a, b, c = (0. if abs(v) <= area_error else v for v in (a, b, c))
         if min(a, b, c) < 0 < max(a, b, c):
             continue
         det = a+b+c

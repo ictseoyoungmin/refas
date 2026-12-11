@@ -59,6 +59,15 @@ class SurfaceFitKernelTests(unittest.TestCase):
                                             [(0, 1, 2)], (0, -1, -3), axis)
         self.assertAlmostEqual(actual, math.sqrt(10), places=12)
 
+    def test_oblique_edge_midpoint_precedes_rear_face(self):
+        points = [(-1, 1, 0), (1, -1, 0), (-1, -1, 0),
+                  (-2, -2, 1), (-2, 2, 1), (2, 2, 1), (2, -2, 1)]
+        triangles = [(0, 1, 2), (3, 4, 5), (3, 5, 6)]
+        axis = LOCAL_EDIT._unit((0, 4, 5), 'direction')
+        for offset, expected in ((0., 1.), (-1e-8, 1.), (1e-8, 1.2)):
+            hit = LOCAL_EDIT._first_distance(points, triangles, (offset, -4, -5), axis)
+            self.assertAlmostEqual(hit, math.sqrt(41)*expected, places=12)
+
     def test_subnormal_axis_preserves_unit_length(self):
         axis = LOCAL_EDIT._unit((5e-324, 5e-324, 0.), 'axis')
         self.assertAlmostEqual(math.hypot(*axis), 1., places=12)
