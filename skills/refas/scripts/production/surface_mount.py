@@ -253,8 +253,12 @@ def place_on_surface(part, host, *, ray_origin, ray_direction, tangent,
     try:
         part.matrix_world = candidate
         bpy.context.view_layer.update()
-        if max(abs(a - b) for row_a, row_b in zip(part.matrix_world, candidate)
-               for a, b in zip(row_a, row_b)) > precision:
+        # Rotation/scale columns are dimensionless. Blender decomposes them
+        # through float32 rotation channels even for a millimetre-sized mount.
+        # Translation and the realized footprint still use world precision.
+        if any(abs(part.matrix_world[i][j] - candidate[i][j]) >
+               (precision if j == 3 else scales[j] * 2**-20)
+               for i in range(3) for j in range(4)):
             raise ValueError("Blender could not preserve the rigid mount transform")
         gaps = measured_gaps(part.matrix_world)
     except Exception:

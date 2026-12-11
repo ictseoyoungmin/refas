@@ -61,6 +61,11 @@ class CapabilityTests(unittest.TestCase):
                 search(**args)
 
     def test_mating_intents_find_construction_as_well_as_motion(self):
+        for query in ('reseat', 'rivet socket', '리벳 소켓', '삽입 깊이'):
+            seat = search(query=query)['matches'][0]
+            self.assertEqual(seat['id'], 'seated-inserts')
+            self.assertEqual(seat['callables'][0]['authoringImport'], 'from recess import seat_inserts')
+            self.assertIn('max_travel', seat['callables'][0]['signature'])
         for query in ("mating parts", "mating faces", "joint support", "shared interface", "fit parts",
                       "fastener", "fastening", "bolt", "screw", "axle", "부품 접합", "부품접합",
                       "접합면", "받침면", "맞물림", "체결", "조립"):

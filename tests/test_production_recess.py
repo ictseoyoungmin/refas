@@ -68,6 +68,27 @@ def floor_z(host, x=0, y=0):
     return (point+offset).z
 '''
 
+INSERTS = '''
+def block(name, x, z, height=.31):
+    obj = slabs(((0,height),), name)
+    obj.data.transform(Matrix.Diagonal((.09,.12,1,1)))
+    obj.location = (x,0,z)
+    return obj
+
+host = slabs()
+left, right = block('Left',-.3,.2), block('Right',.3,.2)
+cap = block('Cap',-.28,.53,.04)
+contacts = [(-.05,-.05,0),(.05,-.05,0),(.05,.05,0),(-.05,.05,0)]
+
+def seats():
+    common = dict(arguments, contact_points=contacts, clearance=.001, max_gap=.005)
+    return {'A': dict(common, part=left, companions=(cap,), ray_origin=(-.42,0,2), tangent=(0,1,0)),
+            'B': dict(common, part=right, ray_origin=(.42,0,2))}
+
+def fit(batch, **options):
+    recess.seat_inserts(host, seats=batch, **{'max_travel':1, 'meters_per_unit':1, **options})
+'''
+
 
 @unittest.skipUnless(os.environ.get("REFAS_BLENDER_TESTS") == "1" and BLENDER,
                      "Set REFAS_BLENDER_TESTS=1 with Blender for recess regressions")
@@ -305,6 +326,98 @@ reject(fresh)
 recess._closed = original_closed
 assert calls == 2
 assert snapshot(fresh) == before
+''')
+
+    def test_seated_groups_reopen_and_follow_revised_floor_and_outline(self):
+        self.probe(INSERTS + '''
+def check(top, depths):
+    bpy.context.view_layer.update()
+    assert [m.name for m in host.modifiers] == ['A','B']
+    for seat, depth in zip(seats().values(), depths):
+        matrix = seat['part'].matrix_world
+        assert math.dist(matrix.translation.xy, seat['ray_origin'][:2]) < 2e-6
+        assert math.dist(matrix.col[0].xyz, seat['tangent']) < 2e-6
+        for sample in contacts:
+            point = matrix @ Vector(sample)
+            floor = floor_z(host, point.x, point.y)
+            assert abs(floor - (top-depth)) < 3e-6
+            assert .001 - 1e-6 <= point.z-floor <= .005
+    relative = left.matrix_world.inverted() @ cap.matrix_world
+    assert math.dist(relative.translation, (.02,0,.33)) < 2e-6
+    assert math.dist(relative.col[0].xyz, (1,0,0)) < 2e-6
+
+neighbor = block('Neighbor',1.5,.1)
+before = snapshot(neighbor)[:3]
+geometry = [snapshot(o)[:2] for o in (left, right, cap)]
+fit(seats(), neighbors=(neighbor,))
+assert snapshot(neighbor)[:3] == before
+check(0, (.2,.2))
+assert abs(floor_z(host,.69)+.2) < 3e-6
+native = __file__ + '.blend'
+bpy.ops.wm.save_as_mainfile(filepath=native)
+bpy.ops.wm.open_mainfile(filepath=native, load_ui=False, use_scripts=False)
+host, left, right, cap = (bpy.data.objects[n] for n in ('Host','Left','Right','Cap'))
+check(0, (.2,.2))
+originals = [(m.as_pointer(), m.object) for m in host.modifiers]
+for vertex in host.data.vertices:
+    if vertex.co.z == 0:
+        vertex.co.z += .07
+host.data.update()
+batch = seats()
+batch['A']['depth'] = .30
+batch['B'].update(depth=.24, outline=[(-.2,-.2),(.2,-.2),(.2,.2),(-.2,.2)])
+fit(batch)
+check(.07, (.30,.24))
+assert abs(floor_z(host,.69)-.07) < 3e-6
+assert [(m.as_pointer(), m.object) for m in host.modifiers] == originals
+assert [snapshot(o)[:2] for o in (left, right, cap)] == geometry
+''')
+
+    def test_invalid_and_obstructed_seats_restore_the_entire_batch(self):
+        self.probe(INSERTS + '''
+cut_recess(host, 'Earlier', **dict(arguments, ray_origin=(0,.49,2), min_wall=.05,
+    outline=[(-.08,-.08),(.08,-.08),(.08,.08),(-.08,.08)]))
+obstacle = block('Obstacle',-.42,.14,.04)
+
+def state():
+    return ([(o.as_pointer(), o.data.as_pointer(), snapshot(o)) for o in bpy.data.objects],
+            [m.as_pointer() for m in host.modifiers], [floor_z(host,x) for x in (-.42,.42)])
+
+def reject_batch(second=None, **options):
+    before = state()
+    batch = seats()
+    batch['A']['depth'] = .21
+    batch['B'].update(second or {})
+    try:
+        fit(batch, **options)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(('accepted invalid seating', second, options))
+    assert state() == before, (second, options)
+
+reject_batch(dict(contact_points=[(x,y,-.02) for x,y,z in contacts]))
+reject_batch(dict(contact_points=None))
+reject_batch(dict(companions=None))
+reject_batch(neighbors=None)
+reject_batch(dict(part=left))
+reject_batch(dict(companions=(cap,)))
+reject_batch(dict(clearance=.01))
+# Origins move less than .45, but a rotated corner moves farther.
+reject_batch(max_travel=.45)
+reject_batch(meters_per_unit=0)
+for existing in (False, True):
+    if existing:
+        fit(seats())
+    reject_batch(dict(depth=.5))
+    reject_batch(dict(min_wall=.35))
+    # B permits a .1 wall to A, but A still needs .15 after both cuts.
+    reject_batch(dict(ray_origin=(.18,0,2), min_wall=.06))
+    # The contact samples fit but the actual solid crosses both side walls.
+    reject_batch(dict(outline=[(-.07,-.2),(.07,-.2),(.07,.2),(-.07,.2)]))
+    # The obstacle crosses the moved cap alone, clear of both inserts and host.
+    reject_batch(neighbors=(obstacle,))
+    assert abs(floor_z(host,0,.49)+.2) < 3e-6
 ''')
 
     def test_installed_native_edit_delivery_and_exact_restore(self):

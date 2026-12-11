@@ -4,6 +4,9 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Refit named rigid inserts and companions with their blind seats after
+  editing a shell. Check bearing gaps, sampled material and evaluated
+  interference, restoring the batch on failure ([#542](https://github.com/ictseoyoungmin/refas/issues/542)).
 - Add optional `PCHIP` interpolation to keep each rail coordinate within
   adjacent section values, including flat spans. Existing `CUBIC` and
   `LINEAR` behavior is unchanged ([#540](https://github.com/ictseoyoungmin/refas/issues/540)).
