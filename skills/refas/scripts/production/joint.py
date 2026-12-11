@@ -257,12 +257,13 @@ def cut_axial_passage(name, *, receivers, origin, axis, radius, span, segments=6
     return tuple(cutters)
 
 
-def check_axial_fit(shaft, receiver, *, origin, axis, stations, clearance, samples=32):
+def check_axial_fit(shaft, receiver, *, origin, axis, stations, clearance, samples=61):
     """Measure radial gaps between two evaluated solids in the current pose.
 
     Supply the common world axis and at least two distinct distances along its
     normalized direction, inside the required engagement. At every station,
-    sample a full turn. Each ray must reach an inward-facing receiver wall
+    sample a full turn (61 directions to avoid locking to common facet counts).
+    Each ray must reach an inward-facing receiver wall
     and return to the outer shaft wall before the axis. A hollow shaft works
     if its material forms a closed solid. The positive radial gap must be
     resolvable inside clearance=(minimum, maximum), in world Blender units.

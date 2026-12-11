@@ -143,15 +143,19 @@ for receiver, levels in ((left, (-.53,-.38)), (blade, (-.18,0,.18)),
 ```
 
 For an existing assembly, call `check_axial_fit` directly on each visible,
-closed mesh pair after reopening. A closed tube may have a hollow core.
+closed mesh pair in Object Mode after reopening. Check that viewport
+and render modifiers agree. Each mesh should form a single solid, which
+can be hollow.
 Give two or more distances along the normalized world axis, spanning the
 required engagement. Choose the radial gap bounds from the intended fit
 in world units. The example allows for polygon facets. At each section
 the check traces from the axis to the inner wall and back to the shaft
-at 32 angles by default. A missing surface, interference or unresolved
+at 61 angles by default. A missing surface, interference or unresolved
 gap raises `ValueError`. Inspect the reported section and direction.
 Repeat for the backing, every crossed layer and relevant poses. Sampling
-can miss defects between rays. Check intersections, support at the shoulder
+can miss defects between rays, especially if the ray count matches the
+facet count. Repeat with a different count such as `samples=64` near the
+clearance limit. Check intersections, support at the shoulder
 and axial retention separately.
 
 `radius` is the minimum inscribed bore radius, with the shaft clearance chosen

@@ -249,7 +249,7 @@ options=dict(**datum,stations=(-.032,0,.032),clearance=(.0048,.0053))
 before=state([shaft,receiver,base])
 solid=check_axial_fit(shaft,receiver,**options)
 assert state([shaft,receiver,base])==before
-assert solid['sample_count']==96 and .00499<solid['min_clearance']<=solid['max_clearance']<.00510,solid
+assert solid['sample_count']==183 and .00499<solid['min_clearance']<=solid['max_clearance']<.00510,solid
 json.dumps(solid,allow_nan=False)
 cut_axial_passage('Lumen',receivers=[shaft],radius=.018,span=(-.2,.2),**datum)
 bpy.ops.wm.save_as_mainfile(filepath='fit.blend')
@@ -259,6 +259,19 @@ before=state([shaft,receiver])
 fit=check_axial_fit(shaft,receiver,**options,samples=63)
 assert fit['sample_count']==189 and .00499<fit['min_clearance']<=fit['max_clearance']<.00510,fit
 assert state([shaft,receiver])==before
+''')
+
+    def test_default_fit_catches_interference_between_aligned_sample_rays(self):
+        self.probe('''
+bpy.ops.mesh.primitive_cube_add(size=.1)
+plate=bpy.context.object
+bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=.03,depth=.2,rotation=(0,0,math.pi/32))
+shaft=bpy.context.object
+datum=dict(origin=(0,0,0),axis=(0,0,1))
+cut_axial_passage('Bore',receivers=[plate],radius=.02995,span=(-.1,.1),segments=32,**datum)
+# Every shaft corner crosses a bore flat, but 32 equally spaced probes can miss all of them.
+rejected(lambda:check_axial_fit(shaft,plate,**datum,stations=(-.03,.03),clearance=(0,.0004)),
+         [plate,shaft],'interference')
 ''')
 
     def test_radial_fit_rejects_facade_short_reach_offset_and_interference(self):
