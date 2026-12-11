@@ -109,6 +109,33 @@ def reject(obj,target,**overrides):
 '''
 
 
+DETAILS = '''
+from surface_project import bind_surface_details, check_surface_details
+from mathutils import Vector
+host=grid('Host', n=4, extent=1, height=lambda x:0)
+panel=grid('Stripe', n=2, height=lambda x:.015)
+wall=panel.modifiers.new('Wall','SOLIDIFY')
+wall.thickness=.003
+data=bpy.data.curves.new('Round profile','CURVE')
+data.dimensions='3D'
+data.bevel_depth=.012
+s=data.splines.new('BEZIER')
+s.bezier_points.add(3)
+for p,x in zip(s.bezier_points,(-.6,-.2,.2,.6)):
+    p.co=(x,.5,0)
+    p.handle_left_type=p.handle_right_type='AUTO'
+trim=bpy.data.objects.new('Trim',data)
+bpy.context.scene.collection.objects.link(trim)
+bpy.context.view_layer.update()
+opts=dict(details={panel:.015,trim:0},axis='Z',direction=-1,max_travel=.2,tolerance=1e-5)
+
+def refused(fn,**changes):
+    try:fn(host,**{**opts,**changes})
+    except ValueError:return
+    raise AssertionError('invalid attachment accepted')
+'''
+
+
 @unittest.skipUnless(os.environ.get('REFAS_BLENDER_TESTS') == '1' and BLENDER,
                      'Set REFAS_BLENDER_TESTS=1 with Blender for surface-project regressions')
 class ProductionSurfaceProjectTests(unittest.TestCase):
@@ -143,6 +170,114 @@ class ProductionSurfaceProjectTests(unittest.TestCase):
     def cli(self, command, *args):
         return json.loads(self.invoke([sys.executable, '-B', self.skill / 'scripts/produce.py',
                                        command, *args]).stdout)
+
+    def test_live_mesh_and_curve_follow_both_sides_after_reopen(self):
+        self.probe(DETAILS + '''
+before=data_state(panel)
+controls=[tuple(p.co) for p in s.bezier_points]
+report=bind_surface_details(host,**opts)
+assert sum(row['controls'] for row in report.values())==13
+assert data_state(panel)==before
+assert [tuple(p.co) for p in s.bezier_points]==controls
+assert [m.type for m in panel.modifiers]==['HOOK','SHRINKWRAP','HOOK','SOLIDIFY']
+import os
+file=os.path.abspath('live.blend')
+bpy.ops.wm.save_as_mainfile(filepath=file,check_existing=False)
+bpy.ops.wm.open_mainfile(filepath=file, use_scripts=False)
+panel,trim,host=[bpy.data.objects[n] for n in ('Stripe','Trim','Host')]
+opts['details']={panel:.015,trim:0}
+for dz in (.13,-.16,0):
+    for v in host.data.vertices:v.co.z=dz+.02*v.co.x
+    host.data.update()
+    bpy.context.view_layer.update()
+    # No Python refit or checker calls before reading the posed geometry.
+    for x,y,z in evaluated(panel,prefix=True)[0]:
+        assert abs(z-(dz+.02*x+.015))<2e-6
+    native=trim.to_curve(bpy.context.evaluated_depsgraph_get(),apply_modifiers=True)
+    try:
+        for q,rest in zip(native.splines[0].bezier_points,controls):
+            assert abs(q.co.z-(dz+.02*rest[0]))<2e-6
+            assert (q.co.xy-Vector(rest).xy).length<2e-6
+    finally:trim.to_curve_clear()
+    rows=check_surface_details(host,**opts)
+    assert max(r['maxError'] for r in rows.values())<2e-6
+assert all(abs(v.co.z-.015)<1e-7 for v in panel.data.vertices)
+assert [tuple(p.co) for p in trim.data.splines[0].bezier_points]==controls
+refused(bind_surface_details)
+assert len(panel.modifiers)==4 and len(trim.modifiers)==3
+''')
+
+    def test_live_group_rejects_missing_hits_and_restores_first_member(self):
+        self.probe(DETAILS + '''
+for active in (None,wall):
+    panel.modifiers.active=active
+    trim.location.x=3
+    bpy.context.view_layer.update()
+    old=state(panel)
+    refused(bind_surface_details)
+    assert old==state(panel) and not trim.modifiers
+    trim.location.x=0
+    bpy.context.view_layer.update()
+    refused(bind_surface_details,details={panel:.015,trim:-.1})
+    assert old==state(panel) and not trim.modifiers
+    refused(bind_surface_details,tolerance=.3)
+    assert old==state(panel)
+for p in host.data.polygons:p.flip()
+host.data.update()
+refused(bind_surface_details)
+for p in host.data.polygons:p.flip()
+host.data.update()
+bind_surface_details(host,**opts)
+wrap=trim.modifiers[1]
+saved=wrap.project_limit
+wrap.project_limit=float('nan')
+refused(check_surface_details)
+wrap.project_limit=saved
+trim.modifiers[0].use_apply_on_spline=False
+refused(check_surface_details)
+trim.modifiers[0].use_apply_on_spline=True
+check_surface_details(host,**opts)
+for v in host.data.vertices:v.co.z=-.32
+host.data.update()
+refused(check_surface_details)
+assert len(panel.modifiers)==4 and len(trim.modifiers)==3
+assert all(abs(v.co.z+.32)<1e-6 for v in host.data.vertices)
+''')
+
+    def test_live_target_dependencies_precision_and_host_cycles(self):
+        self.probe(DETAILS + '''
+cut=host.modifiers.new('Cut','BOOLEAN')
+cut.operation='DIFFERENCE'
+cut.object=panel
+refused(bind_surface_details)
+other=grid('Cutter')
+other.modifiers.new('Render only','DISPLACE').show_viewport=False
+cut.object=other
+refused(bind_surface_details)
+host.modifiers.remove(cut)
+for p in s.bezier_points:p.co.x=1e6
+trim.rotation_euler.y=.25
+trim.location=(-968912.4375,0,247403.96875)
+refused(bind_surface_details,details={trim:0},tolerance=.0001,max_travel=.5)
+assert not trim.modifiers and len(panel.modifiers)==1
+''')
+
+    def test_live_rotated_local_axis_and_outer_layer(self):
+        self.probe(DETAILS + '''
+# The nearest surface lies below the stripe. Its specified side sees the upper layer.
+target=grid('Two skins',n=3,extent=1,height=lambda x:.014,layers=2)
+turn=Euler((.18,.13,-.5)).to_matrix().to_4x4()
+target.matrix_world=turn
+panel.matrix_world=turn
+args={**opts,'details':{panel:.003}}
+r=bind_surface_details(target,**args)
+assert abs(r[panel.name]['maxTravel']-.012)<2e-6
+assert all(abs(p[2]-.027)<2e-6 for p in evaluated(panel,prefix=True)[0])
+panel.modifiers[0].strength=.9
+try:check_surface_details(target,**args)
+except ValueError:pass
+else:raise AssertionError('altered hook accepted')
+''')
 
     def test_curved_projection_and_three_disjoint_native_layers(self):
         self.probe('''

@@ -4,6 +4,9 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Keep flexible mesh skins and Bezier trim on an edited panel with native
+  modifiers, a bounded group install and a post-edit control check
+  ([#544](https://github.com/ictseoyoungmin/refas/issues/544)).
 - Refit named rigid inserts and companions with their blind seats after
   editing a shell. Check bearing gaps, sampled material and evaluated
   interference, restoring the batch on failure ([#542](https://github.com/ictseoyoungmin/refas/issues/542)).

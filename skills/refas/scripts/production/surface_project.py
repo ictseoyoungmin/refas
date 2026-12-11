@@ -1,8 +1,9 @@
-"""Validate one native Project Shrinkwrap on complete, explicitly masked surfaces.
+"""Native one-sided projection for masked skins and live flexible details.
 
 The source cage and its data stay editable. Measurements cover the projection
 prefix, before optional Solidify/Bevel, at vertices and four triangle interiors.
 They do not certify final shell margins, continuous contact or global collision.
+For live details the check covers every base vertex or curve knot.
 Distances are world units; the selected source axis must have unit world scale.
 """
 from __future__ import annotations
@@ -49,16 +50,16 @@ def _linear(matrix, point):
     return tuple(_dot(row[:3], point) for row in matrix[:3])
 
 
-def _static(obj, label):
+def _static(obj, label, kinds=('MESH',)):
     import bpy
-    if (not isinstance(obj, bpy.types.Object) or obj.type != 'MESH' or bpy.context.mode != 'OBJECT'
+    if (not isinstance(obj, bpy.types.Object) or obj.type not in kinds or bpy.context.mode != 'OBJECT'
             or obj.mode != 'OBJECT' or obj.name not in bpy.context.scene.objects
             or not obj.visible_get() or obj.hide_render or not obj.is_editable or not obj.data.is_editable
             or obj.parent is not None or obj.constraints or obj.animation_data is not None
             or obj.data.animation_data is not None or obj.data.shape_keys is not None
             or obj.rigid_body is not None or obj.rigid_body_constraint is not None
             or obj.get('refas_role', 'asset') != 'asset' or 'refas_sweep_version' in obj):
-        raise ValueError(label + ' must be a visible ordinary static unparented mesh in object mode')
+        raise ValueError(label + ' must be a supported visible static unparented object in object mode')
     matrix = tuple(tuple(row) for row in obj.matrix_world)
     if any(not math.isfinite(x) for row in matrix for x in row):
         raise ValueError(label + ' transform must be finite')
@@ -404,3 +405,208 @@ def project_region(mesh, target, *, name, group, axis, direction, offset,
         if not committed and (list(mesh.modifiers) != original_modifiers or _source_state(mesh) != source_state
                               or _evaluate(mesh) != restored_state):
             raise RuntimeError('projection rollback could not restore the original source/evaluated state')
+
+
+_DETAIL_STACK = (('Surface ray start', 'HOOK'), ('Surface contact', 'SHRINKWRAP'),
+                 ('Surface ray return', 'HOOK'))
+
+
+def _knots(data):
+    if (data.dimensions != '3D' or not data.splines or data.bevel_object
+            or data.taper_object or data.bevel_mode != 'ROUND'
+            or any(s.type != 'BEZIER' or len(s.bezier_points) < 2 for s in data.splines)):
+        raise ValueError('use 3D Bezier splines with automatic handles and a round profile')
+    points = [p for s in data.splines for p in s.bezier_points]
+    if any(p.handle_left_type != 'AUTO' or p.handle_right_type != 'AUTO' for p in points):
+        raise ValueError('use automatic handles so the spline follows its knots')
+    return [p.co.copy() for p in points]
+
+
+def _detail_output(obj, suffix):
+    import bpy
+    if obj.type == 'MESH':
+        points, faces, _ = _evaluate(obj, suffix)
+        if faces != [tuple(p.vertices) for p in obj.data.polygons]:
+            raise ValueError('detail projection changed mesh topology')
+        return points
+    try:
+        curve = obj.to_curve(bpy.context.evaluated_depsgraph_get(), apply_modifiers=True)
+        return _knots(curve)
+    finally:
+        obj.to_curve_clear()
+
+
+def _detail_target(target):
+    _, scales = _static(target, 'target')
+    allowed = {'SOLIDIFY', 'SUBSURF', 'BEVEL', 'TRIANGULATE', 'WEIGHTED_NORMAL',
+               'BOOLEAN', 'DATA_TRANSFER'}
+    if any(abs(s-1) > 1e-6 for s in scales):
+        raise ValueError('the panel needs a rigid transform')
+    for m in target.modifiers:
+        if (m.type not in allowed or m.show_viewport != m.show_render
+                or (m.type == 'SUBSURF' and m.levels != m.render_levels)):
+            raise ValueError('use matching static panel modifiers')
+        if m.type == 'BOOLEAN':
+            tool = m.object
+            if (m.operand_type != 'OBJECT' or not tool or tool.type != 'MESH'
+                    or tool.modifiers or tool.constraints or tool.parent or tool.rigid_body
+                    or tool.animation_data or tool.data.animation_data or tool.data.shape_keys):
+                raise ValueError('use static plain mesh cutters on the panel')
+        if m.type == 'DATA_TRANSFER' and (
+                not m.object or not m.use_loop_data or m.data_types_loops != {'CUSTOM_NORMAL'}
+                or m.use_vert_data or m.use_edge_data or m.use_poly_data):
+            raise ValueError('panel data transfer must affect corner normals only')
+
+
+def _detail_stack(obj, target, ray, lift, offset, indices, error, created):
+    import bpy
+    from mathutils import Matrix
+
+    ref = target.matrix_world.inverted() @ obj.matrix_world
+    matrices = {i: ref @ Matrix.Translation(ray*(lift if i else -lift)) for i in (0, 2)}
+    curve = obj.type == 'CURVE'
+    axis = next(i for i, value in enumerate(ray) if value)
+    travel = 2*lift + offset
+    if created is not None:
+        for index, (name, kind) in enumerate(_DETAIL_STACK):
+            mod = obj.modifiers.new(name, kind)
+            created.append((obj, mod))
+            obj.modifiers.move(len(obj.modifiers)-1, index)
+            if curve:
+                mod.use_apply_on_spline = True
+            if kind == 'HOOK':
+                mod.object = target
+                mod.falloff_type = 'NONE'
+                mod.matrix_inverse = matrices[index]
+                mod.vertex_indices_set(indices)
+            else:
+                mod.target = target
+                mod.wrap_method, mod.wrap_mode, mod.cull_face = 'PROJECT', 'ON_SURFACE', 'BACK'
+                for letter, value in zip('xyz', ray):
+                    setattr(mod, 'use_project_'+letter, bool(value))
+                mod.use_negative_direction = ray[axis] == -1
+                mod.use_positive_direction = ray[axis] == 1
+                mod.offset, mod.project_limit = lift+offset, travel
+        bpy.context.view_layer.update()
+    stack = list(obj.modifiers)[:len(_DETAIL_STACK)]
+    if (tuple((m.name, m.type) for m in stack) != _DETAIL_STACK
+            or any(not m.show_viewport or not m.show_render or m.vertex_group
+                   or (curve and not m.use_apply_on_spline) for m in stack)):
+        raise ValueError(obj.name+': missing or altered detail stack')
+    for index, wanted in matrices.items():
+        hook = stack[index]
+        if (hook.object != target or hook.subtarget or hook.strength != 1
+                or hook.falloff_type != 'NONE' or tuple(hook.vertex_indices) != indices
+                or any(not abs(a-b) <= (error if j == 3 else 1e-6)
+                       for r, s in zip(hook.matrix_inverse, wanted)
+                       for j, (a, b) in enumerate(zip(r, s)))):
+            raise ValueError(obj.name+': invalid ray translation or changed object transform')
+    wrap = stack[1]
+    if (wrap.target != target or _project_settings(wrap, (1, 1, 1)) != (axis, ray[axis])
+            or abs(wrap.offset-lift-offset) > error or abs(wrap.project_limit-travel) > error):
+        raise ValueError(obj.name+': invalid native projection')
+
+
+def _follow(target, details, axis, direction, max_travel, tolerance, install):
+    import bpy
+    from collections.abc import Mapping
+    from mathutils import Vector
+    from surface_mount import _independent_host, _surface as host_surface
+
+    if (not isinstance(details, Mapping) or not details or axis not in ('X', 'Y', 'Z')
+            or isinstance(direction, bool) or direction not in (-1, 1)):
+        raise ValueError('supply a detail-to-offset mapping, local axis and direction -1 or +1')
+    limit = _number(max_travel, 'max_travel')
+    tol = _number(tolerance, 'tolerance')
+    if not 0 < tol < limit or limit > 1e30:
+        raise ValueError('require a positive tolerance below max_travel')
+    bpy.context.view_layer.update()
+    _detail_target(target)
+    tree, origin, _, precision = host_surface(target)
+    # The paired translations place each ray outside the entire signed travel
+    # interval. Even when the panel moves past the original detail it is hit
+    # from the same side. On a native miss the two translations cancel.
+    lift = limit + 2*tol
+    local_ray = Vector(tuple(direction if k == axis else 0 for k in 'XYZ'))
+    created, active, reports = [], {}, {}
+    try:
+        for obj, value in details.items():
+            offset = _number(value, 'offset')
+            matrix, scales = _static(obj, 'detail', ('MESH', 'CURVE'))
+            if (obj == target or any(abs(s-1) > 1e-6 for s in scales)
+                    or obj.data.users != 1 or not 0 <= offset < 1e30):
+                raise ValueError('use separate single-user details, unit scale and nonnegative offsets')
+            _independent_host(target, obj)
+            curve = obj.type == 'CURVE'
+            stack = list(obj.modifiers)
+            suffix = stack if install else stack[len(_DETAIL_STACK):]
+            if suffix and (curve or len(suffix) != 1 or suffix[0].type != 'SOLIDIFY'
+                           or not suffix[0].show_render or not suffix[0].show_viewport):
+                raise ValueError('only a final mesh Solidify is supported on a detail')
+            points = _knots(obj.data) if curve else [v.co.copy() for v in obj.data.vertices]
+            if not points or (not curve and not obj.data.polygons):
+                raise ValueError('empty surface detail')
+            count = len(points)*(3 if curve else 1)
+            basis = obj.matrix_world.to_3x3()
+            ray = basis @ local_ray
+            travel = 2*lift + offset
+            error = max(precision, _world_precision(matrix, points), _precision((travel,)),
+                        _precision(x for p in points for x in p), _precision(obj.matrix_world.translation))
+            if tol <= error:
+                raise ValueError('detail precision cannot resolve tolerance')
+            expected = []
+            translation = obj.matrix_world.translation - origin
+            for i, p in enumerate(points):
+                start = basis @ p + translation - lift*ray
+                hit, distance, margin = _hit(tree, start, ray, travel, tol, error, obj.name+' '+str(i))
+                dest = Vector(hit) - offset*ray
+                if abs(distance-lift-offset)+margin > limit:
+                    raise ValueError(obj.name+': contact exceeds max_travel')
+                expected.append(dest)
+            if install:
+                active[obj] = obj.modifiers.active
+            _detail_stack(obj, target, local_ray, lift, offset, tuple(range(count)),
+                          error, created if install else None)
+            actual = _detail_output(obj, suffix)
+            if len(actual) != len(points):
+                raise ValueError('native projection changed control count')
+            residual, moved = [], []
+            for p, out, dest in zip(points, actual, expected):
+                delta = basis @ (Vector(out)-p)
+                gap = (basis @ Vector(out)+translation-dest).length
+                if not gap <= tol or not delta.length <= limit:
+                    raise ValueError(obj.name+': evaluated detail misses contact or exceeds max_travel')
+                residual.append(gap)
+                moved.append(delta.length)
+            reports[obj.name] = dict(controls=len(points), maxError=max(residual),
+                                     maxTravel=max(moved), offset=offset)
+    except BaseException:
+        for obj, mod in reversed(created):
+            obj.modifiers.remove(mod)
+        for obj, mod in active.items():
+            obj.modifiers.active = mod
+        bpy.context.view_layer.update()
+        raise
+    return reports
+
+
+def bind_surface_details(target, *, details, axis, direction, max_travel, tolerance):
+    """Install live one-sided surface followers on a group of mesh skins and 3D Bezier curves.
+
+    Map each object to its nonnegative stand-off along the opposite of the
+    selected local ray. Use fixed unit-scale transforms and automatic handles.
+    Blender follows later panel edits without Python. Check each new pose
+    with check_surface_details. A failed installation removes all additions.
+    """
+    return _follow(target, details, axis, direction, max_travel, tolerance, True)
+
+
+def check_surface_details(target, *, details, axis, direction, max_travel, tolerance):
+    """Recheck native stacks and first-hit distances at all base vertices and Bezier knots.
+
+    Repeat the bind arguments after reopening or editing. A missed native
+    projection can leave a control at rest. Rejection does not undo a panel
+    edit. Inspect the swept profile, spaces between knots, finished thickness
+    and other surfaces separately.
+    """
+    return _follow(target, details, axis, direction, max_travel, tolerance, False)

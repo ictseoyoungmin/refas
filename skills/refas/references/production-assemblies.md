@@ -8,6 +8,7 @@ For the enclosing surface itself, use [surface construction](production-surfaces
 - [Overlapping shells](#shape-both-sides-of-an-overlap) and [saved interface edits](#edit-a-saved-paired-interface)
 - [Seated cover](#cut-a-seated-cover-from-the-housing) and [support pads](#seat-the-pads-of-an-independently-shaped-shell)
 - [Blind seats and rigid insert groups](#refit-inserts-and-their-blind-seats)
+- [Live trim and markings on edited panels](#keep-trim-on-an-edited-panel)
 - [Rigid mounting](#mount-rigid-details-on-the-actual-surface) and [flexible layers](#fit-prepared-flexible-surface-layers)
 - [Motion hierarchy](#make-the-motion-hierarchy-explicit) and [deforming attachments](#follow-a-deforming-surface-with-an-attached-section)
 - [Pose checks](#exercise-a-limited-useful-pose), [animation](#deliver-useful-animation) and [component revisions](#revise-a-component-without-disturbing-the-assembly)
@@ -654,6 +655,55 @@ not a guarantee of full-part collision clearance. Animated target deformation
 requires deliberate baking and playback checks for delivery; this operation
 does not bake it. Flexible piping needs deformation of its own sections or
 mesh, rather than one rigid parent frame for an entire long trim.
+
+## Keep trim on an edited panel
+
+Use `surface_project.bind_surface_details` when a stripe, thin panel or
+round Bezier trim must follow a panel reshaped along an authored axis.
+Choose it for a single visible surface along that direction. For a masked
+static patch use [project_region](#fit-prepared-flexible-surface-layers).
+For rigid hardware use [a mount](#mount-rigid-details-on-the-actual-surface)
+or [a receiving seat](#refit-inserts-and-their-blind-seats).
+
+Bind once before changing the panel. Here the outside is local +Z on
+each detail. The stripe's top lies 0.4 mm above the surface and the trim
+knots sit on it. The example uses metres.
+
+```python
+from surface_project import bind_surface_details, check_surface_details
+
+options = dict(details={stripe: .0004, trim: 0.0},
+               axis='Z', direction=-1, max_travel=.003, tolerance=.00001)
+initial = bind_surface_details(panel, **options)
+# After changing the cage and completing any rigid seat refit
+observed = check_surface_details(panel, **options)
+```
+
+Map each object to its nonnegative offset opposite the local ray. Choose
+X, Y or Z and direction 1 or -1. Travel is measured from each original
+control in world units. Keep the transforms fixed and the scale applied.
+Use visible, unparented static objects. Each mesh detail needs its own
+skin, optionally with a final Solidify. Use 3D Bezier curves with AUTO
+handles and round profiles. The host may have subdivision, shell, bevel,
+triangulation, weighted normals, corner-normal transfers and static
+Boolean cuts with plain mesh operands. Keep the intended
+side clear throughout the travel range.
+
+The saved Hook, Project Shrinkwrap and return Hook start the rays outside
+the edit range, then remove the extra distance. They run on the original
+points before thickness or curve bevel. They follow cage edits in Blender
+without a handler, even after reopening. Keep the three modifiers together.
+On a failed installation the entire batch is removed. Remove all three
+from each detail before changing the binding parameters.
+
+Rebuild the options with the reopened objects and call
+`check_surface_details` after each shape change. It checks the live stack,
+first visible hit, travel and actual axial fit at every vertex or knot.
+A native miss may leave a control at rest. A failed check leaves the edit
+in place for correction. A different layer entering the ray can become its
+first hit. Inspect the line between knots, the finished underside, openings
+and nearby parts separately. This does not follow tangential sliding.
+Keep the native file before converting final curves for mesh delivery.
 
 ## Fit prepared flexible surface layers
 
