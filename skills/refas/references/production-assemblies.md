@@ -7,6 +7,7 @@ For the enclosing surface itself, use [surface construction](production-surfaces
 - [Supported joint](#construct-a-supported-native-joint) and [shared datum](#construct-mating-parts-from-one-datum)
 - [Overlapping shells](#shape-both-sides-of-an-overlap) and [saved interface edits](#edit-a-saved-paired-interface)
 - [Seated cover](#cut-a-seated-cover-from-the-housing) and [support pads](#seat-the-pads-of-an-independently-shaped-shell)
+- [Blind seats and rigid insert groups](#refit-inserts-and-their-blind-seats)
 - [Rigid mounting](#mount-rigid-details-on-the-actual-surface) and [flexible layers](#fit-prepared-flexible-surface-layers)
 - [Motion hierarchy](#make-the-motion-hierarchy-explicit) and [deforming attachments](#follow-a-deforming-surface-with-an-attached-section)
 - [Pose checks](#exercise-a-limited-useful-pose), [animation](#deliver-useful-animation) and [component revisions](#revise-a-component-without-disturbing-the-assembly)
@@ -488,6 +489,66 @@ seat_support_faces(shroud, carrier, face_pairs=[(cap_front, land_front),
 ```
 
 The operation extends or trims the existing wall ends to place the complete convex cap inside its chosen convex planar land. Each cap can meet a different slope. Its shoulder must stay upstream throughout the adjustment. The other vertices, painted UVs and indices stay in place. Supply an editable single-user base cage before deformation or finishing modifiers. A support crossing a fold needs an authored split or a different seat. After changing the carrier, run the fit again within the new bound. Inspect surrounding clearance, the free edge and a moving pose on the finished assembly.
+
+## Refit inserts and their blind seats
+
+Use `recess.seat_inserts` for an existing closed insert and rigid companions
+that need a matching pocket in a static solid. Choose the outside anchor,
+the actual bearing area on the underside and how much of the insert remains
+exposed. The pocket depth includes the axial gap. Leave lateral space in
+the convex outline for the complete finished insert. For an open passage
+use the [supported joint](#construct-a-supported-native-joint).
+
+Example in metres for a rectangular insert extending 4 mm below its local
+origin, with a second mesh already aligned to it. Its local +Z points out
+and +X follows the projected tangent. The sample centroid lands at the
+pocket centre. Each sample and the centroid must lie on the actual flat
+underside. A ring with an empty centre needs a different support design.
+
+```python
+from recess import seat_inserts
+
+seats = {'Locating pocket': dict(
+    part=insert, companions=(cap,),
+    ray_origin=(0, 0, .025), ray_direction=(0, 0, -1), tangent=(1, 0, 0),
+    outline=[(-.006, -.005), (.006, -.005), (.006, .005), (-.006, .005)],
+    depth=.00405, min_floor=.002, min_wall=.001, max_distance=.04,
+    contact_points=[(x, y, -.004) for x in (-.003, .003) for y in (-.002, .002)],
+    clearance=.000045, max_gap=.00007)}
+report = seat_inserts(panel, seats=seats, neighbors=(bracket,),
+                      max_travel=.01, meters_per_unit=1)
+```
+
+Add one entry per seat in construction order. Use distinct visible,
+unparented static meshes. Prepare the hardware assembly with its internal
+fits already resolved. Keep face diagonals stable on curved panels before
+cutting. Reopen, edit the panel, then rerun the same ordered terminal set of
+names with revised dimensions or anchors. Keep one seat group per host.
+The cutters record their ordered names to prevent incomplete revisions.
+Use a gap that keeps the actual bearing below the original surface anchor.
+The objects, cutters and native Boolean modifiers stay editable. Changed
+topology invalidates bindings.
+The call restores its own cuts and hardware transforms on failure. A prior
+panel edit remains in place, so keep a native revision before editing.
+
+Lengths use world units except for part-local samples and the intersection
+tolerance in metres. The travel bound applies to hardware cage vertices.
+Check the reported gaps and sampled material, then inspect sections at
+thin areas. The evaluated interference check covers the host and hardware
+against each other and explicit neighbors at the current pose. An incomplete
+audit blocks the edit. Remaining wall and floor checks are finite samples.
+Inspect the whole assembly separately and recheck motion after refitting.
+
+Compare a matched highlight across the uncut and cut panel. A small pocket
+can leave a faceted reflection on a smooth curved skin. For finishing,
+copy the evaluated cut mesh as a hidden, non-rendering construction mesh.
+On this copy, interpolate the pre-cut normals only at coincident outer
+skin corners. Preserve the cut walls and floor, even where they share
+rim vertices. After the seats, use Data Transfer for custom corner normals
+by matching topology. Direct nearest-face transfer onto the whole object
+can bend the wall normals. Check both sides of the rim and unchanged
+evaluated geometry. Keep the pre-finish revision with the seats last.
+Rebuild the normals after refitting and recheck trim and markings.
 
 ## Mount rigid details on the actual surface
 
