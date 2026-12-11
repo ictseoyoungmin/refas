@@ -60,6 +60,14 @@ class CapabilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 search(**args)
 
+    def test_live_trim_queries_find_binding_and_recheck(self):
+        for query in ('live trim', 'flexible markings', '장식선 추종', '패널 무늬'):
+            row = search(query=query)['matches'][0]
+            self.assertEqual(row['id'], 'live-trim')
+            self.assertEqual([f['name'] for f in row['callables']],
+                             ['surface_project.bind_surface_details', 'surface_project.check_surface_details'])
+            self.assertIn('max_travel', row['callables'][0]['signature'])
+
     def test_mating_intents_find_construction_as_well_as_motion(self):
         for query in ('reseat', 'rivet socket', '리벳 소켓', '삽입 깊이'):
             seat = search(query=query)['matches'][0]

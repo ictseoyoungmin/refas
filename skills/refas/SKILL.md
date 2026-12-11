@@ -52,6 +52,7 @@ Choose the largest visible differences and translate each into an object, contro
 | Correct cage layout but evaluated profile or depth misses measured stations | [Fit selected controls to surface samples](references/production-surfaces.md#fit-the-evaluated-surface-to-measured-samples) and protect adjacent stations. |
 | Missing shoulder, crease, recess or curvature control | Add the required edge/section structure, or replace the cage when the existing layout cannot express it. |
 | Continuous skin split into overlapping plates, or disconnected aperture and host | Reconstruct the host and shared boundary; refit separate inserts to that boundary. |
+| Trim sinks into a revised panel or markings float | [Bind live mesh skins and curved trim](references/production-assemblies.md#keep-trim-on-an-edited-panel) and verify their gaps after changing the host. |
 | Changed mating boundary or pivot invalidates a seat, support or passage | [Refit rigid groups and their blind seats](references/production-assemblies.md#refit-inserts-and-their-blind-seats) or edit the other mating surfaces together, then resample the affected motion. |
 | Source views disagree under the chosen camera or correspondence | Revisit camera, feature correspondence or inferred depth; recapture compared revisions under the revised specification. |
 
