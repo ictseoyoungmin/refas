@@ -2,6 +2,13 @@
 
 All notable RefAs changes are documented here. RefAs follows semantic versioning.
 
+## Unreleased
+
+- Fit selected cage vertices to measured surface distances and orthographic
+  profiles after native modifiers. Check finite protected samples and restore
+  the original cage on failure ([#538](https://github.com/ictseoyoungmin/refas/issues/538)).
+  Existing cage edits, CLI commands and saved native projects remain compatible.
+
 ## 2.5.0 — 2026-12-07
 
 Release record [#536](https://github.com/ictseoyoungmin/refas/issues/536) tracks exact-main publication and installation of the actual public archive. Existing saved projects remain readable without migration. Source-form acceptance remains separate from this release.

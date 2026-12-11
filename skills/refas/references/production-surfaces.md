@@ -10,7 +10,7 @@ overlap or move together.
 | --- | --- |
 | Primary surfaces | [Native cage](#shape-a-sparse-native-cage), [sections](#interpolate-corresponding-sections), [boundary surfaces](#create-surfaces-from-outlines-and-sections), [enclosure](#compose-an-enclosure-around-an-inset) |
 | Mesh construction edits | [Host features](#shape-a-feature-in-the-host-faces), [boundary bridge](#join-existing-cage-boundaries) |
-| Form deformation | [Sculpt](#reshape-the-whole-or-a-masked-region), [local targets](#edit-several-local-targets-with-a-fixed-surrounding-cage), [lattice](#shape-a-region-with-an-editable-lattice) |
+| Form deformation | [Sculpt](#reshape-the-whole-or-a-masked-region), [local targets](#edit-several-local-targets-with-a-fixed-surrounding-cage), [evaluated surface](#fit-the-evaluated-surface-to-measured-samples), [lattice](#shape-a-region-with-an-editable-lattice) |
 | Material walls | [Inward wall](#give-an-authored-skin-an-inward-wall), [thickness field](#grade-a-thickness-field) |
 | Cuts and openings | [Prepared solid operations](#cut-or-combine-prepared-forms), [blind recess](#cut-a-blind-recess-from-a-surface-outline), [native cutter](#use-a-native-cutter-for-other-boolean-constructions) |
 | Surface finish | [Engraving](#engrave-a-path-on-the-form), [curves](#shape-cables-and-trim-with-native-curves), [paint](#paint-a-surface-finish-on-the-host) |
@@ -960,6 +960,52 @@ the side and the hard-surface crease in context: smoother displacement is not
 automatically better source geometry. Use native proportional editing or a
 lattice directly when those controls suit the correction. Large rotations,
 rigid-detail preservation and continuous collision avoidance are not promised.
+
+## Fit the evaluated surface to measured samples
+
+Use `local_edit.fit_surface` when the cage has the right structure but its
+finished profile or surface height misses a known target. Keep the controls
+sparse. For example, correct a subdivided rim from the side and preserve the
+next station. On an orthographic image, convert the annotated profile position
+to a world distance from an exterior scan origin using the same camera frame
+and scale as the review. For a view along −Z, a scan from X=0.15 toward −X
+that must reach X=0.103 has target 0.047. Use independent scans for other
+view directions. Do not infer a surface depth from one silhouette.
+
+```python
+from local_edit import fit_surface
+
+# Existing rim, in world metres. Vertices 12 and 19 control its right edge.
+scan = dict(direction=(-1, 0, 0), view=(0, 0, -1))
+result = fit_surface(
+    rim, controls={12: (1, 0, 0), 19: (1, 0, 0)},
+    samples=[
+        dict(name='lip', origin=(.15, .02, 0), **scan,
+             target=.047, tolerance=.0003),
+        dict(name='neighbor', origin=(.15, .04, 0), **scan,
+             target=None, tolerance=.0004),
+    ], max_displacement=.012, probe=.0005)
+```
+
+- With `view`, measure this object's first outer profile along the scan,
+  including the evaluated shell. Start beyond the whole section. The view
+  must be perpendicular to the scan. Interior lines and occlusion by other
+  objects require separate inspection.
+- Omit `view` for the distance to a front-facing first ray hit. For example,
+  a ray from (0, 0, .1) along −Z to Z=.01 has target .09. The hit can change
+  faces during deformation. Use `target=None` to hold a named distance within
+  its tolerance. Include at least one positive target.
+- Each control has one world axis. Only those basis vertices move. Use the
+  static mesh and modifier order supported by `edit_region` above. The solver
+  measures finite differences over 1–24 controls and 1–96 samples. Use a
+  probe larger than storage tolerance (default 1e-5 world units) and no
+  larger than the displacement limit. Each sample tolerance must cover
+  storage tolerance. Damping regularizes the step. Keep probes clear of
+  grazing rays and silhouette switches.
+- Review `result['observations']` and check unsampled sections, neighbors
+  and intersections after the edit. A miss, unresolved solve or failed
+  bound restores the original coordinates. If the profile requires a new
+  crease or opening, rebuild that boundary before fitting again.
 
 ## Shape a region with an editable lattice
 

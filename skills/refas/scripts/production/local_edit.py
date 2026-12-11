@@ -475,3 +475,273 @@ def edit_region(mesh, *, region, handles, max_displacement, distances=(), shell_
                 mesh.data.vertices[i].co = local[i]
             mesh.data.update()
             bpy.context.view_layer.update()
+
+
+def _fit_step(columns, residual, damping):
+    """Small damped least-squares correction using Cholesky on J'J + d²I."""
+    lower, y = [], []
+    for i, col in enumerate(columns):
+        row = []
+        for j, prev in enumerate(lower):
+            row.append((_dot(col, columns[j]) - _dot(row, prev)) / prev[j])
+        diag = _dot(col, col) + damping*damping - _dot(row, row)
+        if not math.isfinite(diag) or diag <= 0:
+            raise ValueError('unresolved fit system, increase damping')
+        pivot = math.sqrt(diag)
+        y.append((_dot(col, residual) - _dot(row, y)) / pivot)
+        lower.append(row + [pivot])
+    step = [0.] * len(columns)
+    for i in reversed(range(len(columns))):
+        tail = math.fsum(lower[j][i]*step[j] for j in range(i+1, len(step)))
+        step[i] = (y[i] - tail) / lower[i][i]
+    if not all(math.isfinite(x) for x in step):
+        raise ValueError('nonfinite fit step')
+    return step
+
+
+def _unit(value, name):
+    v = _point(value, name)
+    scale = max(map(abs, v))
+    if not scale:
+        raise ValueError(name + ' needs a nonzero finite direction')
+    scaled = tuple(x/scale for x in v)
+    length = math.hypot(*scaled)
+    return tuple(x/length for x in scaled)
+
+
+def _fit_samples(samples, tolerance):
+    result, names = [], set()
+    required = {'name', 'origin', 'direction', 'target', 'tolerance'}
+    if not isinstance(samples, (list, tuple)) or not 1 <= len(samples) <= 96:
+        raise ValueError('provide 1 to 96 named fit samples')
+    for s in samples:
+        if not isinstance(s, Mapping) or set(s) not in (required, required | {'view'}):
+            raise ValueError('sample requires name, origin, direction, target, tolerance and optional view')
+        name = s['name']
+        if not isinstance(name, str) or not name.strip() or name in names:
+            raise ValueError('fit sample names must be unique and nonempty')
+        names.add(name)
+        origin = _point(s['origin'], name)
+        direction = _unit(s['direction'], name)
+        target = None if s['target'] is None else _number(s['target'], name)
+        bound = _number(s['tolerance'], name)
+        if bound < tolerance or (target is not None and target <= 0):
+            raise ValueError(name + ': need positive target and sample tolerance >= storage tolerance')
+        normal = None
+        if 'view' in s:
+            view = _unit(s['view'], name)
+            if abs(_dot(direction, view)) > 1e-7:
+                raise ValueError(name + ': scan direction must be perpendicular to the orthographic view')
+            normal = _cross(direction, view)
+        result.append((name, origin, direction, normal, target, bound))
+    if not any(s[4] is not None for s in result):
+        raise ValueError('at least one target is required')
+    return result
+
+
+def _outer_distance(points, edges, origin, direction, normal):
+    # Extremum of a triangle sliced by the viewing plane lies on an edge.
+    # Keep the first exterior, including coincident edges and isolated tips.
+    side, d = [], []
+    for p in points:
+        delta = _sub(p, origin)
+        h = _dot(normal, delta)
+        # Allow for roundoff in the normalized viewing plane and dot product.
+        side.append(0. if abs(h) <= 16*math.ulp(max(map(abs, delta))) else h)
+        d.append(_dot(direction, delta))
+    first = min((v for v, h in zip(d, side) if h == 0), default=math.inf)
+    for i, j in edges:
+        a, b = side[i], side[j]
+        if a < 0 < b or b < 0 < a:
+            first = min(first, d[i] + (d[j]-d[i])*(a/(a-b)))
+    return first
+
+
+def _first_distance(points, triangles, origin, direction):
+    """Project along the dominant axis without rounding a world ray to float32.
+
+    The signed edge tests include shared edges. Opposite windings at the
+    foremost distance indicate a grazing or ambiguous sample.
+    """
+    k = max(range(3), key=lambda i: abs(direction[i]))
+    u, v = (k+1) % 3, (k+2) % 3
+    if direction[k] < 0:
+        u, v = v, u
+    projected = []
+    for p in points:
+        t = (p[k]-origin[k])/direction[k]
+        projected.append(((p[u]-origin[u])-direction[u]*t, (p[v]-origin[v])-direction[v]*t, t))
+    nearest, facing = math.inf, 0.
+    for i, j, k in triangles:
+        ax, ay, az = projected[i]
+        bx, by, bz = projected[j]
+        cx, cy, cz = projected[k]
+        if ((ax > 0 and bx > 0 and cx > 0) or (ax < 0 and bx < 0 and cx < 0)
+                or (ay > 0 and by > 0 and cy > 0) or (ay < 0 and by < 0 and cy < 0)):
+            continue
+        a, b, c = bx*cy-by*cx, cx*ay-cy*ax, ax*by-ay*bx
+        if min(a, b, c) < 0 < max(a, b, c):
+            continue
+        det = a+b+c
+        if det == 0:
+            # Edge-on triangle through the ray. Projected edges cross the
+            # origin at the near/far limits of a coplanar interval.
+            spans = (ax, bx, cx) if any((ax, bx, cx)) else (ay, by, cy)
+            depth = (az, bz, cz)
+            cuts = [z for x, z in zip(spans, depth) if x == 0]
+            for m in range(3):
+                x, y = spans[m-1], spans[m]
+                if x < 0 < y or y < 0 < x:
+                    cuts.append(depth[m-1] + (depth[m]-depth[m-1])*(x/(x-y)))
+            if not cuts or max(cuts) < 0:
+                continue
+            t, cosine = max(0., min(cuts)), 0.
+        else:
+            t = math.fsum((a*az, b*bz, c*cz))/det
+            if t < 0:
+                continue
+            normal = _cross(_sub(points[j], points[i]), _sub(points[k], points[i]))
+            length = math.hypot(*normal)
+            cosine = -_dot(normal, direction)/length if length else 0.
+        if math.isclose(t, nearest, rel_tol=1e-14):
+            facing = min(facing, cosine)
+        elif t < nearest:
+            facing = cosine
+        nearest = min(t, nearest)
+    if not math.isfinite(nearest) or facing <= 1e-6:
+        raise ValueError('missing, back-facing or grazing first hit')
+    return nearest
+
+
+def _fit_measure(mesh, matrix, specs, tolerance):
+    local, _, triangles = _evaluate(mesh)
+    points = _world(matrix, local)
+    if not triangles or _precision(points) > tolerance:
+        raise ValueError('unresolved evaluated surface or inadequate coordinate precision')
+    edges = None
+    distances = []
+    for name, origin, direction, normal, _, _ in specs:
+        if _precision((origin,)) > tolerance:
+            raise ValueError(name + ': inadequate origin precision')
+        if normal is None:
+            try:
+                value = _first_distance(points, triangles, origin, direction)
+            except ValueError as exc:
+                raise ValueError(f'{name}: {exc}') from exc
+        else:
+            if edges is None:
+                edges = {tuple(sorted((t[k-1], t[k]))) for t in triangles for k in range(3)}
+            value = _outer_distance(points, edges, origin, direction, normal)
+        if not 0 < value < math.inf:
+            raise ValueError(name + ': sample missed or origin is not outside the measured profile')
+        distances.append(value)
+    return distances
+
+
+def fit_surface(mesh, *, controls, samples, max_displacement, probe, iterations=4,
+                damping=0.01, tolerance=1e-5):
+    """Fit sparse cage controls to finite observations on the evaluated mesh.
+
+    controls maps vertex indices to world movement axes. Each named sample
+    specifies world origin, direction, target distance (None preserves the
+    initial distance) and absolute tolerance. Add perpendicular view for an
+    orthographic outer contour instead of a front-facing first ray hit.
+    Distances are in world units. Only this object's viewport evaluation is
+    sampled. Different rays can hit different faces after an edit. No contact,
+    continuous silhouette, global shape or correspondence guarantee.
+
+    Use small edits on static meshes accepted by edit_region. Trials always
+    start from the same coordinates. Recheck the stored edit, or restore the
+    original cage on failure. A failed local solve does not prove infeasibility.
+    """
+    import bpy
+    if not isinstance(controls, Mapping) or not 1 <= len(controls) <= 24:
+        raise ValueError('provide 1 to 24 control axes')
+    if isinstance(iterations, bool) or not isinstance(iterations, Integral) or not 1 <= iterations <= 12:
+        raise ValueError('iterations must be an integer from 1 to 12')
+    maximum, probe, damping, tolerance = (
+        _number(x, label) for x, label in ((max_displacement, 'max_displacement'), (probe, 'probe'),
+                                          (damping, 'damping'), (tolerance, 'tolerance')))
+    if not 0 < tolerance < probe <= maximum or not 0 < damping <= 1:
+        raise ValueError('require 0 < tolerance < probe <= max_displacement and damping in (0, 1]')
+    specs = _fit_samples(samples, tolerance)
+    bpy.context.view_layer.update()
+    matrix = _static(mesh, 'source')
+    indices = _indices(controls, len(mesh.data.vertices), 'controls')
+    axes = [_unit(controls[i], 'control') for i in indices]
+    local = [tuple(mesh.data.vertices[i].co) for i in indices]
+    world = _world(matrix, local)
+    args = dict(region=indices, max_displacement=maximum, tolerance=tolerance)
+    # Check data ownership, context, stack, precision and cage before probing.
+    edit_region(mesh, handles=dict(zip(indices, world)), **args)
+    start = _fit_measure(mesh, matrix, specs, tolerance)
+    targets = [s[4] if s[4] is not None else v for s, v in zip(specs, start)]
+    bounds = [s[5] for s in specs]
+    tightest = min(bounds)
+    weights = [tightest/b for b in bounds]
+    inverse = mesh.matrix_world.to_3x3().inverted()
+    from mathutils import Vector
+    local_axes = [tuple(inverse @ Vector(axis)) for axis in axes]
+
+    def place(amounts):
+        for i, p, axis, amount in zip(indices, local, local_axes, amounts):
+            mesh.data.vertices[i].co = tuple(v+a*amount for v, a in zip(p, axis))
+        mesh.data.update()
+
+    def loss(values):
+        return math.hypot(*((v-t)*w for v, t, w in zip(values, targets, weights)))
+
+    def satisfied(values):
+        return all(abs(v-t) <= b for v, t, b in zip(values, targets, bounds))
+
+    def trial(amounts):
+        place(amounts)
+        return _fit_measure(mesh, matrix, specs, tolerance)
+
+    x, current = [0.] * len(indices), start
+    committed = False
+    try:
+        for count in range(iterations+1):
+            if satisfied(current):
+                break
+            if count == iterations:
+                raise ValueError('evaluated fit did not satisfy all sample bounds')
+            columns = []
+            for i, amount in enumerate(x):
+                shifted = x.copy()
+                h = probe if amount <= 0 else -probe
+                shifted[i] += h
+                observed = trial(shifted)
+                if observed == current and abs(amount-h) <= maximum:
+                    h = -h
+                    shifted[i] = amount+h
+                    observed = trial(shifted)
+                columns.append([(a-b)*w/h for a, b, w in zip(observed, current, weights)])
+            residual = [(t-v)*w for t, v, w in zip(targets, current, weights)]
+            step = _fit_step(columns, residual, damping)
+            for k in range(6):
+                proposal = [max(-maximum, min(maximum, a+b/(2**k))) for a, b in zip(x, step)]
+                values = trial(proposal)
+                if satisfied(values) or loss(values) < loss(current):
+                    x, current = proposal, values
+                    break
+            else:
+                raise ValueError('no improving bounded surface fit step')
+        place([0.] * len(x))
+        handles = {i: tuple(v+a*d for v, a in zip(p, axis))
+                   for i, p, axis, d in zip(indices, world, axes, x)}
+        report = edit_region(mesh, handles=handles, **args)
+        actual = _fit_measure(mesh, matrix, specs, tolerance)
+        if not satisfied(actual):
+            raise ValueError('stored evaluated fit exceeds sample bounds')
+        report.update(iterations=count, observations=[
+            dict(name=s[0], kind='profile' if s[3] is not None else 'ray', before=b,
+                 target=t, actual=v, tolerance=s[5], protected=s[4] is None)
+            for s, b, t, v in zip(specs, start, targets, actual)],
+            scope='named evaluated samples only, other surface points may move, no collision guarantee')
+        committed = True
+        return report
+    finally:
+        if not committed:
+            place([0.] * len(x))
+            bpy.context.view_layer.update()
