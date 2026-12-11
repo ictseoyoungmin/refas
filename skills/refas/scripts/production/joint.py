@@ -1,4 +1,4 @@
-"""Construct axial passages, inspect radial fits and bind native rigid motion.
+"""Construct axial passages, inspect radial and end gaps and bind rigid motion.
 
 The author supplies the receiving bodies, supports and moving side. These
 operations do not find missing supports or certify continuous clearance. Native
@@ -257,6 +257,26 @@ def cut_axial_passage(name, *, receivers, origin, axis, radius, span, segments=6
     return tuple(cutters)
 
 
+def _fit_pair(first, second, label, clearance, samples):
+    import bpy
+    try:
+        bounds = tuple(_number(v, 'clearance') for v in clearance)
+    except TypeError as exc:
+        raise ValueError('supply a clearance pair') from exc
+    if len(bounds) != 2 or not 0 <= bounds[0] < bounds[1]:
+        raise ValueError('clearance must contain increasing nonnegative bounds')
+    if isinstance(samples, bool) or not isinstance(samples, Integral) or not 8 <= samples <= 256:
+        raise ValueError('samples must be an integer from 8 to 256 per circle')
+    bpy.context.view_layer.update()
+    for obj in _objects((first, second), label):
+        mesh_form._object(obj, obj.name)
+        if obj.get('refas_role', 'asset') != 'asset' or obj.hide_render or not obj.visible_get():
+            raise ValueError(obj.name + ' must be a visible asset mesh')
+        if mesh_form._solid(obj)['components'] != 1:
+            raise ValueError(obj.name + ' must be one connected solid')
+    return bounds, int(samples)
+
+
 def check_axial_fit(shaft, receiver, *, origin, axis, stations, clearance, samples=61):
     """Measure radial gaps between two evaluated solids in the current pose.
 
@@ -272,27 +292,14 @@ def check_axial_fit(shaft, receiver, *, origin, axis, stations, clearance, sampl
     receiver separately. These samples do not establish a continuous passage,
     axial retention, shoulder support or absence of collisions elsewhere.
     """
-    import bpy
     frame = _frame(origin, axis)
     try:
         levels = sorted(_number(v, 'station') for v in stations)
-        bounds = tuple(_number(v, 'clearance') for v in clearance)
     except TypeError as exc:
-        raise ValueError('supply finite axial stations and a clearance pair') from exc
+        raise ValueError('supply finite axial stations') from exc
     if len(levels) < 2:
         raise ValueError('select at least two axial stations inside the engagement')
-    if len(bounds) != 2 or not 0 <= bounds[0] < bounds[1]:
-        raise ValueError('clearance must contain increasing nonnegative bounds')
-    if isinstance(samples, bool) or not isinstance(samples, Integral) or not 8 <= samples <= 256:
-        raise ValueError('samples must be an integer from 8 to 256 per station')
-    samples = int(samples)
-    bpy.context.view_layer.update()
-    for obj in _objects((shaft, receiver), 'shaft and receiver'):
-        mesh_form._object(obj, obj.name)
-        if obj.get('refas_role', 'asset') != 'asset' or obj.hide_render or not obj.visible_get():
-            raise ValueError(obj.name + ' must be a visible asset mesh')
-        if mesh_form._solid(obj)['components'] != 1:
-            raise ValueError(obj.name + ' must be one connected solid')
+    bounds, samples = _fit_pair(shaft, receiver, 'shaft and receiver', clearance, samples)
 
     bore, bore_offset, _, bore_error = _surface(receiver)
     pin, pin_offset, _, pin_error = _surface(shaft)
@@ -321,6 +328,61 @@ def check_axial_fit(shaft, receiver, *, origin, axis, stations, clearance, sampl
                 raise ValueError(where + f'radial clearance {gap:g} outside or unresolved within {bounds}')
             smallest, largest = min(smallest, gap), max(largest, gap)
     return dict(min_clearance=smallest, max_clearance=largest, sample_count=len(levels) * samples)
+
+
+def check_axial_stop(hub, stop, *, origin, axis, radii, clearance, samples=61):
+    """Measure one axial end gap at circular tracks in the current pose.
+
+    Place origin on the world axis in a section through the hub. At each
+    positive radius the starting circle must be inside hub material. Point
+    axis toward one stop. Check the other side separately with the axis
+    reversed. Supply clearance=(minimum, maximum) in Blender world units.
+
+    Return min_clearance, max_clearance and sample_count for the tested rays.
+    Reject missing faces and gaps unresolved within the bounds. The samples
+    do not prove continuous coverage, attachment, retention or load capacity.
+    """
+    frame = _frame(origin, axis)
+    try:
+        tracks = sorted(_number(v, 'radius') for v in radii)
+    except TypeError as exc:
+        raise ValueError('supply positive track radii') from exc
+    if not tracks or tracks[0] <= 0:
+        raise ValueError('select at least one positive track radius')
+    bounds, samples = _fit_pair(hub, stop, 'hub and stop', clearance, samples)
+    body, body_offset, _, body_error = _surface(hub)
+    limit, limit_offset, _, limit_error = _surface(stop)
+    x, y, direction = frame.to_3x3().col
+    precision = max(body_error, limit_error, tracks[-1] * 2**-21)
+    if tracks[0] <= 2 * precision or any(b - a <= 2 * precision for a, b in zip(tracks, tracks[1:])):
+        raise ValueError('use distinct positive track radii beyond native precision')
+    center = frame.translation - body_offset
+    shift = body_offset - limit_offset
+    smallest, largest = math.inf, 0.0
+    for radius in tracks:
+        for i in range(samples):
+            angle = math.tau * i / samples
+            where = f'{hub.name} toward {stop.name}, radius {radius:g}, angle {360*i/samples:g}°: '
+            start = center + radius * (math.cos(angle) * x + math.sin(angle) * y)
+            # Both distances start at the same axial section. Starting at
+            # the hub face instead would skip a stop buried inside the hub.
+            face, outward, _, depth = body.ray_cast(start, direction)
+            if (face is None or not math.isfinite(depth) or outward.dot(direction) <= 1e-5
+                    or depth * outward.dot(direction) <= precision):
+                raise ValueError(where + 'missing outer hub face or track outside hub material')
+            wall, inward, _, distance = limit.ray_cast(start + shift, direction)
+            if wall is None or not math.isfinite(distance) or inward.dot(direction) >= -1e-5:
+                raise ValueError(where + 'missing opposing stop face or interference')
+            gap = distance - depth
+            error = precision / outward.dot(direction) + precision / -inward.dot(direction)
+            if not bounds[0] + error < gap < bounds[1] - error:
+                raise ValueError(where + f'axial clearance {gap:g} outside or unresolved within {bounds}')
+            # A returning flange can obstruct the apparent gap to the first exit.
+            hit, _, _, back = body.ray_cast(wall - shift, -direction, distance)
+            if hit is None or not math.isfinite(back) or abs(back - gap) > error:
+                raise ValueError(where + 'obstructed or unresolved axial gap')
+            smallest, largest = min(smallest, gap), max(largest, gap)
+    return dict(min_clearance=smallest, max_clearance=largest, sample_count=len(tracks) * samples)
 
 
 def bind_joint(name, *, moving, fixed, origin, axis, kind='REVOLUTE', parent=None, limits=None):

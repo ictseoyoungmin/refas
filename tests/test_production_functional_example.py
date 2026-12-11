@@ -80,6 +80,12 @@ for frame in (1,9,17,25,33,41,49):
         assert cutter.parent == receiver and cutter.get('refas_role') == 'construction'
     for name in ('Joint base','Near cheek','Far cheek','Crossing casing','Casing bridge'):
         assert not tree(blade).overlap(tree(bpy.data.objects[name])), (frame,name)
+    # Probe the actual reopened faces, independently of the example's helper.
+    for name, side in (('Near cheek', -1), ('Far cheek', 1)):
+        datum, direction = Vector((.12,0,0)), Vector((0,side,0))
+        end = tree(blade).ray_cast(datum, direction)[3]
+        stop = tree(bpy.data.objects[name]).ray_cast(datum, direction)[3]
+        assert abs(stop - end - .005) < 2e-6, (frame, name, end, stop)
     if frame == 17:
         assert matrix(blade) != neutral
 assert matrix(blade) == neutral

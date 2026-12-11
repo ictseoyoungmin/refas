@@ -15,7 +15,7 @@ BLENDER = os.environ.get('BLENDER_EXE') or shutil.which('blender')
 SETUP = '''
 import bpy, math
 from mathutils import Matrix, Vector, Euler
-from joint import cut_axial_passage, check_axial_fit, bind_joint
+from joint import cut_axial_passage, check_axial_fit, check_axial_stop, bind_joint
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def box(name, lo=(-.2,-.06,-.16), hi=(.2,.06,.16), location=(0,0,0)):
@@ -324,6 +324,76 @@ rejected(lambda:check_axial_fit(shaft,shaft,**options),[shaft],'repeated')
 fit=check_axial_fit(shaft,plate,**options)
 rejected(lambda:check_axial_fit(shaft,plate,**{**options,'clearance':(0,fit['max_clearance']+1e-9)}),
          [plate,shaft],'unresolved')
+''')
+
+    def test_axial_stop_measures_both_oblique_annular_faces_after_reopen(self):
+        self.probe('''
+import json
+base=empty('Carrier')
+base.matrix_world=Matrix.Translation((.2,-.4,.8))@Euler((.2,-.3,.4)).to_matrix().to_4x4()
+parts=[box(n,location=(0,y,0)) for n,y in [('Hub',0),('Left',-.1202),('Right',.1203)]]
+for obj in parts:obj.parent=base
+bpy.context.view_layer.update()
+axis=base.matrix_world.to_3x3()@Vector((0,1,0))
+datum=dict(origin=tuple(base.matrix_world.translation),axis=tuple(3*axis))
+cut_axial_passage('Through',receivers=parts,radius=.02,span=(-.25,.25),**datum)
+for frame,y in [(1,.1203),(7,.124),(13,.1203)]:
+    parts[2].location.y=y
+    parts[2].keyframe_insert('location',index=1,frame=frame)
+bpy.ops.wm.save_as_mainfile(filepath='stop.blend')
+bpy.ops.wm.open_mainfile(filepath='stop.blend',load_ui=False,use_scripts=False)
+hub,left,right=parts=[bpy.data.objects[name] for name in ('Hub','Left','Right')]
+options=dict(origin=datum['origin'],radii=(.04,.09),clearance=(.00012,.00038))
+scene=bpy.context.scene
+for frame in (1,7,13):
+    scene.frame_set(frame)
+    before=state(parts)
+    a=check_axial_stop(hub,left,axis=-axis,**options)
+    assert a['sample_count']==122 and .000199<a['min_clearance']<=a['max_clearance']<.000201,a
+    json.dumps(a,allow_nan=False)
+    if frame==7:
+        rejected(lambda:check_axial_stop(hub,right,axis=axis,**options),parts,'axial clearance')
+    else:
+        b=check_axial_stop(hub,right,axis=5*axis,**options,samples=64)
+        assert b['sample_count']==128 and .000299<b['min_clearance']<=b['max_clearance']<.000301,b
+    assert scene.frame_current==frame and state(parts)==before
+rejected(lambda:check_axial_stop(hub,right,axis=axis,**{**options,'radii':(.01,)}),parts,'hub face')
+''')
+
+    def test_axial_stop_rejects_unsupported_and_interfering_faces(self):
+        self.probe('''
+hub=box('Hub')
+stop=box('Stop',location=(0,.1203,0))
+options=dict(origin=(0,0,0),axis=(0,1,0),radii=(.05,),clearance=(0,.0004))
+def fail(word,**change):
+    rejected(lambda:check_axial_stop(hub,stop,**{**options,**change}),[hub,stop],word)
+fit=check_axial_stop(hub,stop,**options)
+fail('unresolved',clearance=(0,fit['max_clearance']+1e-9))
+fail('missing opposing stop face',axis=(0,-1,0))
+fail('hub face',origin=(0,-.061,0))
+stop.location.x=-.16
+fail('radius 0.05, angle 0°: missing opposing stop face')
+stop.location=(0,.119,0)
+fail('axial clearance')
+stop.location.y=.12
+fail('axial clearance')
+stop.location.y=.1203
+stop.rotation_euler.z=.006
+fail('axial clearance')
+''')
+
+    def test_axial_stop_rejects_invalid_inputs(self):
+        self.probe('''
+hub=box('Hub')
+stop=box('Stop',location=(0,.1203,0))
+options=dict(origin=(0,0,0),axis=(0,1,0),radii=(.05,),clearance=(0,.0004))
+for change in [dict(radii=r) for r in (None,(),(0,),(-.1,),(.04,.04),(.04,.040000001),
+                                         (True,),(float('inf'),),(float('nan'),))]+[
+        dict(axis=(0,0,0)),dict(clearance=None),dict(samples=False),dict(samples=257)]:
+    rejected(lambda:check_axial_stop(hub,stop,**{**options,**change}),[hub,stop])
+rejected(lambda:check_axial_stop(hub,hub,**options),[hub],'repeated')
+stop.hide_render=True
+rejected(lambda:check_axial_stop(hub,stop,**options),[hub,stop],'visible asset')
 ''')
 
     def test_nested_spin_steering_and_oblique_slider_with_native_limits(self):

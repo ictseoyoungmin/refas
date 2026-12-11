@@ -69,7 +69,7 @@ Run the block in an empty production scene:
 ```python
 import bpy
 import math
-from joint import cut_axial_passage, bind_joint, check_axial_fit
+from joint import cut_axial_passage, bind_joint, check_axial_fit, check_axial_stop
 from support_fit import seat_support_faces
 
 def mesh(name, vertices, faces):
@@ -90,8 +90,8 @@ def block(name, lo, hi):
          (2,3,7,6),(3,0,4,7)])
 
 base = block("Joint base", (-.45,-.65,-.66), (.40,.95,-.56))
-left = block("Near cheek", (-.25,-.55,-.56), (.25,-.36,.28))
-right = block("Far cheek", (-.25,.36,-.56), (.25,.55,.28))
+left = block("Near cheek", (-.25,-.55,-.56), (.25,-.205,.28))
+right = block("Far cheek", (-.25,.205,-.56), (.25,.55,.28))
 casing = block("Crossing casing", (-.24,.65,-.22), (.24,.85,.25))
 bridge = block("Casing bridge", (-.16,.68,-.56), (.16,.82,-.30))
 # Cap 1 faces +Z, casing land 0 faces -Z. The bridge base stays fixed.
@@ -140,6 +140,19 @@ for receiver, levels in ((left, (-.53,-.38)), (blade, (-.18,0,.18)),
     fit = check_axial_fit(shaft, receiver, origin=(0,0,0), axis=(0,1,0),
                           stations=levels, clearance=(.0048,.0055))
     print(receiver.name, fit["min_clearance"], fit["max_clearance"])
+
+# Cheeks end at ±.205 and the hub ends at ±.20. Measure each side separately.
+scene = bpy.context.scene
+saved = scene.frame_current, scene.frame_subframe
+try:
+    for frame in (1, 9, 17, 25, 33, 41, 49):
+        scene.frame_set(frame)
+        for stop, sign in ((left, -1), (right, 1)):
+            gap = check_axial_stop(blade, stop, origin=(0,0,0), axis=(0,sign,0),
+                                    radii=(.105,.14), clearance=(.0048,.0052))
+            print(frame, stop.name, gap["min_clearance"], gap["max_clearance"])
+finally:
+    scene.frame_set(saved[0], subframe=saved[1])
 ```
 
 For an existing assembly, call `check_axial_fit` directly on each visible,
@@ -156,7 +169,22 @@ Repeat for the backing, every crossed layer and relevant poses. Sampling
 can miss defects between rays, especially if the ray count matches the
 facet count. Repeat with a different count such as `samples=64` near the
 clearance limit. Check intersections, support at the shoulder
-and axial retention separately.
+and axial restraint separately.
+
+For a hub between two stops, trace what limits travel in each direction
+and how each stop is attached. A loose washer can have the right gap.
+Use `check_axial_stop` for a positive running clearance. Place the origin
+on the axis at a section through the hub. Choose complete rings of hub
+material between the bore bevel and outer edge. Point the world axis
+toward the named stop, then reverse it for the other side. The function
+checks the first facing surfaces along the sampled rays in the current pose.
+The example uses a fixed axis. Recompute the datum at each pose for a
+moving spindle. Inspect intentional zero-gap contact separately.
+
+Sample the approach to each limit and any pose where the nearest feature
+changes. Check the surrounding assembly for interference. Sparse rays and
+frames can miss a notch or a brief collision. These measurements give no
+load rating or proof that a stop stays attached.
 
 `radius` is the minimum inscribed bore radius, with the shaft clearance chosen
 by the author. `span=(near, far)` is measured along the normalized world axis

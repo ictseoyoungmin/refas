@@ -95,14 +95,22 @@ class CapabilityTests(unittest.TestCase):
             self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
             self.assertEqual(rows[0]["environment"], "Blender Python")
             self.assertEqual([call["name"] for call in rows[0]["callables"]],
-                             ["joint.cut_axial_passage", "joint.bind_joint", "joint.check_axial_fit"])
+                             ["joint.cut_axial_passage", "joint.bind_joint", "joint.check_axial_fit",
+                              "joint.check_axial_stop"])
         for query in ("shaft engagement", "tube socket", "rod clearance", "축 유격", "봉 끼움", "파이프 연결부"):
             rows = search(query=query)["matches"]
             self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
-            fit = rows[0]["callables"][-1]
+            fit = rows[0]["callables"][2]
             self.assertEqual(fit["authoringImport"], "from joint import check_axial_fit")
             for arg in ("stations", "clearance", "samples"):
                 self.assertIn(arg, fit["signature"])
+        for query in ("axial endplay", "thrust stop", "축방향 이탈", "걸림턱", "스토퍼"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
+            stop = rows[0]["callables"][-1]
+            self.assertEqual(stop["authoringImport"], "from joint import check_axial_stop")
+            for arg in ("radii", "clearance", "samples"):
+                self.assertIn(arg, stop["signature"])
         for query in ("hinge", "힌지"):
             self.assertEqual({row["id"] for row in search(query=query)["matches"]},
                              {"mating-parts", "native-motion"}, query)
