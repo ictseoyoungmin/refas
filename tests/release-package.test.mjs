@@ -27,17 +27,18 @@ async function fixture(t) {
   await fs.writeFile(path.join(directory, `${filename}.sha256`), checksum);
   await fs.writeFile(path.join(directory, 'release-package.json'), JSON.stringify({sourceCommit: SHA,
     version: VERSION, filename, size: bytes.length, sha256: hash(bytes),
+    packed: {name: 'refas', version: VERSION, filename, integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`},
     installation: {status: 'PASS', installedCli: true, sourceFilesIdentical: true}}));
   return {directory, files: [{name: filename, bytes}, {name: `${filename}.sha256`, bytes: checksum}]};
 }
 
-function github(files) {
-  const state = {main: SHA, tag: SHA, releaseSha: SHA, assets: [], downloads: new Map(), calls: [],
+function github(files, sha = SHA, version = VERSION) {
+  const state = {main: sha, tag: sha, releaseSha: sha, assets: [], downloads: new Map(), calls: [],
     uploadUrl: `https://uploads.github.com/repos/${REPO}/releases/7/assets{?name,label}`,
     failUpload: null};
   const metadata = file => ({id: state.assets.length + 1, name: file.name, size: file.bytes.length,
     digest: `sha256:${hash(file.bytes)}`, state: 'uploaded',
-    browser_download_url: `https://github.com/${REPO}/releases/download/v${VERSION}/${file.name}`});
+    browser_download_url: `https://github.com/${REPO}/releases/download/v${version}/${file.name}`});
   function seed(file) {
     const asset = metadata(file);
     state.assets.push(asset);
@@ -52,9 +53,9 @@ function github(files) {
       assert.equal(options.redirect, 'error');
       const suffix = url.pathname.slice(`/repos/${REPO}`.length);
       if (suffix === '/git/ref/heads/main') return Response.json({object: {type: 'commit', sha: state.main}});
-      if (suffix === `/git/ref/tags/v${VERSION}`) return Response.json({object: {type: 'commit', sha: state.tag}});
-      if (suffix === `/releases/tags/v${VERSION}`) return Response.json({id: 7, target_commitish: state.releaseSha,
-        tag_name: `v${VERSION}`, draft: false, prerelease: false, upload_url: state.uploadUrl});
+      if (suffix === `/git/ref/tags/v${version}`) return Response.json({object: {type: 'commit', sha: state.tag}});
+      if (suffix === `/releases/tags/v${version}`) return Response.json({id: 7, target_commitish: state.releaseSha,
+        tag_name: `v${version}`, draft: false, prerelease: false, upload_url: state.uploadUrl});
       if (suffix === '/releases/7/assets') return Response.json(state.assets);
     }
     if (url.origin === 'https://uploads.github.com') {
@@ -80,7 +81,13 @@ function github(files) {
 }
 
 const publish = (fixture, remote, extra = {}) => publishReleasePackage({directory: fixture.directory,
-  sha: SHA, version: VERSION, repo: REPO, token: TOKEN, fetchImpl: remote.fetchImpl, ...extra});
+  sha: SHA, version: VERSION, repo: REPO, token: TOKEN, fetchImpl: remote.fetchImpl,
+  // HTTP-only fixtures contain synthetic bytes. The committed fixture below uses the real installer.
+  verifyInstall: async ({tarball}) => {
+    assert.notEqual(path.dirname(tarball), fixture.directory);
+    assert.deepEqual(await fs.readFile(tarball), fixture.files[0].bytes);
+    return {status: 'PASS', installedCli: true, sourceFilesIdentical: true, plainSkillWithoutNodeOrSitePackages: true};
+  }, ...extra});
 const uploads = remote => remote.state.calls.filter(call => call.method === 'POST');
 
 test('publishes exact archive and checksum bytes, then verifies a rerun without writes', async t => {
@@ -92,8 +99,27 @@ test('publishes exact archive and checksum bytes, then verifies a rerun without 
   assert.equal(uploads(remote).length, 2);
   const second = await publish(local, remote);
   assert.equal(second.uploaded, 0);
+  assert.equal(second.publicInstallation.status, 'PASS');
   assert.equal(uploads(remote).length, 2);
   assert.ok(remote.state.calls.every(call => !['PATCH', 'DELETE'].includes(call.method)));
+});
+
+test('a conflicting second download prevents installation and a failed install cannot report success', async t => {
+  const local = await fixture(t);
+  const remote = github(local.files);
+  const [, checksum] = local.files.map(remote.seed);
+  let attempted;
+  const verifyInstall = async ({tarball}) => {
+    attempted = tarball;
+    throw new Error('isolated install failed');
+  };
+  remote.state.downloads.set(checksum.browser_download_url, Buffer.from('changed'));
+  await assert.rejects(publish(local, remote, {verifyInstall}), /public asset bytes conflict/u);
+  assert.equal(attempted, undefined);
+  remote.state.downloads.set(checksum.browser_download_url, local.files[1].bytes);
+  await assert.rejects(publish(local, remote, {verifyInstall}), /isolated install failed/u);
+  await assert.rejects(fs.access(attempted), {code: 'ENOENT'});
+  assert.equal(uploads(remote).length, 0);
 });
 
 test('same-name size, digest, byte or incomplete-upload conflict blocks all new assets', async t => {
@@ -157,16 +183,17 @@ test('a failed second upload leaves the first immutable and a manual retry adds 
 });
 
 test('changed local prepared files and another source receipt are rejected before network access', async t => {
-  for (const kind of ['archive', 'checksum', 'source', 'installation']) {
+  for (const kind of ['archive', 'checksum', 'source', 'installation', 'metadata']) {
     await t.test(kind, async t => {
       const local = await fixture(t);
       const remote = github(local.files);
       if (kind === 'archive') await fs.appendFile(path.join(local.directory, local.files[0].name), 'tampered');
       if (kind === 'checksum') await fs.writeFile(path.join(local.directory, local.files[1].name), 'wrong checksum');
-      if (kind === 'source' || kind === 'installation') {
+      if (kind === 'source' || kind === 'installation' || kind === 'metadata') {
         const name = path.join(local.directory, 'release-package.json');
         const receipt = JSON.parse(await fs.readFile(name, 'utf8'));
         if (kind === 'source') receipt.sourceCommit = 'b'.repeat(40);
+        else if (kind === 'metadata') receipt.packed.integrity = 'wrong';
         else receipt.installation.status = 'FAIL';
         await fs.writeFile(name, JSON.stringify(receipt));
       }
@@ -200,6 +227,18 @@ test('actual committed archive installs; substituted archive bytes and dirty sou
   assert.equal(receipt.installation.installedCli, true);
   assert.equal(receipt.installation.sourceFilesIdentical, true);
   assert.equal(receipt.installation.plainSkillWithoutNodeOrSitePackages, true);
+  const files = await Promise.all([receipt.filename, `${receipt.filename}.sha256`].map(async name =>
+    ({name, bytes: await fs.readFile(path.join(directory, name))})));
+  const remote = github(files, sha, receipt.version);
+  const published = await publishReleasePackage({root, directory, sha, version: receipt.version, repo: REPO, token: TOKEN,
+    fetchImpl: async (address, options) => {
+      const response = await remote.fetchImpl(address, options);
+      // The public install must not reopen the prepared archive after the GET.
+      if (new URL(address).pathname.endsWith('.tgz')) await fs.unlink(path.join(directory, receipt.filename));
+      return response;
+    }});
+  assert.deepEqual(published.publicInstallation, receipt.installation);
+  assert.deepEqual(published.assets.map(asset => asset.sha256), files.map(file => hash(file.bytes)));
   // Repacking the same source must preserve the immutable public filename bytes.
   const replay = path.join(temporary, 'repacked');
   await fs.mkdir(replay);

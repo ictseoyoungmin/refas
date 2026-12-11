@@ -1,6 +1,38 @@
 # RefAs work status
 
-## Current resumption point — Aurora evaluation and 2.5.0 release
+## 2.6.0 native fitting, wall repair and assembly clearance
+
+[Release record #552](https://github.com/ictseoyoungmin/refas/issues/552)
+owns candidate identity, exact-main checks and the public installation receipt.
+[Preparation #559](https://github.com/ictseoyoungmin/refas/issues/559)
+starts from `d669049706a748b4dcc1cd67994e2a493de9fc0e`. Preserve
+[v2.5.0](https://github.com/ictseoyoungmin/refas/releases/tag/v2.5.0) for recovery.
+Published bytes and verification belong in the release record after dispatch.
+
+The fitting and attachment series (#539, #541, #543, #545) edits selected
+forms and interfaces together. The wall series (#547, #549, #551) adds
+local repair, exterior limits and an optional whole-wall check. #554
+preserves native matrix properties through save and reopen. #556 and #558
+measure radial engagement and one-sided axial travel on actual meshes.
+
+The installed hinge example moves both cheeks toward the hub. Whole and
+enlarged views show the exposed pin length decrease. After reopening, each
+side retained .005 scene units of clearance at seven frames. In a separate
+assembly, six rods stayed fixed across 145 frames. The checker rejected a
+deliberate interference at each of their twelve ends. Surrounding contacts,
+motion between samples and load paths remain separate questions.
+
+Two independent authors inspected a wheel between stops. A separate evaluator
+froze 52 cases including defects visible only at intermediate poses. Both
+versions passed all cases twice. The new helper shortened the custom code
+from 101 to 43 nonblank lines. Angular sampling differed and no speed or
+accuracy improvement was established.
+
+Keep #456, #448 and #436 open in [2.7.0](https://github.com/ictseoyoungmin/refas/milestone/17).
+These concern whole-object likeness, intermittent native renderer termination
+and prospective cost attribution. None of those outcomes is claimed here.
+
+## Aurora evaluation and 2.5.0 release
 
 [#535](https://github.com/ictseoyoungmin/refas/issues/535) owns visual-observation /
 `reusable-runtime`, from main `75508b2e4f58fbca2e95bb44b751cf7ffafb6f82`.

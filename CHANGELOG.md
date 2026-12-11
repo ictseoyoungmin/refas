@@ -4,6 +4,15 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+## 2.6.0 — 2026-12-12
+
+RefAs now fits editable surfaces to measured references, keeps attachments
+aligned during edits and checks clearances inside assembled parts. Existing
+projects and command lines remain compatible. See the [release record](https://github.com/ictseoyoungmin/refas/issues/552)
+for publication and verification of the downloaded package.
+
+### Assembly and native revisions
+
 - Check axial clearance between a moving hub and each stop on selected
   annular tracks with `joint.check_axial_stop`. The installed hinge example
   measures both sides through a full opening and return
@@ -18,6 +27,8 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
   native save, reopen and object protection. Previously these values could
   prevent a checkpoint from being written
   ([#553](https://github.com/ictseoyoungmin/refas/issues/553)).
+
+### Wall integrity
 
 - Add opt-in `require_oriented=True` to inward wall repair. Inspect both
   layers without edits at zero budget, or fit reversed projections even
@@ -36,6 +47,8 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
   Check the resulting wall and restore the original on failure
   ([#546](https://github.com/ictseoyoungmin/refas/issues/546)).
 
+### Shape fitting and surface attachments
+
 - Keep flexible mesh skins and Bezier trim on an edited panel with native
   modifiers, a bounded group install and a post-edit control check
   ([#544](https://github.com/ictseoyoungmin/refas/issues/544)).
@@ -49,6 +62,16 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
   profiles after native modifiers. Check finite protected samples and restore
   the original cage on failure ([#538](https://github.com/ictseoyoungmin/refas/issues/538)).
   Existing cage edits, CLI commands and saved native projects remain compatible.
+
+### Distribution and limits
+
+The GitHub Release contains the installable TGZ and SHA-256 file. The
+publisher checks both public downloads against the prepared assets and
+installs the downloaded archive in a fresh directory. The package includes
+41 skill files and 45 files overall. Gap measurements are sampled. They do
+not certify fastening, continuous collision clearance or load capacity.
+Whole-reference likeness, intermittent native diagnostic rendering failures
+and a matched time and cost study remain open in [2.7.0](https://github.com/ictseoyoungmin/refas/milestone/17).
 
 ## 2.5.0 — 2026-12-07
 

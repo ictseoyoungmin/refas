@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -41,7 +42,8 @@ export async function prepareReleasePackage({root = ROOT, directory, sha}) {
   const receipt = {sourceCommit: sha, version: packed.version, filename: packed.filename,
     size: before.length, sha256: digest(before), installation};
   await fs.writeFile(`${tarball}.sha256`, `${receipt.sha256}  ${packed.filename}\n`);
-  await fs.writeFile(path.join(directory, 'release-package.json'), `${JSON.stringify(receipt, null, 2)}\n`);
+  // Retain the original file manifest in runner storage for the public install.
+  await fs.writeFile(path.join(directory, 'release-package.json'), `${JSON.stringify({...receipt, packed}, null, 2)}\n`);
   return receipt;
 }
 
@@ -57,17 +59,21 @@ async function preparedFiles(directory, sha, version) {
   assert.equal(digest(bytes), receipt.sha256, 'prepared archive digest changed');
   const checksum = await fs.readFile(path.join(directory, `${receipt.filename}.sha256`));
   assert.equal(checksum.toString(), `${receipt.sha256}  ${receipt.filename}\n`, 'checksum file differs from archive');
-  return [{name: receipt.filename, bytes, contentType: 'application/gzip'},
-    {name: `${receipt.filename}.sha256`, bytes: checksum, contentType: 'text/plain'}];
+  const {packed} = receipt;
+  assert.ok(packed?.name === 'refas' && packed.version === version && packed.filename === receipt.filename &&
+    packed.integrity === `sha512-${createHash('sha512').update(bytes).digest('base64')}`, 'prepared npm metadata differs from archive');
+  return {packed, files: [{name: receipt.filename, bytes, contentType: 'application/gzip'},
+    {name: `${receipt.filename}.sha256`, bytes: checksum, contentType: 'text/plain'}]};
 }
 
 /** Add only missing assets; existing release records and asset bytes are immutable. */
-export async function publishReleasePackage({directory, sha, version, repo, token, fetchImpl = fetch}) {
+export async function publishReleasePackage({directory, sha, version, repo, token, fetchImpl = fetch,
+  root = ROOT, verifyInstall = verifyPackedInstall}) {
   assert.match(sha || '', /^[0-9a-f]{40}$/u, 'invalid exact release SHA');
   assert.match(version || '', versionPattern, 'invalid release version');
   assert.match(repo || '', /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/u, 'invalid repository');
   assert.ok(token, 'release authentication is missing');
-  const files = await preparedFiles(directory, sha, version);
+  const {files, packed} = await preparedFiles(directory, sha, version);
   const tag = `v${version}`;
   const headers = {Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`,
     'X-GitHub-Api-Version': '2022-11-28'};
@@ -103,6 +109,7 @@ export async function publishReleasePackage({directory, sha, version, repo, toke
     assets.push(...batch);
     if (batch.length < 100) break;
   }
+  let downloadedArchive;
   async function verifyAsset(asset, file) {
     assert.equal(asset.name, file.name, 'release asset filename differs');
     assert.equal(asset.state, 'uploaded', `asset is not fully uploaded: ${file.name}`);
@@ -113,8 +120,10 @@ export async function publishReleasePackage({directory, sha, version, repo, toke
     // Public downloads never receive the workflow token, including on redirects.
     const response = await fetchImpl(download, {headers: {Accept: 'application/octet-stream'}, redirect: 'follow'});
     assert.ok(response.ok, `public asset download failed: HTTP ${response.status}`);
-    assert.ok(Buffer.from(await response.arrayBuffer()).equals(file.bytes), `public asset bytes conflict: ${file.name}`);
-    return {name: file.name, size: file.bytes.length, sha256: digest(file.bytes), url: download};
+    const downloaded = Buffer.from(await response.arrayBuffer());
+    assert.ok(downloaded.equals(file.bytes), `public asset bytes conflict: ${file.name}`);
+    if (file.name === packed.filename) downloadedArchive = downloaded;
+    return {name: file.name, size: downloaded.length, sha256: digest(downloaded), url: download};
   }
   const completed = [];
   const missing = [];
@@ -135,7 +144,21 @@ export async function publishReleasePackage({directory, sha, version, repo, toke
     completed.push(await verifyAsset(await response.json(), file));
   }
   assert.equal((await target()).id, release.id, 'release identity changed after upload');
-  return {sourceCommit: sha, version, assets: completed, uploaded: missing.length};
+  // Only install after both public downloads pass, including on an immutable rerun.
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'refas-public-release-'));
+  try {
+    const tarball = path.join(tmp, packed.filename);
+    await fs.writeFile(tarball, downloadedArchive, {flag: 'wx'});
+    const publicInstallation = await verifyInstall({root, tarball, packed});
+    assert.ok(publicInstallation?.status === 'PASS' && publicInstallation.installedCli === true &&
+      publicInstallation.sourceFilesIdentical === true && publicInstallation.plainSkillWithoutNodeOrSitePackages === true,
+      'public archive installation failed');
+    assert.deepEqual(await fs.readFile(tarball), downloadedArchive, 'downloaded archive changed during installation');
+    assert.equal((await target()).id, release.id, 'release identity changed during public installation');
+    return {sourceCommit: sha, version, assets: completed, uploaded: missing.length, publicInstallation};
+  } finally {
+    await fs.rm(tmp, {recursive: true, force: true});
+  }
 }
 
 async function main() {
