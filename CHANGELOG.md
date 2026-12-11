@@ -4,6 +4,11 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Check axial clearance between a moving hub and each stop on selected
+  annular tracks with `joint.check_axial_stop`. The installed hinge example
+  measures both sides through a full opening and return
+  ([#557](https://github.com/ictseoyoungmin/refas/issues/557)).
+
 - Inspect the radial fit of a shaft or tube in each named receiver with
   `joint.check_axial_fit`. Sample the finished walls at explicit depths
   and report where support or clearance fails
