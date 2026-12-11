@@ -276,6 +276,14 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn("receiving surfaces and insert together", route["limitations"])
             self.assertIn("longitudinal/transverse", route["prerequisites"])
 
+    def test_evaluated_surface_correction(self):
+        for query in ("inverse fitting", "evaluated surface fit", "표면 보정", "실루엣 피팅"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([r["id"] for r in rows], ["surface-fit"])
+            call = rows[0]["callables"][0]
+            self.assertEqual(call["authoringImport"], "from local_edit import fit_surface")
+            self.assertIn("max_displacement", call["signature"])
+
     def test_subdivision_edits_find_joint_basis_controls_and_limits(self):
         for query in ("subdivision edit", "cage handles", "서브디 편집", "케이지 핸들"):
             rows = {row["id"]: row for row in search(query=query)["matches"]}

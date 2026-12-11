@@ -49,6 +49,7 @@ Choose the largest visible differences and translate each into an object, contro
 | Observed defect | Native operation |
 | --- | --- |
 | Correct section/face connectivity; wrong position, width, depth or spacing | Move transforms, section controls or cage vertices. Preserve accepted neighboring boundaries. |
+| Correct cage layout but evaluated profile or depth misses measured stations | [Fit selected controls to surface samples](references/production-surfaces.md#fit-the-evaluated-surface-to-measured-samples) and protect adjacent stations. |
 | Missing shoulder, crease, recess or curvature control | Add the required edge/section structure, or replace the cage when the existing layout cannot express it. |
 | Continuous skin split into overlapping plates, or disconnected aperture and host | Reconstruct the host and shared boundary; refit separate inserts to that boundary. |
 | Changed mating boundary or pivot invalidates a seat, support or passage | Edit both receiving and contacting geometry, then resample the affected motion. |
