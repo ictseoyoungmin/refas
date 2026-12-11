@@ -259,10 +259,121 @@ assert calls and calls[0]=='audit' and calls[-1]=='fallback',calls
 assert r['status']=='blocked' and state(obj)==original,r
 """)
 
+    def test_inner_diagonal_detects_zero_and_reversed_area_while_ignoring_rims(self):
+        self.run_scene("""
+import numpy as np
+outer=np.array([[0.,0,0],[1.,0,0],[1.,1,0],[0.,1,0]])
+v=np.vstack([outer,outer-[0,0,.1]])
+tri=np.array([[0,1,2],[2,3,0],[7,5,4],[7,6,5],[0,1,4]])
+ids=np.unique(np.sort(wr._layer_triangles(tri,4),axis=1),axis=0)
+assert len(ids)==4
+for x in (.5,.6):
+    v[4,:2]=x
+    assert wr._oriented(wr._orientation(v,tri[:2],wr._edges(tri[:2])))
+    assert wr._orientation(v,ids,wr._edges(ids))==dict(nonpositiveEdges=0,nonpositiveTriangles=1,
+                                                       firstEdge=None,firstTriangle=[0,1,3])
+""")
+
+    def test_crossing_free_area_reversal_is_optional_bounded_and_reopened(self):
+        self.run_scene("""
+from mathutils import Vector
+from pathlib import Path
+mesh=bpy.data.meshes.new('Return')
+mesh.from_pydata([(-1,0,0),(1,0,0),(.9,.1,0),(2,-1,-.5)],[],[(0,1,2),(1,0,3)])
+mesh.uv_layers.new()
+obj=bpy.data.objects.new('Return',mesh)
+bpy.context.collection.objects.link(obj)
+wall=obj.modifiers.new('Wall','SOLIDIFY')
+wall.thickness=.5
+wall.offset=-1
+bpy.context.view_layer.update()
+
+def projection():
+    p=list(map(Vector,wr._evaluate(obj)[0]))
+    def area(i):
+        return (p[i+1]-p[i]).cross(p[i+2]-p[i])
+    return area(0).dot(area(4))
+
+original=state(obj)
+assert projection()<0
+r=repair(obj)
+assert r['status']=='clear' and 'initialOrientation' not in r and state(obj)==original
+for opts in (dict(distance=0.),dict(max_exterior_move=.00001),dict(max_turn_degrees=0.),dict(movable=[3])):
+    r=repair(obj,require_oriented=True,**opts)
+    assert r['status']=='blocked' and state(obj)==original,r
+    assert r['initialOrientation']==dict(nonpositiveEdges=0,nonpositiveTriangles=1,
+                                         firstEdge=None,firstTriangle=[0,1,2]),r
+r=repair(obj,require_oriented=True,max_turn_degrees=15.)
+assert r['status']=='repaired' and r['originalFindings']==0 and projection()>0,r
+assert max(r['maxTurnDegrees'],r['maxTriangleTurnDegrees'])<=15.
+updated=state(obj)
+assert updated[1:]==original[1:] and r['maxMove']<=.1
+path=str(Path.cwd()/'result.blend')
+bpy.ops.wm.save_as_mainfile(filepath=path)
+bpy.ops.wm.open_mainfile(filepath=path,load_ui=False,use_scripts=False)
+obj=bpy.data.objects['Return']
+r=repair(obj,require_oriented=True,distance=0.)
+assert r['status']=='clear' and state(obj)==updated and projection()>0,r
+assert r['initialOrientation']==dict(nonpositiveEdges=0,nonpositiveTriangles=0,
+                                     firstEdge=None,firstTriangle=None)
+""")
+
+    def test_edge_reversal_with_positive_areas_and_late_failure(self):
+        self.run_scene("""
+from mathutils import Vector
+mesh=bpy.data.meshes.new('Corner')
+mesh.from_pydata([(-1,0,0),(0,0,0),(.1,.2,0),(0,-.5,-.5),(1,0,-2)],[],
+                 [(0,1,2),(1,0,3),(2,1,4)])
+mesh.uv_layers.new()
+obj=bpy.data.objects.new('Corner',mesh)
+bpy.context.collection.objects.link(obj)
+wall=obj.modifiers.new('Wall','SOLIDIFY')
+wall.thickness=1.
+wall.offset=-1
+bpy.context.view_layer.update()
+
+def projected():
+    p=list(map(Vector,wr._evaluate(obj)[0]))
+    return (p[2]-p[1]).dot(p[7]-p[6])
+
+original=state(obj)
+assert projected()<0 and repair(obj)['status']=='clear'
+scan=wr._scan
+def fail(obj,disabled,*args):
+    if not disabled and state(obj)!=original:
+        raise RuntimeError('failure in final audit')
+    return scan(obj,disabled,*args)
+wr._scan=fail
+try:
+    repair(obj,require_oriented=True)
+except RuntimeError as e:
+    assert str(e)=='failure in final audit'
+else:
+    raise AssertionError('audit skipped')
+finally:
+    wr._scan=scan
+assert state(obj)==original
+r=repair(obj,require_oriented=True,max_turn_degrees=15.)
+assert r['status']=='repaired' and projected()>0,r
+assert r['initialOrientation']==dict(nonpositiveEdges=1,nonpositiveTriangles=0,
+                                     firstEdge=[1,2],firstTriangle=None),r
+""")
+
+    def test_whole_layer_requirement_does_not_skip_crossings(self):
+        self.run_scene("""
+for scale in (.01,1.,100.):
+    obj=arch(scale)
+    original=state(obj)
+    r=repair(obj,scale,require_oriented=True)
+    assert r['status']=='repaired' and r['originalFindings']>0,r
+    assert state(obj)[1:]==original[1:]
+    assert repair(obj,scale,require_oriented=True,distance=0.)['status']=='clear'
+""")
+
     def test_invalid_contracts_and_exceptions_are_atomic(self):
         self.run_scene('''
 obj=arch()
-for kw in (dict(distance=math.inf),dict(distance=-1),dict(max_iterations=True),
+for kw in (dict(distance=math.inf),dict(distance=-1),dict(max_iterations=True),dict(require_oriented=1),
            dict(movable=[0,0]),dict(movable=[8]),dict(max_turn_degrees=181)):
     invalid(obj,**kw)
 obj.modifiers[-1].use_even_offset=True

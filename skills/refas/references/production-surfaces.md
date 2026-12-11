@@ -1066,6 +1066,16 @@ to isolate a fold that appears only after adding thickness. Correct a
 crossing source skin first. Resolve contact between separate objects at
 their mating surfaces.
 
+For final inspection, follow the inside highlight across the entire
+return. A valley or spike can remain after all crossings are gone. Use
+`require_oriented=True` with `max_move=0` to inspect without editing.
+The result is `clear` for a passing wall or `blocked` when work remains.
+Read `initialOrientation` separately from the intersection count. It is
+`None` if a prerequisite failed. Otherwise `nonpositiveEdges` and
+`nonpositiveTriangles` count unique reversed or collapsed projections.
+`firstEdge` and `firstTriangle` locate examples by evaluated outer
+vertex indices, in sorted order. Do not use them as cage indices.
+
 Keep a pre-edit revision and identify what already fits. For a cuff,
 freeze the seam controls and compare the outside crease in a section.
 For a housing, protect the seat and measure the gap to the neighboring
@@ -1086,7 +1096,7 @@ from wall_repair import repair_inward_wall
 result = repair_inward_wall(
     skin, movable=editable_indices, max_move=.001,
     max_exterior_move=.0006, max_turn_degrees=20.,
-    meters_per_unit=1., tolerance_m=1e-8,
+    meters_per_unit=1., tolerance_m=1e-8, require_oriented=True,
 )
 if result["status"] == "repaired":
     print(result["peakVertex"], result["peakFace"], result["peakTriangle"])
@@ -1118,15 +1128,19 @@ requires an edge proposal and at most 10,000 exterior triangles. It uses
 up to 16 allowed controls and six iterations. Search is finite and may
 miss solutions.
 
-An inside edge can double back without crossing another triangle. For an
-edit, the helper checks corresponding edge directions and triangle areas
-on both layers wherever evaluated vertices moved. It rejects a collapsed
-or reversed projection. This conservative check can reject tight bends.
-It skips the connecting rim and untouched regions. Inspect those regions
-separately, especially where an existing fold meets the repaired section.
+The default checks corresponding edge directions and triangle areas on
+changed regions. The whole-layer option also searches for reversals
+outside the crossing patch and on crossing-free inputs. It checks both
+layers' original and final triangle splits. Up to three proposals can
+receive a further fit of at most nine iterations each, also subject to
+`max_iterations`. Each fit uses up to 16 allowed controls and 10,000
+unique triangle triples. A large mesh can still be inspected. The budgets
+apply from the original, including any earlier correction in the call.
+An unresolved reversal restores the original. A tight bend can fail this
+conservative projection check. Inspect the connecting rim separately.
 
-- `clear` leaves a crossing-free wall alone without evaluating the shape
-  of its returns. `blocked` restores the original. For a tight
+- `clear` leaves the wall alone. Without `require_oriented=True`, a
+  crossing-free wall returns early. `blocked` restores the original. For a tight
   return that cannot fit, add sections or rework the profile at the bend.
   Invalid inputs raise an error.
 - `repaired` requires a complete clear wall scan at the supplied tolerance.

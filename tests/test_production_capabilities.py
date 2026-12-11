@@ -29,13 +29,15 @@ class CapabilityTests(unittest.TestCase):
 
     def test_inward_fold_repair_is_distinct_from_read_only_inspection(self):
         for query in ("self intersection repair", "Solidify fold", "자기교차 수정", "접힘 교정",
-                      "외형 보존 교정", "형상 유지 접힘", "preserve shape wall", "wall exterior drift"):
+                      "외형 보존 교정", "형상 유지 접힘", "preserve shape wall", "wall exterior drift",
+                      "내벽 뒤집힘", "inner wall reversal", "pinched highlight"):
             routes = search(query=query)["matches"]
             self.assertEqual([r["id"] for r in routes], ["wall-repair"], query)
             self.assertEqual(routes[0]["guideAnchor"], "repair-local-folds-in-an-inward-wall")
             self.assertEqual(routes[0]["callables"][0]["authoringImport"],
                              "from wall_repair import repair_inward_wall")
             self.assertIn("max_exterior_move", routes[0]["callables"][0]["signature"])
+            self.assertIn("require_oriented", routes[0]["callables"][0]["signature"])
             self.assertIn("blocked", routes[0]["limitations"])
 
     def test_short_tasks_find_existing_contracts(self):
