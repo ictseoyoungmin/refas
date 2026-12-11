@@ -570,7 +570,10 @@ def _first_distance(points, triangles, origin, direction):
     projected = []
     for p in points:
         t = (p[k]-origin[k])/direction[k]
-        projected.append(((p[u]-origin[u])-direction[u]*t, (p[v]-origin[v])-direction[v]*t, t))
+        x = (p[u]-origin[u])-direction[u]*t
+        y = (p[v]-origin[v])-direction[v]*t
+        epsilon = 16*math.ulp(t)
+        projected.append((0. if abs(x) <= epsilon else x, 0. if abs(y) <= epsilon else y, t))
     nearest, facing = math.inf, 0.
     for i, j, k in triangles:
         ax, ay, az = projected[i]

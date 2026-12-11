@@ -53,6 +53,12 @@ class SurfaceFitKernelTests(unittest.TestCase):
         hit = LOCAL_EDIT._first_distance(points, triangles, (0, .1, .4), (0, 0, -1))
         self.assertAlmostEqual(hit, .4)
 
+    def test_oblique_ray_at_projected_corner(self):
+        axis = LOCAL_EDIT._unit((0, 1, 3), 'direction')
+        actual = LOCAL_EDIT._first_distance([(0, 0, 0), (0, 1, 0), (1, 0, 0)],
+                                            [(0, 1, 2)], (0, -1, -3), axis)
+        self.assertAlmostEqual(actual, math.sqrt(10), places=12)
+
     def test_subnormal_axis_preserves_unit_length(self):
         axis = LOCAL_EDIT._unit((5e-324, 5e-324, 0.), 'axis')
         self.assertAlmostEqual(math.hypot(*axis), 1., places=12)
