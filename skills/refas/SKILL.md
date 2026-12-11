@@ -44,7 +44,7 @@ Construct an opening in its host: connect the rim to its returning walls, seat a
 
 Open the actual [source comparison board](references/production-review.md#compare-the-original-with-saved-native-geometry). Compare the whole silhouette and mass relationships, then matched enlarged regions with enough surrounding context to identify the same feature. Use the common grid, landmark spacing and ratios to locate proportion errors. Inspect an oblique view for depth and a neutral or grazing-light render for surface transitions.
 
-Choose the largest visible differences and translate each into an object, control and edit. Use this decision table before writing the correction:
+Before editing, identify the defect, the accepted shape beside it and the view or section that can reveal damage to either. For example, a rolled lip may intersect inside while the outer highlight and rim opening are already right. Preserve those contours and the contact edge. Choose bounds from the drawing, measured clearance or approved revision. Keep inferred limits explicit.
 
 | Observed defect | Native operation |
 | --- | --- |
@@ -52,14 +52,14 @@ Choose the largest visible differences and translate each into an object, contro
 | Correct cage layout but evaluated profile or depth misses measured stations | [Fit selected controls to surface samples](references/production-surfaces.md#fit-the-evaluated-surface-to-measured-samples) and protect adjacent stations. |
 | Missing shoulder, crease, recess or curvature control | Add the required edge/section structure, or replace the cage when the existing layout cannot express it. |
 | Continuous skin split into overlapping plates, or disconnected aperture and host | Reconstruct the host and shared boundary; refit separate inserts to that boundary. |
-| A clean skin folds into itself after adding an inward wall | [Repair local wall folds](references/production-surfaces.md#repair-local-folds-in-an-inward-wall) within an explicit motion budget. Rebuild the skin if it already crosses itself. |
+| A clean skin folds into itself after adding an inward wall | [Repair local wall folds](references/production-surfaces.md#repair-local-folds-in-an-inward-wall) with separate cage, evaluated exterior and turn limits. Inspect the peak change and the inside of the bend. Correct a crossing source skin first. |
 | Trim sinks into a revised panel or markings float | [Bind live mesh skins and curved trim](references/production-assemblies.md#keep-trim-on-an-edited-panel) and verify their gaps after changing the host. |
 | Changed mating boundary or pivot invalidates a seat, support or passage | [Refit rigid groups and their blind seats](references/production-assemblies.md#refit-inserts-and-their-blind-seats) or edit the other mating surfaces together, then resample the affected motion. |
 | Source views disagree under the chosen camera or correspondence | Revisit camera, feature correspondence or inferred depth; recapture compared revisions under the revised specification. |
 
 A correction such as “raise the front shoulder control, widen the next section and retain the mouth boundary” specifies an edit; “improve coherence” does not. Do not freeze an unaccepted exterior because its rig works. Preserve user-required rig/data compatibility while replacing the failed form.
 
-Attach the current review through `run --feedback`, make the edit, and compare source, baseline and candidate under the same specification. Recheck the whole, target region and affected neighboring regions. Keep the candidate only when the intended difference improves without damaging accepted work; otherwise restore the prior revision and change the controls or construction. The [project guide](references/production-project.md) owns revision selection and recovery.
+Attach the current review through `run --feedback`, make the edit, and compare source, baseline and candidate under the same specification. When several edits solve the defect, compare them against the same baseline. Inspect the greatest local change even when the whole view barely changes. Check the silhouette, highlight flow across the transition and nearby gaps at the same scale. A new kink, flattened fold or shifted seam calls for restoring the prior revision and changing the controls or construction. The [project guide](references/production-project.md) owns revision selection and recovery.
 
 ### 4. Interface fit and kinematics
 

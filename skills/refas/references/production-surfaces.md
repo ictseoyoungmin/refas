@@ -1061,51 +1061,88 @@ mesh/rig; applying a modifier at one frame does not bake that motion.
 
 ## Repair local folds in an inward wall
 
-When the outside is sound but the inside turns back on itself, try a
-bounded cage edit before thinning the material. This can occur around a
-garment fold, a rolled lip or a concave housing return. If the source
-already crosses itself, correct the skin first. Use the [intersection
-inspector](production-topology.md#inspect-intersections-and-motion) to
-distinguish a self-crossing from contact with a separate part.
+Use the [intersection inspector](production-topology.md#inspect-intersections-and-motion)
+to isolate a fold that appears only after adding thickness. Correct a
+crossing source skin first. Resolve contact between separate objects at
+their mating surfaces.
+
+Keep a pre-edit revision and identify what already fits. For a cuff,
+freeze the seam controls and compare the outside crease in a section.
+For a housing, protect the seat and measure the gap to the neighboring
+part. A fixed cage point can still move on the subdivided surface.
+Set a separate allowance for the evaluated exterior and for the sharpest
+acceptable turn. Derive these from the accepted contour, clearance and
+surface finish. Do not loosen a known limit to clear a crossing.
+
+Use a connected, single-user, static open mesh without a parent at unit
+scale. Optional Catmull-Clark Subdivision at matching levels precedes Simple
+Solidify with positive thickness, offset -1 and filled rims. Disable even
+offset, flip, clamping and thickness groups. Work before other modifiers.
 
 ```python
 from wall_repair import repair_inward_wall
 
-result = repair_inward_wall(skin, max_move=.001, meters_per_unit=1.,
-                            tolerance_m=1e-8, movable=editable_indices,
-                            max_turn_degrees=20.)
+# Illustrative limits for a scene in metres. Use the part's own allowances.
+result = repair_inward_wall(
+    skin, movable=editable_indices, max_move=.001,
+    max_exterior_move=.0006, max_turn_degrees=20.,
+    meters_per_unit=1., tolerance_m=1e-8,
+)
+if result["status"] == "repaired":
+    print(result["peakVertex"], result["peakFace"], result["peakTriangle"])
+    print(result["maxExteriorMove"], result["maxTurnDegrees"],
+          result["maxTriangleTurnDegrees"])
+else:
+    print(result["status"], result["reason"])
 ```
 
-Here the object uses metres and each permitted control can move at most
-1 mm. Omit `movable` to allow automatic selection across the cage. Use a
-single connected, single-user, static open mesh without a parent at unit scale with optional
-Catmull-Clark Subdivision at matching levels, then Simple Solidify with
-positive thickness, offset -1 and filled rims. Disable even offset, flip,
-clamping and thickness groups. Work before adding other modifiers.
+Here each permitted control can move up to 1 mm and each evaluated
+exterior vertex up to 0.6 mm. Both distances use object units. Omit
+`movable` to allow automatic selection across the cage. Omitting
+`max_exterior_move` leaves the exterior without its own distance cap.
+`max_turn_degrees` defaults to 180°. It now bounds both polygon and
+triangle normal changes. A warped quad can keep its average normal while
+a corner twists. When Blender changes the diagonal, both triangle splits
+are checked using corresponding corners. An existing angle limit may
+therefore reject an edit that used to pass.
 
-The operation checks the cage and subdivided skin, then searches near
-edges where the inner offset has reversed or nearly collapsed. This
-first search uses Blender's NumPy and up to 48 nearby permitted controls.
-If necessary a second search widens tight returns along cage normals.
-It uses the actual crossings to locate patches and fades the movement
-over cage edges up to 12 wall widths away. It may move more controls.
-Use `movable` to freeze accepted seams and supports. The wall settings
-and topology stay fixed. `clear`
-leaves an already clear wall alone. `repaired` requires a complete clear
-self-intersection scan at the supplied tolerance. `blocked` leaves the
-original control positions intact. Invalid inputs raise an error.
+The helper ranks local edits using peak and RMS exterior travel in wall
+widths, peak normal turn, RMS face turn and RMS change in signed bend
+angles along shared edges. Broad motion carries extra weight. It tests
+smaller moves toward the original. The edge solve uses up to 48 controls
+and `max_iterations` iterations. Up to 24 offsets spread along cage
+normals over at most 12 wall widths. If the preferred edit turns over
+30° or no edit passes, a second solve can ease pressure across nearby
+controls. This threshold selects a search strategy. The second solve
+requires an edge proposal and at most 10,000 exterior triangles. It uses
+up to 16 allowed controls and six iterations. Search is finite and may
+miss solutions.
 
-Read `changed`, `maxMove` and `maxTurnDegrees` in the returned record.
-The example limits each evaluated exterior polygon normal to a 20 degree
-turn. The default 180 degrees permits a large local change even with a
-small movement budget. Set a tighter limit where curvature matters.
-`max_iterations` bounds the first search. The second tries up to 24 offsets.
+An inside edge can double back without crossing another triangle. For an
+edit, the helper checks corresponding edge directions and triangle areas
+on both layers wherever evaluated vertices moved. It rejects a collapsed
+or reversed projection. This conservative check can reject tight bends.
+It skips the connecting rim and untouched regions. Inspect those regions
+separately, especially where an existing fold meets the repaired section.
 
-Keep a pre-edit revision. Review the changed exterior, curvature and seams.
-A fixed control stays in place but the nearby subdivided surface can move.
-Paired vertex lengths do not guarantee minimum material thickness. Check
-neighbors, motion states and the finished wall separately. Distant surface
-collisions or tight folds may need new sections or a revised profile.
+- `clear` leaves a crossing-free wall alone without evaluating the shape
+  of its returns. `blocked` restores the original. For a tight
+  return that cannot fit, add sections or rework the profile at the bend.
+  Invalid inputs raise an error.
+- `repaired` requires a complete clear wall scan at the supplied tolerance.
+  `changed` and `maxMove` describe cage edits. Locate the most displaced
+  exterior vertex (`peakVertex`), most turned polygon (`peakFace`) and
+  triangle corner indices (`peakTriangle`) on the evaluated exterior.
+  These are zero-based evaluated indices, distinct from cage indices.
+  `rmsExteriorMove`, `rmsTurnDegrees` and `rmsBendDegrees` summarize the
+  whole exterior. The bend measure approximates curvature on warped faces.
+
+Reopen and compare the same section, outer highlight and inside edge
+against the baseline under fixed lighting. Inspect peak locations and the
+whole silhouette. Reject a new flat spot, pinch or opened seam even when
+RMS movement is small. Check actual spacing, neighbors and motion states
+separately. Preserving nominal thickness and paired vertex lengths cannot
+establish minimum material thickness.
 
 ## Give an authored skin an inward wall
 

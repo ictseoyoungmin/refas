@@ -50,10 +50,12 @@ def _search(source, active, outer, edges, sample, radius, iterations):
         tangent = skin[a] - skin[b]
         length = np.linalg.norm(tangent, axis=1)
         if np.any(length == 0):
-            raise ValueError('collapsed outer edge')
+            return None
         return np.einsum('ij,ij->i', tangent, inside[a]-inside[b])/length - .08*length
 
     r = residual(outer)
+    if r is None:
+        raise ValueError('collapsed outer edge')
     length = np.linalg.norm(outer[edges[:, 0]]-outer[edges[:, 1]], axis=1)
     margin = np.minimum(.015, .15*length)
     bad = np.unique(edges[r < 0])
@@ -77,12 +79,20 @@ def _search(source, active, outer, edges, sample, radius, iterations):
         step = min(.002, radius/4)
         for i in use:
             for axis in range(3):
-                probe = current.copy()
-                h = -step if current[i, axis] > source[i, axis] else step
-                probe[i, axis] += h
-                d = probe[i]-source[i]
-                probe[i] = source[i] + d*(radius/max(radius, np.linalg.norm(d)))
-                columns.append((residual(sample(probe))[near]-r[near])/h)
+                # A temporary probe can land on a neighbor of a valid
+                # narrow edge. Try a shorter step before dropping this axis.
+                direction = -step if current[i, axis] > source[i, axis] else step
+                for h in (direction, direction*.5):
+                    probe = current.copy()
+                    probe[i, axis] += h
+                    d = probe[i]-source[i]
+                    probe[i] = source[i] + d*(radius/max(radius, np.linalg.norm(d)))
+                    value = residual(sample(probe))
+                    if value is not None:
+                        columns.append((value[near]-r[near])/h)
+                        break
+                else:
+                    columns.append(np.zeros_like(r[near]))
         jac = np.array(columns).T
         offset = current[use]-source[use]
         # Penalize total displacement, not just the latest increment.
@@ -98,6 +108,8 @@ def _search(source, active, outer, edges, sample, radius, iterations):
             trial = current.copy()
             trial[use] = source[use] + move
             value = residual(sample(trial))
+            if value is None:
+                continue
             score = np.linalg.norm(np.minimum(value-margin, 0))
             if score < best:
                 best, accepted = score, (trial, value)
@@ -131,8 +143,8 @@ def _open_skin(mesh):
         bm.free()
 
 
-def _spread(source, active, mesh, full, triangles, scan, radius):
-    """Open tight returns along cage normals near actual intersection witnesses."""
+def _patch_distances(source, mesh, full, triangles, scan):
+    """Measure distances along the cage from the actual intersection witnesses."""
     import numpy as np
     from mathutils.kdtree import KDTree
 
@@ -144,7 +156,7 @@ def _spread(source, active, mesh, full, triangles, scan, radius):
                 if key in witness:
                     struck.update(i % (len(full)//2) for i in triangles[witness[key]])
     if not struck:
-        return
+        return np.full(len(source), np.inf)
     tree = KDTree(len(source))
     for i, point in enumerate(source):
         tree.insert(point, i)
@@ -172,6 +184,12 @@ def _spread(source, active, mesh, full, triangles, scan, radius):
                 distance[j] = d+length
                 heapq.heappush(queue, (d+length, j))
 
+    return distance
+
+
+def _spread(source, active, mesh, distance, radius):
+    import numpy as np
+
     directions = np.zeros_like(source)
     for i in active:
         directions[i] = mesh.vertices[i].normal[:]
@@ -185,26 +203,306 @@ def _spread(source, active, mesh, full, triangles, scan, radius):
                 yield source + amount*min(radius, 1.)*offset
 
 
-def _has_crossing(obj, graph):
+def _unfold(source, active, outer, edges, tri, sample, radius, initial, iterations=6):
+    """Polish a nearly resolved offset without reversing the exterior."""
+    import numpy as np
+    from mathutils.kdtree import KDTree
+
+    n = len(outer)//2
+    # Bound optional polish and its dense Jacobian on large meshes.
+    if initial is None or len(tri) > 10000:
+        return
+    i, j = edges.T
+
+    def dot(a, b):
+        return (a*b).sum(axis=1)
+
+    def norm(a):
+        return np.linalg.norm(a, axis=-1)
+
+    def projected(x):
+        d = x[i]-x[j]
+        return dot(d, x[i+n]-x[j+n])/np.maximum(dot(d, d), 1e-30)
+
+    def areas(x):
+        a, b, c = x[tri.T]
+        return np.cross(b-a, c-a)
+
+    bad = np.unique(edges[projected(outer) < .08])
+    if not len(bad):
+        return
+    local = np.isin(tri, bad).any(axis=1)
+    tree = KDTree(len(bad))
+    for index in bad:
+        tree.insert(outer[index], int(index))
+    tree.balance()
+    distances = sorted((tree.find(source[k])[2], k) for k in active)
+    use = sorted(k for d, k in distances[:16] if d < 3.5)
+    if not use:
+        return
+    t = _triangle_normals(outer, tri)
+    if t is None:
+        return
+
+    def data(q):
+        x = sample(q)
+        a = areas(x)
+        b = areas(x[n:])
+        s = a/np.maximum(norm(a), 1e-15)[:, None]
+        ratio = dot(a, b)/np.maximum(dot(a, a), 1e-30)
+        # Soft targets for directed edge length, local projected area and
+        # exterior cosine. Preserve the rest of the surface in wall units.
+        slack = np.r_[projected(x)-.12, ratio[local]-.08, dot(t, s)-.04]
+        shape = np.r_[.006*(s-t).ravel(), .2*(x[:n]-outer[:n]).ravel(),
+                      .02*(q[use]-source[use]).ravel()]
+        return slack, shape
+
+    def score(y, z):
+        return norm(np.minimum(y, 0))**2+norm(z)**2
+
+    # Damped Gauss-Newton, activating only constraints near their limits.
+    q = initial
+    y, z = data(q)
+    best = score(y, z)
+    for _ in range(iterations):
+        near = y < .03
+        columns = []
+        for k in use:
+            for axis in range(3):
+                probe = q.copy()
+                h = min(.001, radius/4)
+                probe[k, axis] += h
+                move = probe[k]-source[k]
+                if norm(move) > radius:
+                    probe[k] = source[k]+move*(radius/norm(move))
+                u, w = data(probe)
+                columns.append(np.r_[(u-y)[near], w-z]/h)
+        J = np.array(columns).T
+        L = np.r_[y[near]-.006, z]
+        delta = -np.linalg.solve(J.T@J+.003*np.eye(len(columns)), J.T@L).reshape(-1, 3)
+        delta *= .25/max(.25, norm(delta).max())
+        accepted = None
+        for factor in (1., .5, .25, .125, .0625, .03125, .015625):
+            move = q[use]-source[use]+factor*delta
+            trial = q.copy()
+            trial[use] = source[use]+move*(radius/np.maximum(radius, norm(move)))[:, None]
+            u, w = data(trial)
+            value = score(u, w)
+            if value < best:
+                accepted, best = (trial, u, w), value
+        if accepted is None:
+            return
+        q, y, z = accepted
+        yield q
+
+
+def _has_crossing(mesh, triangles):
     # Rejection filter only. A negative answer still requires a complete audit.
     from mathutils.bvhtree import BVHTree
 
-    mesh = obj.evaluated_get(graph).data
-    faces = [tuple(t.vertices) for t in mesh.loop_triangles]
+    faces = triangles.tolist()
     tree = BVHTree.FromPolygons([v.co[:] for v in mesh.vertices], faces, all_triangles=True)
     return any(i < j and set(faces[i]).isdisjoint(faces[j]) for i, j in tree.overlap(tree))
 
 
+def _turns(a, b):
+    import numpy as np
+    sine = np.linalg.norm(np.cross(a, b), axis=1)
+    cosine = np.einsum('ij,ij->i', a, b)
+    return np.arctan2(sine, cosine)
+
+
+def _triangle_normals(vertices, triangles):
+    import numpy as np
+    a, b, c = vertices[triangles.T]
+    normal = np.cross(b-a, c-a)
+    length = np.linalg.norm(normal, axis=1)
+    if np.any(length == 0):
+        return None
+    return normal/length[:, None]
+
+
+def _offset_margin(vertices, triangles, original):
+    """Keep the local offset oriented on both side triangulations."""
+    import numpy as np
+
+    skin, inner = np.split(vertices, 2)
+    n = len(skin)
+    # Ignore the rim. The inside layer has opposite winding. Compare
+    # corresponding corners in the same order on each side.
+    ids = triangles[(triangles < n).all(axis=1) | (triangles >= n).all(axis=1)] % n
+    moved = np.any(vertices != original, axis=1)
+    ids = ids[(moved[:n] | moved[n:])[ids].any(axis=1)]
+    if not len(ids):
+        return False
+    outer = _triangle_normals(skin, ids)
+    inside = _triangle_normals(inner, ids)
+    if outer is None or inside is None:
+        return False
+    alignment = np.einsum('ij,ij->i', outer, inside)
+    if alignment.min() <= 0:
+        return False
+    # A half turn can reverse both principal directions while preserving
+    # the triangle winding. Check corresponding edge tangents as well.
+    i, j, k = ids.T
+    for a, b in ((i, j), (j, k), (k, i)):
+        if np.any(np.einsum('ij,ij->i', skin[a]-skin[b], inner[a]-inner[b]) <= 0):
+            return False
+    return True
+
+
+def _hinges(faces):
+    """Indices of neighboring exterior faces and their directed shared edge."""
+    import numpy as np
+    seen = {}
+    pairs = []
+    for k, face in enumerate(faces):
+        for i, j in zip(face, face[1:]+face[:1]):
+            other = seen.pop((j, i), None)
+            if other is None:
+                seen[i, j] = k
+            else:
+                pairs.append((other, k, i, j))
+    return np.array(pairs, dtype=int).reshape(-1, 4).T
+
+
+def _bends(vertices, normals, hinges):
+    import numpy as np
+
+    a, b, i, j = hinges
+    edge = vertices[i]-vertices[j]
+    lengths = np.linalg.norm(edge, axis=1)
+    if np.any(lengths == 0):
+        return np.full(len(edge), np.nan)
+    edge /= lengths[:, None]
+    sine = np.einsum('ij,ij->i', edge, np.cross(normals[a], normals[b]))
+    return np.arctan2(sine, np.einsum('ij,ij->i', normals[a], normals[b]))
+
+
+def _rms(values):
+    import numpy as np
+    return float(np.sqrt(np.mean(values**2))) if values.size else 0.
+
+
+def _exterior_comparison(exterior, original_normals, faces, tri, width):
+    """Bind evaluated correspondence before any temporary cage edits."""
+    import numpy as np
+
+    hinges = _hinges(faces)
+    original_bends = _bends(exterior, original_normals, hinges)
+    original_triangles = _triangle_normals(exterior, tri)
+    if (original_triangles is None or not np.isfinite(original_bends).all()
+            or not np.isfinite(original_normals).all() or np.any(np.linalg.norm(original_normals, axis=1) < .5)):
+        return None
+
+    def compare(vertices, normals, split):
+        if np.any(np.linalg.norm(normals, axis=1) < .5):
+            return None
+        turns = _turns(normals, original_normals)
+        # A twisted quad can retain its polygon normal. Compare the same
+        # corners on both surfaces, checking both splits if a diagonal flips.
+        if not np.array_equal(split, tri):
+            split = np.vstack((tri, split))
+            before = _triangle_normals(exterior, split)
+        else:
+            before = original_triangles
+        after = _triangle_normals(vertices, split)
+        if before is None or after is None:
+            return None
+        triangle_turns = _turns(before, after)
+        peak = max(turns.max(), triangle_turns.max())
+        delta = _bends(vertices, normals, hinges)-original_bends
+        bends = np.arctan2(np.sin(delta), np.cos(delta))
+        # Compare Blender's stored positions directly for the hard limit.
+        drift = np.linalg.norm(vertices-exterior, axis=1)
+        # Measure the actual surface in wall widths and radians. Include
+        # peaks so a single folded highlight cannot hide in a large mesh.
+        # Weight distributed motion to avoid trading a small crease for a
+        # much wider change. This preference never overrides a hard limit.
+        score = 2*(drift.max()+4*_rms(drift))/width+peak+_rms(turns)+_rms(bends)
+        if not math.isfinite(score):
+            return None
+        return dict(score=float(score), maxTurnDegrees=math.degrees(turns.max()),
+                    rmsTurnDegrees=math.degrees(_rms(turns)), rmsBendDegrees=math.degrees(_rms(bends)),
+                    maxExteriorMove=float(drift.max()), rmsExteriorMove=_rms(drift),
+                    peakVertex=int(drift.argmax()), peakFace=int(turns.argmax()),
+                    maxTriangleTurnDegrees=math.degrees(triangle_turns.max()),
+                    peakTriangle=split[triangle_turns.argmax()].tolist())
+
+    return compare
+
+
+def _peak_turn(item):
+    return max(item['maxTurnDegrees'], item['maxTriangleTurnDegrees'])
+
+
+def _ranked_edits(proposals, fallback, base, measure, turn_limit, exterior_limit):
+    """Refine close candidates. The caller still owns the complete audit."""
+
+    def eligible(item):
+        return _peak_turn(item) <= turn_limit and item['maxExteriorMove'] <= exterior_limit
+
+    def rank(item):
+        return (not eligible(item), item['score'])
+
+    def refine(item):
+        # Approach the original from the collision-free side. This samples
+        # one interval only. Every retained point is checked independently.
+        indices = item['indices']
+        step = item['points']-base[indices]
+        lo, hi = 0., 1.
+        for _ in range(6):
+            mid = (lo+hi)*.5
+            trial = base.copy()
+            trial[indices] += mid*step
+            result = measure(trial)
+            if result is None:
+                lo = mid
+            else:
+                hi = mid
+                if rank(result) < rank(item):
+                    item = result
+        return item
+
+    pool = []
+    for trial in proposals:
+        result = measure(trial)
+        if result:
+            pool.append(result)
+    for item in sorted(pool, key=rank)[:3]:
+        small = refine(item)
+        if small is not item:
+            pool.append(small)
+    # Defer the more expensive solve if a modest edit looks
+    # viable. A failed full audit still resumes this generator.
+    ready = sorted(filter(eligible, pool), key=rank)
+    if ready and _peak_turn(ready[0]) <= 30:
+        yield from ready
+        pool.clear()
+    # Prefer the most converged feasible iterate. Its objective includes
+    # inner margins, which cannot be recovered from exterior travel alone.
+    polished = []
+    for trial in fallback:
+        result = measure(trial)
+        if result and eligible(result):
+            polished.append(result)
+    if polished:
+        pool.append(polished.pop())
+    yield from sorted(filter(eligible, pool), key=rank)
+    yield from reversed(polished)
+
+
 def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=None,
-                       max_iterations=12, max_turn_degrees=180.):
+                       max_iterations=12, max_turn_degrees=180., max_exterior_move=None):
     """Correct local inward offset folds without changing wall settings.
 
     max_move bounds each cage displacement in object units at unit scale.
     movable optionally permits only the supplied control indices.
-    max_turn_degrees limits evaluated exterior polygon normal changes.
-    max_iterations bounds the edge solve, with up to 24 spread probes.
-    Return
-    clear, repaired or blocked. Unsupported inputs raise ValueError. A
+    max_turn_degrees limits exterior polygon and triangle normal changes.
+    max_exterior_move optionally bounds evaluated outer vertex drift
+    in object units. max_iterations bounds the initial edge solve.
+    Rank edits by exterior displacement, face turns and bend changes.
+    Return clear, repaired or blocked. Unsupported inputs raise ValueError. A
     blocked search or exception restores the cage. Recheck neighboring
     parts, silhouette and wall spacing after any accepted change.
     """
@@ -214,6 +512,9 @@ def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=N
     turn_limit = _number(max_turn_degrees, 'max_turn_degrees')
     if not 0 <= turn_limit <= 180:
         raise ValueError('max_turn_degrees must be between 0 and 180')
+    exterior_limit = math.inf if max_exterior_move is None else _number(max_exterior_move, 'max_exterior_move')
+    if exterior_limit < 0:
+        raise ValueError('max_exterior_move must be nonnegative')
     budget = _number(max_move, 'max_move')
     units = _number(meters_per_unit, 'meters_per_unit')
     tol = _number(tolerance_m, 'tolerance_m')
@@ -239,9 +540,11 @@ def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=N
     initial = _scan(obj, (), units, tol)
     count = initial['statistics']['findingCount']
 
-    def report(status, reason, changed=(), distance=0., turn=0.):
+    def report(status, reason):
         return dict(status=status, reason=reason, originalFindings=count,
-                    changed=list(changed), maxMove=distance, maxTurnDegrees=turn)
+                    changed=[], maxMove=0., maxTurnDegrees=0., rmsTurnDegrees=0., rmsBendDegrees=0.,
+                    maxExteriorMove=0., rmsExteriorMove=0., peakVertex=None, peakFace=None,
+                    maxTriangleTurnDegrees=0., peakTriangle=None)
 
     if not initial['surfaceComplete'] or not _skin_clear(obj, units, tol):
         return report('blocked', 'resolve incomplete scans or source skin crossings first')
@@ -269,7 +572,7 @@ def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=N
     def sample(points):
         write(points*width)
         data = obj.evaluated_get(graph).data
-        if len(data.vertices) != 2*n:
+        if len(data.vertices) != 2*n or len(data.polygons) != len(shell_faces):
             raise ValueError('cage change altered wall correspondence')
         data.vertices.foreach_get('co', raw.ravel())
         if not np.isfinite(raw).all():
@@ -280,37 +583,66 @@ def repair_inward_wall(obj, *, max_move, meters_per_unit, tolerance_m, movable=N
         polygons = obj.evaluated_get(graph).data.polygons
         return np.array([p.normal[:] for p in polygons[:len(faces)]])
 
-    original_normals = exterior_normals()
+    base = source/width
+    scaled = np.asarray(full)/width
+    radius = (budget-precision)/width
+    compare = _exterior_comparison(np.asarray(skin), exterior_normals(), faces, tri, width)
+    if compare is None:
+        return report('blocked', 'undefined exterior direction')
+    patch = _patch_distances(base, obj.data, scaled, shell_triangles, initial)
+    allowed = set(active)
+
+    def measure(candidate):
+        evaluated = sample(candidate)
+        mesh = obj.evaluated_get(graph).data
+        current = np.empty((len(mesh.loop_triangles), 3), dtype=np.int32)
+        mesh.loop_triangles.foreach_get('vertices', current.ravel())
+        if not _offset_margin(evaluated, current, scaled) or _has_crossing(mesh, current):
+            return None
+        distance = np.linalg.norm(np.array([v.co[:] for v in obj.data.vertices])-source, axis=1)
+        changed = np.flatnonzero(distance)
+        if not len(changed) or distance.max() > budget or not allowed.issuperset(changed):
+            return None
+        lengths = np.linalg.norm(evaluated[n:]-evaluated[:n], axis=1)
+        if np.max(np.abs(lengths-1)) > max(1e-5, precision/width):
+            return None
+        shape = compare(raw[:n].astype(float), exterior_normals(), current[(current < n).all(axis=1)])
+        if shape is None:
+            return None
+        return dict(indices=changed, points=candidate[changed], maxMove=float(distance.max()), **shape)
+
+    def coordinates(item):
+        candidate = base.copy()
+        candidate[item['indices']] = item['points']
+        return candidate
+
+    seeds = []
 
     def proposals():
-        radius = (budget-precision)/width
-        scaled = np.asarray(full)/width
-        yield from _search(source/width, active, scaled, edges, sample, min(radius, max_iterations*.4), max_iterations)
+        for trial in _search(base, active, scaled, edges, sample, min(radius, max_iterations*.4), max_iterations):
+            seeds[:] = seeds[-1:]+[trial]
+            yield trial
         write(source)
-        yield from _spread(source/width, active, obj.data, scaled, shell_triangles, initial, radius)
+        yield from _spread(base, active, obj.data, patch, radius)
 
+    def fallback():
+        # Start one step before the edge-only solve locks in a sharp turn.
+        yield from _unfold(base, active, scaled, edges, tri, sample, radius, seeds[0] if seeds else None)
+
+    # BVH is only a prefilter. Re-evaluate the exact stored edit and
+    # require both independent full scans before committing it.
     committed = False
     try:
-        for candidate in proposals():
-            evaluated = sample(candidate)
-            distance = np.linalg.norm(np.array([v.co[:] for v in obj.data.vertices])-source, axis=1)
-            changed = np.flatnonzero(distance).tolist()
-            if not changed or distance.max() > budget or not set(changed).issubset(active):
-                continue
-            lengths = np.linalg.norm(evaluated[n:]-evaluated[:n], axis=1)
-            if np.max(np.abs(lengths-1)) > max(1e-5, precision/width):
-                continue
-            if _has_crossing(obj, graph):
-                continue
-            normals = exterior_normals()
-            sine = np.linalg.norm(np.cross(normals, original_normals), axis=1)
-            cosine = np.einsum('ij,ij->i', normals, original_normals)
-            turn = float(np.degrees(np.arctan2(sine, cosine)).max())
-            if not turn <= turn_limit:
+        ranked = _ranked_edits(proposals(), fallback(), base, measure, turn_limit, exterior_limit)
+        for item in ranked:
+            final = measure(coordinates(item))
+            if not final or _peak_turn(final) > turn_limit or final['maxExteriorMove'] > exterior_limit:
                 continue
             scan = _scan(obj, (), units, tol)
             if scan['status'] == 'clear' and scan['complete'] and _skin_clear(obj, units, tol):
-                result = report('repaired', 'evaluated wall clear', changed, float(distance.max()), turn)
+                result = report('repaired', 'evaluated wall clear')
+                result.update({k: final[k] for k in result if k in final})
+                result['changed'] = final['indices'].tolist()
                 committed = True
                 return result
         return report('blocked', 'no clear local candidate within the search budget')
