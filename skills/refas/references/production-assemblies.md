@@ -526,8 +526,8 @@ cutting. Reopen, edit the panel, then rerun the same ordered terminal set of
 names with revised dimensions or anchors. Keep one seat group per host.
 The cutters record their ordered names to prevent incomplete revisions.
 Use a gap that keeps the actual bearing below the original surface anchor.
-The objects, cutters and native
-Boolean modifiers stay editable. Changed topology invalidates bindings.
+The objects, cutters and native Boolean modifiers stay editable. Changed
+topology invalidates bindings.
 The call restores its own cuts and hardware transforms on failure. A prior
 panel edit remains in place, so keep a native revision before editing.
 
@@ -538,6 +538,15 @@ thin areas. The evaluated interference check covers the host and hardware
 against each other and explicit neighbors at the current pose. An incomplete
 audit blocks the edit. Remaining wall and floor checks are finite samples.
 Inspect the whole assembly separately and recheck motion after refitting.
+
+Compare a matched highlight across the uncut and cut panel. A small pocket
+can leave a faceted reflection on a smooth curved skin. For finishing, keep
+a hidden, non-rendering construction copy with the same cage and pre-cut
+modifiers. After the seats, use Data Transfer for custom corner normals
+only, with nearest-face interpolation and a distance limited to coincident
+skin. Inspect the rim and inner faces and verify unchanged evaluated
+geometry. Keep the pre-finish revision for refitting with the seats last.
+Recheck trim and markings separately after moving a panel.
 
 ## Mount rigid details on the actual surface
 
