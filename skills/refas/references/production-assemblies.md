@@ -50,6 +50,14 @@ inspected range; they do not bound clearance at every intermediate position.
 
 ## Construct a supported native joint
 
+Trace each end from the shaft or tube into the receiving body. In an
+axial section, identify the entry shoulder, supported length, bottom or
+exit, and any layer behind a visible collar. If the end runs across a
+rim, move the seat inward or extend its support. Turn a hose before its
+final straight length so it enters on axis. Form a real opening with
+returning walls and a bearing face. For a blind pocket, also check the
+end gap and remaining floor. View the result from the far side.
+
 Use `joint.cut_axial_passage` on the complete explicitly named receiving stack,
 then `joint.bind_joint` on its moving roots. The helper cuts no unlisted body
 and creates no missing support. This compact synthetic example authors a base,
@@ -61,7 +69,7 @@ Run the block in an empty production scene:
 ```python
 import bpy
 import math
-from joint import cut_axial_passage, bind_joint
+from joint import cut_axial_passage, bind_joint, check_axial_fit
 from support_fit import seat_support_faces
 
 def mesh(name, vertices, faces):
@@ -124,7 +132,27 @@ for frame, degrees in ((1,0),(17,25),(33,-25),(49,0)):
     control.keyframe_insert(data_path="rotation_euler", index=2, frame=frame)
 bpy.context.scene.frame_start, bpy.context.scene.frame_end = 1, 49
 bpy.context.scene.frame_set(1)
+
+# Sample inside the finished lands, clear of entry chamfers.
+for receiver, levels in ((left, (-.53,-.38)), (blade, (-.18,0,.18)),
+                         (right, (.38,.53)), (casing, (.67,.75,.83)),
+                         (collar, (.86,.90))):
+    fit = check_axial_fit(shaft, receiver, origin=(0,0,0), axis=(0,1,0),
+                          stations=levels, clearance=(.0048,.0055))
+    print(receiver.name, fit["min_clearance"], fit["max_clearance"])
 ```
+
+For an existing assembly, call `check_axial_fit` directly on each visible,
+closed mesh pair after reopening. A closed tube may have a hollow core.
+Give two or more distances along the normalized world axis, spanning the
+required engagement. Choose the radial gap bounds from the intended fit
+in world units. The example allows for polygon facets. At each section
+the check traces from the axis to the inner wall and back to the shaft
+at 32 angles by default. A missing surface, interference or unresolved
+gap raises `ValueError`. Inspect the reported section and direction.
+Repeat for the backing, every crossed layer and relevant poses. Sampling
+can miss defects between rays. Check intersections, support at the shoulder
+and axial retention separately.
 
 `radius` is the minimum inscribed bore radius, with the shaft clearance chosen
 by the author. `span=(near, far)` is measured along the normalized world axis

@@ -1,4 +1,4 @@
-"""Construct explicit axial passages and native rigid motion on authored parts.
+"""Construct axial passages, inspect radial fits and bind native rigid motion.
 
 The author supplies the receiving bodies, supports and moving side. These
 operations do not find missing supports or certify continuous clearance. Native
@@ -255,6 +255,71 @@ def cut_axial_passage(name, *, receivers, origin, axis, radius, span, segments=6
         bpy.context.view_layer.update()
         raise
     return tuple(cutters)
+
+
+def check_axial_fit(shaft, receiver, *, origin, axis, stations, clearance, samples=32):
+    """Measure radial gaps between two evaluated solids in the current pose.
+
+    Supply the common world axis and at least two distinct distances along its
+    normalized direction, inside the required engagement. At every station,
+    sample a full turn. Each ray must reach an inward-facing receiver wall
+    and return to the outer shaft wall before the axis. A hollow shaft works
+    if its material forms a closed solid. The positive radial gap must be
+    resolvable inside clearance=(minimum, maximum), in world Blender units.
+
+    Return sampled min_clearance, max_clearance and sample_count. Check each
+    receiver separately. These samples do not establish a continuous passage,
+    axial retention, shoulder support or absence of collisions elsewhere.
+    """
+    import bpy
+    frame = _frame(origin, axis)
+    try:
+        levels = sorted(_number(v, 'station') for v in stations)
+        bounds = tuple(_number(v, 'clearance') for v in clearance)
+    except TypeError as exc:
+        raise ValueError('supply finite axial stations and a clearance pair') from exc
+    if len(levels) < 2:
+        raise ValueError('select at least two axial stations inside the engagement')
+    if len(bounds) != 2 or not 0 <= bounds[0] < bounds[1]:
+        raise ValueError('clearance must contain increasing nonnegative bounds')
+    if isinstance(samples, bool) or not isinstance(samples, Integral) or not 8 <= samples <= 256:
+        raise ValueError('samples must be an integer from 8 to 256 per station')
+    samples = int(samples)
+    bpy.context.view_layer.update()
+    for obj in _objects((shaft, receiver), 'shaft and receiver'):
+        mesh_form._object(obj, obj.name)
+        if obj.get('refas_role', 'asset') != 'asset' or obj.hide_render or not obj.visible_get():
+            raise ValueError(obj.name + ' must be a visible asset mesh')
+        if mesh_form._solid(obj)['components'] != 1:
+            raise ValueError(obj.name + ' must be one connected solid')
+
+    bore, bore_offset, _, bore_error = _surface(receiver)
+    pin, pin_offset, _, pin_error = _surface(shaft)
+    x, y, direction = frame.to_3x3().col
+    start = frame.translation - bore_offset
+    precision = max(bore_error, pin_error, max(abs(levels[0]), abs(levels[-1])) * 2**-21)
+    if any(b - a <= 2 * precision for a, b in zip(levels, levels[1:])):
+        raise ValueError('use distinct stations separated beyond native precision')
+    smallest, largest = math.inf, 0.0
+    for level in levels:
+        center = start + level * direction
+        for i in range(samples):
+            angle = math.tau * i / samples
+            radial = (math.cos(angle) * x + math.sin(angle) * y).normalized()
+            where = f'{shaft.name} in {receiver.name}, station {level:g}, angle {360*i/samples:g}°: '
+            wall, normal, _, radius = bore.ray_cast(center, radial)
+            if wall is None or not math.isfinite(radius) or normal.dot(radial) >= -1e-5:
+                raise ValueError(where + 'missing inward receiver wall or blocked bore')
+            # Return from the first bore wall, never from beyond a nearby
+            # shoulder. Stop at the axis to exclude the opposite shaft face.
+            hit, outward, _, gap = pin.ray_cast(wall + (bore_offset - pin_offset), -radial, radius)
+            if hit is None or not math.isfinite(gap) or outward.dot(radial) <= 1e-5:
+                raise ValueError(where + 'missing outer shaft wall or interference')
+            error = precision / -normal.dot(radial) + precision / outward.dot(radial)
+            if radius - gap <= error or not bounds[0] + error < gap < bounds[1] - error:
+                raise ValueError(where + f'radial clearance {gap:g} outside or unresolved within {bounds}')
+            smallest, largest = min(smallest, gap), max(largest, gap)
+    return dict(min_clearance=smallest, max_clearance=largest, sample_count=len(levels) * samples)
 
 
 def bind_joint(name, *, moving, fixed, origin, axis, kind='REVOLUTE', parent=None, limits=None):
