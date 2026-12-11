@@ -95,7 +95,14 @@ class CapabilityTests(unittest.TestCase):
             self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
             self.assertEqual(rows[0]["environment"], "Blender Python")
             self.assertEqual([call["name"] for call in rows[0]["callables"]],
-                             ["joint.cut_axial_passage", "joint.bind_joint"])
+                             ["joint.cut_axial_passage", "joint.bind_joint", "joint.check_axial_fit"])
+        for query in ("shaft engagement", "tube socket", "rod clearance", "축 유격", "봉 끼움", "파이프 연결부"):
+            rows = search(query=query)["matches"]
+            self.assertEqual([row["id"] for row in rows], ["mating-parts"], query)
+            fit = rows[0]["callables"][-1]
+            self.assertEqual(fit["authoringImport"], "from joint import check_axial_fit")
+            for arg in ("stations", "clearance", "samples"):
+                self.assertIn(arg, fit["signature"])
         for query in ("hinge", "힌지"):
             self.assertEqual({row["id"] for row in search(query=query)["matches"]},
                              {"mating-parts", "native-motion"}, query)
@@ -377,6 +384,7 @@ class CapabilityTests(unittest.TestCase):
             before = sorted(str(path.relative_to(root)) for path in root.rglob("*"))
             for query, expected in (("부품 접합", "mating-parts"),
                                     ("joint support", "mating-parts"),
+                                    ("shaft engagement", "mating-parts"),
                                     ("shared interface", "mating-parts"),
                                     ("fastener", "mating-parts"),
                                     ("wall thickness", "native-shell"),

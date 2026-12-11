@@ -15,7 +15,7 @@ BLENDER = os.environ.get('BLENDER_EXE') or shutil.which('blender')
 SETUP = '''
 import bpy, math
 from mathutils import Matrix, Vector, Euler
-from joint import cut_axial_passage, bind_joint
+from joint import cut_axial_passage, check_axial_fit, bind_joint
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def box(name, lo=(-.2,-.06,-.16), hi=(.2,.06,.16), location=(0,0,0)):
@@ -226,6 +226,104 @@ rejected(lambda:cut_axial_passage('Miss',**args),receivers,'miss')
 far.location.x=0;bpy.context.view_layer.update()
 rejected(lambda:cut_axial_passage('Repeated',**{**args,'receivers':[near,near]}),receivers,'repeated')
 rejected(lambda:cut_axial_passage('Finish',**{**args,'before':'Missing'}),receivers,'before')
+''')
+
+    def test_radial_fit_measures_oblique_solid_and_hollow_shafts_after_reopen(self):
+        self.probe('''
+import json
+base=empty('Assembly')
+base.matrix_world=Matrix.Translation((1.3,-.7,.4))@Euler((.2,-.3,.4)).to_matrix().to_4x4()
+receiver=box('Tilted plate')
+receiver.parent=base
+receiver.rotation_euler.z=.41
+finish=receiver.modifiers.new('Finish','BEVEL');finish.width=.001;finish.segments=2
+bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=.03,depth=.25,rotation=(math.pi/2,0,0))
+shaft=bpy.context.object
+shaft.name='Pipe'
+shaft.parent=base
+bpy.context.view_layer.update()
+axis=base.matrix_world.to_3x3()@Vector((0,1,0))
+datum=dict(origin=tuple(base.matrix_world.translation),axis=tuple(2*axis))
+cut_axial_passage('Plate bore',receivers=[receiver],radius=.035,span=(-.3,.3),**datum)
+options=dict(**datum,stations=(-.032,0,.032),clearance=(.0048,.0053))
+before=state([shaft,receiver,base])
+solid=check_axial_fit(shaft,receiver,**options)
+assert state([shaft,receiver,base])==before
+assert solid['sample_count']==183 and .00499<solid['min_clearance']<=solid['max_clearance']<.00510,solid
+json.dumps(solid,allow_nan=False)
+cut_axial_passage('Lumen',receivers=[shaft],radius=.018,span=(-.2,.2),**datum)
+bpy.ops.wm.save_as_mainfile(filepath='fit.blend')
+bpy.ops.wm.open_mainfile(filepath='fit.blend',load_ui=False,use_scripts=False)
+shaft,receiver=[bpy.data.objects[name] for name in ('Pipe','Tilted plate')]
+before=state([shaft,receiver])
+fit=check_axial_fit(shaft,receiver,**options,samples=63)
+assert fit['sample_count']==189 and .00499<fit['min_clearance']<=fit['max_clearance']<.00510,fit
+assert state([shaft,receiver])==before
+''')
+
+    def test_default_fit_catches_interference_between_aligned_sample_rays(self):
+        self.probe('''
+bpy.ops.mesh.primitive_cube_add(size=.1)
+plate=bpy.context.object
+bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=.03,depth=.2,rotation=(0,0,math.pi/32))
+shaft=bpy.context.object
+datum=dict(origin=(0,0,0),axis=(0,0,1))
+cut_axial_passage('Bore',receivers=[plate],radius=.02995,span=(-.1,.1),segments=32,**datum)
+# Every shaft corner crosses a bore flat, but 32 equally spaced probes can miss all of them.
+rejected(lambda:check_axial_fit(shaft,plate,**datum,stations=(-.03,.03),clearance=(0,.0004)),
+         [plate,shaft],'interference')
+''')
+
+    def test_radial_fit_rejects_facade_short_reach_offset_and_interference(self):
+        self.probe('''
+plate=box('Uncut backing')
+sleeve=box('Sleeve',location=(0,-.1,0),lo=(-.08,-.03,-.08),hi=(.08,.03,.08))
+bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=.03,depth=.4,rotation=(math.pi/2,0,0))
+shaft=bpy.context.object
+datum=dict(origin=(0,0,0),axis=(0,1,0))
+options=dict(**datum,stations=(-.04,.04),clearance=(0,.006))
+cut_axial_passage('Sleeve bore',receivers=[sleeve],radius=.035,span=(-.25,.25),**datum)
+check_axial_fit(shaft,sleeve,**{**options,'stations':(-.11,-.09)})
+def fail(word,**change):
+    rejected(lambda:check_axial_fit(shaft,plate,**{**options,**change}),[plate,shaft,sleeve],word)
+# A working decorative sleeve cannot clear a blocked plate behind it.
+fail('station -0.04, angle 0°: missing inward receiver wall')
+cut_axial_passage('Real bore',receivers=[plate],radius=.035,span=(-.25,.25),**datum)
+check_axial_fit(shaft,plate,**options)
+fail('clearance',clearance=(.0055,.008))
+shaft.location.y=-.18
+fail('station 0.04, angle 0°: missing outer shaft wall')
+shaft.location=(.002,0,0)
+fail('radial clearance')
+shaft.location=(0,0,0)
+shaft.scale.x=1.3
+fail('interference')
+shaft.scale.x=1
+# An open edge on the bearing land leaves no surrounding wall on one side.
+for v in plate.data.vertices:
+    if v.co.x>0:v.co.x=.025
+plate.data.update()
+fail('missing inward receiver wall')
+''')
+
+    def test_radial_fit_rejects_invalid_or_unresolved_probes(self):
+        self.probe('''
+plate=box('Plate')
+bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=.03,depth=.3,rotation=(math.pi/2,0,0))
+shaft=bpy.context.object
+datum=dict(origin=(0,0,0),axis=(0,1,0))
+options=dict(**datum,stations=(-.03,.03),clearance=(0,.006))
+cutter,=cut_axial_passage('Bore',receivers=[plate],radius=.035,span=(-.2,.2),**datum)
+for change in (dict(samples=True),dict(samples=1),dict(samples=4.5),dict(samples=257),
+               dict(stations=(0,)),dict(stations=(0,0)),dict(stations=(0,1e-10)),
+               dict(stations=(1,float('nan'))),dict(axis=(0,0,0)),
+               dict(clearance=(-.01,.02)),dict(clearance=(0,0)),dict(clearance=(0,float('inf')))):
+    rejected(lambda:check_axial_fit(shaft,plate,**{**options,**change}),[plate,shaft])
+rejected(lambda:check_axial_fit(cutter,plate,**options),[plate,cutter],'visible asset')
+rejected(lambda:check_axial_fit(shaft,shaft,**options),[shaft],'repeated')
+fit=check_axial_fit(shaft,plate,**options)
+rejected(lambda:check_axial_fit(shaft,plate,**{**options,'clearance':(0,fit['max_clearance']+1e-9)}),
+         [plate,shaft],'unresolved')
 ''')
 
     def test_nested_spin_steering_and_oblique_slider_with_native_limits(self):

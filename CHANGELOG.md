@@ -4,6 +4,11 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Inspect the radial fit of a shaft or tube in each named receiver with
+  `joint.check_axial_fit`. Sample the finished walls at explicit depths
+  and report where support or clearance fails
+  ([#555](https://github.com/ictseoyoungmin/refas/issues/555)).
+
 - Preserve Blender matrix properties such as Hook inverse transforms in
   native save, reopen and object protection. Previously these values could
   prevent a checkpoint from being written
