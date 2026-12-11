@@ -4,6 +4,12 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Rank inward wall repairs by evaluated exterior travel, normal turns and
+  bend changes. Add optional `max_exterior_move` and peak locations. The
+  existing turn limit now includes triangles on both diagonal splits, so a
+  twisted face may newly return `blocked`. No saved data migration
+  ([#548](https://github.com/ictseoyoungmin/refas/issues/548)).
+
 - Repair local inward Solidify folds within a cage displacement budget.
   Check the resulting wall and restore the original on failure
   ([#546](https://github.com/ictseoyoungmin/refas/issues/546)).

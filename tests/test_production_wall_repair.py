@@ -131,6 +131,104 @@ assert r['status']=='repaired' and r['originalFindings']>0 and r['maxTurnDegrees
 assert wall.thickness==1. and 0<r['maxMove']<=1.
 ''')
 
+    def test_rank_prefers_smaller_exterior_change_after_a_clear_proposal(self):
+        self.run_scene("""
+import json
+import numpy as np
+obj=arch()
+original=state(obj)
+# Both controls of each rail move together. Offer the overshoot first.
+def proposals(base, *args):
+    for d in (.85, .45):
+        trial=base.copy()
+        trial[2:4,0]-=d
+        trial[4:6,0]+=d
+        yield trial
+wr._search=proposals
+wr._spread=lambda *a: ()
+wr._edge_pairs=lambda *a: ()
+r=repair(obj)
+assert r['status']=='repaired' and r['maxExteriorMove']<=.0451,r
+assert set(r['changed'])=={2,3,4,5} and original[1:]==state(obj)[1:]
+travel=[math.dist(a,b) for a,b in zip(original[0],state(obj)[0])]
+assert math.isclose(max(travel),r['maxExteriorMove'])
+assert math.isclose(travel[r['peakVertex']],max(travel))
+assert math.isclose(np.linalg.norm(travel)/len(travel)**.5,r['rmsExteriorMove'])
+assert 0<r['rmsTurnDegrees']<=r['maxTurnDegrees'] and r['rmsBendDegrees']>0
+assert r['peakFace'] in range(3) and len(set(r['peakTriangle']))==3
+json.dumps(r,allow_nan=False)
+""")
+
+    def test_exterior_is_measured_after_subdivision_and_independently_bounded(self):
+        self.run_scene("""
+obj=arch(subdiv=1)
+original=state(obj)
+for limit in (-1.,True,math.inf,math.nan):
+    invalid(obj,max_exterior_move=limit)
+for limit in (0.,.00001):
+    r=repair(obj,max_exterior_move=limit)
+    assert r['status']=='blocked' and state(obj)==original,r
+    assert r['peakFace'] is None and r['maxExteriorMove']==0 and not r['changed']
+before=wr._evaluate(obj,[obj.modifiers[-1]])[0]
+r=repair(obj,max_exterior_move=.1)
+after=wr._evaluate(obj,[obj.modifiers[-1]])[0]
+travel=[math.dist(a,b) for a,b in zip(before,after)]
+assert r['status']=='repaired' and math.isclose(r['maxExteriorMove'],max(travel)),r
+assert r['peakVertex']==travel.index(max(travel))
+assert max(travel)<r['maxMove']<=.1,r
+""")
+
+    def test_warped_quad_turn_limit_uses_corresponding_corners_on_both_splits(self):
+        self.run_scene("""
+def warped():
+    obj=arch(width=.113684)
+    offsets=[(-.02677,-.001217),(-.047273,.014852),(-.044896,.005218),(.012743,.006439),
+             (-.011632,-.003597),(-.013013,-.012823),(-.023431,-.006725),(.036507,-.001625)]
+    for v,(dz,dx) in zip(obj.data.vertices,offsets):
+        v.co.z+=dz
+        v.co.x+=dx
+        v.co.y*=.2
+    obj.data.update()
+    return obj
+obj=warped()
+original=state(obj)
+r=repair(obj,max_turn_degrees=10.)
+assert r['status']=='blocked' and state(obj)==original,r
+# Polygon averages alone would accept this warped patch.
+before,_,t0=wr._evaluate(obj,[obj.modifiers[-1]])
+r=repair(obj)
+after,_,t1=wr._evaluate(obj,[obj.modifiers[-1]])
+assert r['status']=='repaired' and r['maxTurnDegrees']<10<r['maxTriangleTurnDegrees'],r
+from mathutils import Vector
+def normal(points,t):
+    a,b,c=[Vector(points[i]) for i in t]
+    return (b-a).cross(c-a)
+peak=max(math.degrees(normal(before,t).angle(normal(after,t))) for t in t0+t1)
+assert abs(peak-r['maxTriangleTurnDegrees'])<.01,(peak,r)
+""")
+
+    def test_failed_full_scan_reaches_deferred_search_and_restores_on_exhaustion(self):
+        self.run_scene("""
+obj=arch()
+original=state(obj)
+scan=wr._scan
+calls=[]
+def inspect(obj,disabled,*args):
+    r=scan(obj,disabled,*args)
+    if not disabled and state(obj)!=original:
+        calls.append('audit')
+        r['complete']=False
+    return r
+def fallback(*args):
+    calls.append('fallback')
+    yield from ()
+wr._scan=inspect
+wr._edge_pairs=fallback
+r=repair(obj)
+assert calls and calls[0]=='audit' and calls[-1]=='fallback',calls
+assert r['status']=='blocked' and state(obj)==original,r
+""")
+
     def test_invalid_contracts_and_exceptions_are_atomic(self):
         self.run_scene('''
 obj=arch()

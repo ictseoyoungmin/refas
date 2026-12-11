@@ -26,6 +26,8 @@ chain links and inner shell surfaces before changing connectivity.
 
 For folds introduced by an inward wall on a clear skin, see
 [local wall repair](production-surfaces.md#repair-local-folds-in-an-inward-wall).
+Check both sides of the affected section. On a twisted quad, inspect the
+two triangles even if the average polygon normal barely changed.
 
 Inspect self-intersections and contact separately. Whole-object signed volume
 can hide an inverted component inside an outward one; interpret negative object
