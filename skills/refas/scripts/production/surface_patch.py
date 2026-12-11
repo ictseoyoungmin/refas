@@ -307,6 +307,43 @@ def build_surface(name, *, boundaries, patches):
     return _create_mesh(name, vertices, faces, groups, patch_ids)
 
 
+def _pchip_slopes(parameters, profiles):
+    """Shape-preserving Hermite derivatives per sampled column and coordinate."""
+    widths = [b-a for a, b in zip(parameters, parameters[1:])]
+    secants = [tuple(_point((y-x)/dt for x, y in zip(p, q)) for p, q in zip(a, b))
+               for dt, a, b in zip(widths, profiles, profiles[1:])]
+
+    def endpoint(a, b, t):
+        # One-sided quadratic derivative, limited at a change of direction.
+        if not a:
+            return 0.0
+        m = a + t*(a-b)
+        if (m > 0) != (a > 0):
+            return 0.0
+        return 3*a if (a > 0) != (b > 0) and abs(m) > 3*abs(a) else m
+
+    def interior(a, b, t):
+        if not a or not b or (a > 0) != (b > 0):
+            return 0.0
+        # Weighted harmonic mean. Scale by the smaller magnitude to avoid
+        # taking the reciprocal of an extremely small secant.
+        scale = min(abs(a), abs(b))
+        w = (2-t)/3
+        return scale / (w*(scale/a) + (1-w)*(scale/b))
+
+    def derivative(i, j, rule):
+        total = widths[i] + widths[j]
+        if not math.isfinite(total):
+            raise ValueError('section parameter span exceeds the supported numeric range')
+        t = widths[i]/total
+        return tuple(_point(rule(a, b, t) for a, b in zip(p, q))
+                     for p, q in zip(secants[i], secants[j]))
+
+    return [derivative(0, 1, endpoint),
+            *(derivative(i-1, i, interior) for i in range(1, len(secants))),
+            derivative(-1, -2, endpoint)]
+
+
 def _section_rows(sections, parameters, profile_divisions, section_divisions,
                   feature_names, interpolation):
     try:
@@ -317,8 +354,8 @@ def _section_rows(sections, parameters, profile_divisions, section_divisions,
         raise ValueError('sections, parameters, divisions and feature names must be sequences') from exc
     if len(sections) < 2 or len(parameters) != len(sections):
         raise ValueError('at least two sections and one parameter per section are required')
-    if interpolation not in ('LINEAR', 'CUBIC'):
-        raise ValueError('section interpolation must be LINEAR or CUBIC')
+    if interpolation not in ('LINEAR', 'CUBIC', 'PCHIP'):
+        raise ValueError('section interpolation must be LINEAR, CUBIC or PCHIP')
     if any(isinstance(t, bool) or not isinstance(t, Real) for t in parameters):
         raise ValueError('section parameters must be finite and strictly increasing')
     try:
@@ -342,6 +379,8 @@ def _section_rows(sections, parameters, profile_divisions, section_divisions,
     if len(set(feature_names)) != len(feature_names):
         raise ValueError('feature names must be unique')
 
+    if interpolation == 'PCHIP' and len(profiles) == 2:
+        interpolation = 'LINEAR'
     slopes = []
     if interpolation == 'CUBIC':
         for i in range(len(profiles)):
@@ -351,6 +390,8 @@ def _section_rows(sections, parameters, profile_divisions, section_divisions,
                 raise ValueError('section parameter span exceeds the supported numeric range')
             slopes.append(tuple(_point(tuple((q-p)/dt for p, q in zip(a, b)))
                                 for a, b in zip(profiles[lo], profiles[hi])))
+    elif interpolation == 'PCHIP':
+        slopes = _pchip_slopes(parameters, profiles)
 
     rows, authored_rows = [profiles[0]], [0]
     for i, count in enumerate(section_divisions):
@@ -394,7 +435,10 @@ def build_sections(name, *, sections, parameters, profile_divisions,
     endpoint derivatives use the adjacent secant; each internal derivative is
     (P[i+1]-P[i-1])/(t[i+1]-t[i-1]). One shared derivative gives longitudinal C1
     interpolation, not a monotone fit, exact surface continuity or a sparse cage.
-    CUBIC may overshoot; divisions=1 retains only authored section rows.
+    CUBIC may overshoot. PCHIP limits C1 derivatives independently in each
+    input coordinate, preserving plateaus and local extrema along each rail.
+    This constraint depends on the chosen axes. Two stations give straight
+    rails. One division per interval retains only authored section rows.
 
     Groups ``section:0``, ``section:1``, ... select authored rows. Groups
     ``feature:<name>`` select full junction columns; optional ``feature_names``

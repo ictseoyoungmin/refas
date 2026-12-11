@@ -133,6 +133,40 @@ class ProductionSectionSamplesTests(unittest.TestCase):
         overshoot, _, _ = self.rows((0, 1, 1), divisions=(2, 4))
         self.assertGreater(max(row[0][2] for row in overshoot), 1)
 
+    def test_pchip_nonuniform_slopes_and_decreasing_coordinates(self):
+        # Secants 1 and 5 give endpoint slopes 0 and 8 and weighted harmonic
+        # mean 3/2 at the shared knot. Reflect z to exercise negative slopes.
+        for sign in (1, -1):
+            rows, authored, _ = self.rows((0, sign, 16*sign), mode='PCHIP')
+            self.assertEqual(authored, [0, 2, 4])
+            for row, y, z in zip(rows, (0, .5, 1, 2.5, 4), (0, 5/16, 1, 97/16, 16)):
+                for x, point in zip((0, .5, 1), row):
+                    self.assertEqual(point[:2], (x, y))
+                    self.assertAlmostEqual(point[2], sign*z)
+
+    def test_pchip_shared_derivative_in_station_units(self):
+        rows, authored, _ = self.rows((0, 1, 16), divisions=(3, 3), mode='PCHIP')
+        # A one-sided four-point derivative is exact on each cubic piece.
+        for step, h in ((-1, -1/3), (1, 1)):
+            a, b, c, d = (rows[authored[1]+j*step][0][2] for j in range(4))
+            self.assertAlmostEqual((-11*a+18*b-9*c+2*d)/(6*h), 3/2)
+
+    def test_pchip_limits_endpoints_turns_and_flat_spans(self):
+        rows, authored, _ = self.rows((0, 1, -35, -35, 2), parameters=(0, 1, 4, 5, 8),
+                                      divisions=(8, 8, 8, 8), mode='PCHIP')
+        zs = [row[0][2] for row in rows]
+        # A steep reversal limits the first derivative to 3 and the next to 0.
+        self.assertAlmostEqual(zs[4], 7/8)
+        self.assertEqual(zs[16:25], [-35]*9)
+        for start, end in zip(authored, authored[1:]):
+            span = zs[start:end+1]
+            self.assertEqual(span, sorted(span, reverse=span[0] > span[-1]))
+
+    def test_pchip_two_stations_form_a_straight_rail(self):
+        args = dict(parameters=(-2, 6), divisions=(4,))
+        self.assertEqual(self.rows((7, -3), **args, mode='PCHIP'),
+                         self.rows((7, -3), **args, mode='LINEAR'))
+
     def test_bad_parameter_and_correspondence_inputs_reject(self):
         profile = [('LINEAR', ((0, 0, 0), (1, 0, 0)))]
         other = [('LINEAR', ((0, 1, 0), (1, 1, 0)))]
@@ -753,6 +787,29 @@ coarse=build_sections('Coarse',**args)
 assert len(coarse.data.vertices)==12 and len(coarse.data.polygons)==6
 assert len(group(coarse,'feature:1'))==3 and not coarse.modifiers
 assert context()==before
+''')
+
+    def test_pchip_uneven_columns_remain_editable_after_reopen(self):
+        self.probe('''
+build_sections('Shaped',interpolation='PCHIP',**section_args())
+bpy.ops.wm.save_as_mainfile(filepath='pchip.blend')
+bpy.ops.wm.open_mainfile(filepath='pchip.blend',load_ui=False,use_scripts=False)
+obj=bpy.data.objects['Shaped']
+verts=obj.data.vertices
+assert len(verts)==78 and len(obj.data.polygons)==60
+crest=group(obj,'feature:crest')
+channel=group(obj,'feature:channel')
+assert len(crest)==len(channel)==6
+for j,row in enumerate((0,2,5)):
+    section=group(obj,'section:'+str(j))
+    assert (section[2],section[9])==(crest[row],channel[row])
+# First crest interval has endpoint derivatives 97/140 and 0.
+assert abs(verts[crest[1]].co.z-3371/11200)<1e-7
+before=[tuple(verts[i].co) for i in channel]
+for i in crest:
+    verts[i].co.z+=.125
+assert abs(verts[crest[1]].co.z-(3371/11200+.125))<1e-7
+assert [tuple(verts[i].co) for i in channel]==before
 ''')
 
     def test_sections_native_feature_edit_save_reopen_without_helper(self):

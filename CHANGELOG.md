@@ -4,6 +4,9 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Add optional `PCHIP` interpolation to keep each rail coordinate within
+  adjacent section values, including flat spans. Existing `CUBIC` and
+  `LINEAR` behavior is unchanged ([#540](https://github.com/ictseoyoungmin/refas/issues/540)).
 - Fit selected cage vertices to measured surface distances and orthographic
   profiles after native modifiers. Check finite protected samples and restore
   the original cage on failure ([#538](https://github.com/ictseoyoungmin/refas/issues/538)).

@@ -204,7 +204,7 @@ class CapabilityTests(unittest.TestCase):
         self.assertIn("radius", groove["callables"][0]["signature"])
 
     def test_shell_shape_queries_find_construction_before_fitting_is_needed(self):
-        for query in ("interpolate", "interpolate sections", "native mesh",
+        for query in ("interpolate", "interpolate sections", "native mesh", "pchip", "단조 보간",
                       "curved panel", "camber", "crown", "plate", "thin shell",
                       "armor", "곡면 패널", "장갑", "크라운", "독립 외피"):
             matches = {row["id"]: row for row in search(query=query)["matches"]}
