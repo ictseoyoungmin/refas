@@ -96,6 +96,49 @@ bpy.context.scene.frame_set(5)
                          ["result.json", "scene.blend", "scene.json"])
         self.assertEqual(sha(self.source), self.source_sha)
 
+    def test_hook_matrix_survives_reopen_and_remains_protected_when_inactive(self):
+        build = self.script("hook-matrix", """
+from mathutils import Matrix
+bpy.ops.mesh.primitive_cube_add()
+obj = bpy.context.object
+obj.name = 'Panel'
+anchor = bpy.data.objects.new('Anchor', None)
+bpy.context.scene.collection.objects.link(anchor)
+hook = obj.modifiers.new('Bind', 'HOOK')
+hook.object = anchor
+hook.vertex_indices_set([0, 1])
+hook.strength = 0.0
+hook.matrix_inverse = Matrix.Translation((.125, -.25, .5))
+link = obj.constraints.new('CHILD_OF')
+link.target = anchor
+link.influence = 0.0
+link.inverse_matrix = Matrix.Translation((0, .5, 0))
+""")
+        result = self.job("hook-build", operation="edit", script=str(build), outputProfile="native")
+        self.assertTrue(result["verification"]["native"]["fingerprintMatches"])
+        source = self.root / "hook-build/scene.blend"
+        record = json.loads(source.with_name("scene.json").read_text())
+        panel = next(row for row in record["objects"] if row["name"] == "Panel")
+        props = panel["modifiers"][0]["properties"]
+        self.assertEqual(props["matrix_inverse"], [[1, 0, 0, .125], [0, 1, 0, -.25],
+                                                    [0, 0, 1, .5], [0, 0, 0, 1]])
+        self.assertEqual(props["center"], [0, 0, 0])
+        inverse = panel["constraints"][0]["properties"]["inverse_matrix"]
+        self.assertEqual(inverse[1], [0, 1, 0, .5])
+        options = dict(operation="edit", baseBlend=str(source), outputProfile="native",
+                       protectedObjects=["Panel"])
+        unrelated = self.script("hook-other", "bpy.ops.mesh.primitive_cube_add(location=(4, 0, 0))")
+        kept = self.job("hook-kept", script=str(unrelated), **options)
+        self.assertEqual(kept["verification"]["protectedObjects"]["status"], "passed")
+        changed = self.script("hook-offset", """
+hook = bpy.data.objects['Panel'].modifiers['Bind']
+matrix = hook.matrix_inverse.copy()
+matrix[2][3] = -.5
+hook.matrix_inverse = matrix
+""")
+        failure = self.job("hook-reject", expect_success=False, script=str(changed), **options)
+        self.assertIn("Protected objects changed", failure)
+
     def test_boolean_roundtrip_reopens_protects_and_delivers_an_editable_stack(self):
         build = self.script("boolean-housing", """
 bpy.ops.mesh.primitive_cube_add(size=2)

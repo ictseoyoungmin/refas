@@ -4,6 +4,11 @@ All notable RefAs changes are documented here. RefAs follows semantic versioning
 
 ## Unreleased
 
+- Preserve Blender matrix properties such as Hook inverse transforms in
+  native save, reopen and object protection. Previously these values could
+  prevent a checkpoint from being written
+  ([#553](https://github.com/ictseoyoungmin/refas/issues/553)).
+
 - Add opt-in `require_oriented=True` to inward wall repair. Inspect both
   layers without edits at zero budget, or fit reversed projections even
   on crossing-free walls. Existing callers keep the local default
